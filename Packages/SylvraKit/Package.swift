@@ -19,10 +19,11 @@ let featureSlices = [
     "FeatureUpdates",
     "FeatureDelivery",
     "FeatureFeedback",
+    "FeatureFollowUps",
 ]
 
-/// Composition shared by the app and the `sylvra` command line tool: bridges the diff and AI review slices and
-/// runs AI reviews of local changes (see specs/architecture.md §8.8).
+/// Composition shared by the app and the `sylvra` command line tool: bridges the diff, AI review and follow-up
+/// slices and runs AI reviews of local changes (see specs/architecture.md §8.8).
 let compositionModules = ["LocalReview"]
 
 let allModules = ["SylvraCore", "Platform", "DesignSystem"] + featureSlices + compositionModules
@@ -51,7 +52,9 @@ let package = Package(
     ]
         + featureSlices.map { .target(name: $0, dependencies: sharedKernel + (sliceDependencies[$0] ?? [])) }
         + [
-            .target(name: "LocalReview", dependencies: ["SylvraCore", "Platform", "FeatureDiff", "FeatureAIReview"]),
+            .target(
+                name: "LocalReview",
+                dependencies: ["SylvraCore", "Platform", "FeatureDiff", "FeatureAIReview", "FeatureFollowUps"]),
             .executableTarget(name: "SylvraCLI", dependencies: ["LocalReview"]),
         ]
         + allModules.map { .testTarget(name: "\($0)Tests", dependencies: [.target(name: $0)]) }
