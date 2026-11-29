@@ -7,10 +7,13 @@ public struct AIReviewSettingsView: View {
     @Bindable private var model: AIReviewModel
     /// The `sylvra` command line tool in the app bundle (`nil`: not there, e.g. a development build).
     private let commandLineTool: URL?
+    /// Sections other slices add to the AI pane (composed by the app), shown after the defaults.
+    private let extraSections: AnyView?
     @State private var skillStatus: ClaudeSkillInstaller.Status = .notInstalled
     @State private var skillError: String?
 
-    public init(model: AIReviewModel, commandLineTool: URL? = nil) {
+    public init(model: AIReviewModel, commandLineTool: URL? = nil, extraSections: AnyView? = nil) {
+        self.extraSections = extraSections
         self.model = model
         self.commandLineTool = commandLineTool
     }
@@ -50,6 +53,7 @@ public struct AIReviewSettingsView: View {
                     }
                 }
             }
+            if let extraSections { extraSections }
             claudeCodeSection
         }
         .formStyle(.grouped)

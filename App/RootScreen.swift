@@ -3,6 +3,7 @@ import DesignSystem
 import FeatureAIReview
 import FeatureActivity
 import FeatureDiff
+import FeatureFollowUps
 import FeatureInbox
 import FeatureOpenInIDE
 import FeaturePullRequest
@@ -31,6 +32,8 @@ struct RootScreen: View {
     var pullRequestWidth: CGFloat { displays.width(.pullRequest) }
     var inspectorWidth: CGFloat { displays.width(.inspector) }
     @AppStorage(WindowLayout.storageKey) var layoutMode = WindowLayout.automatic.rawValue
+    /// Settings › AI › Follow-ups.
+    @AppStorage(FollowUpPreferences.enabledKey) var followUpsEnabled = true
     /// The window is narrower than `WindowLayout.compactBelow` (only this changes the automatic layout).
     @State var isNarrowWindow: Bool
     /// Width of the pull request box in the toolbar, in steps by window width.
