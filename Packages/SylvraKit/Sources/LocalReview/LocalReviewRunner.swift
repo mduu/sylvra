@@ -1,5 +1,6 @@
 import FeatureAIReview
 import FeatureDiff
+import FeatureFollowUps
 import Foundation
 import Platform
 
@@ -10,6 +11,7 @@ public struct LocalReviewRunner: Sendable {
     public static let appDefaultsDomain = "com.marcduerst.sylvra"
 
     private let engine: ReviewEngine
+    private let provider: any AgentProvider
     private let defaults: @Sendable () -> ReviewSettings
     private let runner: any ProcessRunning
     private let heartbeat: Duration
@@ -23,6 +25,7 @@ public struct LocalReviewRunner: Sendable {
         defaults: @escaping @Sendable () -> ReviewSettings = { LocalReviewRunner.appSettings() }
     ) {
         engine = ReviewEngine(provider: provider)
+        self.provider = provider
         self.defaults = defaults
         self.runner = runner
         self.heartbeat = heartbeat
@@ -87,9 +90,40 @@ public struct LocalReviewRunner: Sendable {
         result.tokens = progress.totalTokens
         let failures = progress.failures
         if progress.allFailed { throw RunError.allAgentsFailed(failures) }
+        let followUps =
+            options.derivesFollowUps
+            ? await followUps(for: result, changes: changes, settings: settings, report: report) : []
         progress.finish(result)
         return LocalReviewReport(
-            changes: changes, settings: settings, fileCount: files.count, result: result, failures: failures)
+            changes: changes, settings: settings, fileCount: files.count, result: result, failures: failures,
+            followUps: followUps)
+    }
+
+    /// What to improve in the repository itself: derived when the review found something severe, or the
+    /// repository has no agent configuration (then without an agent call). Failing here never fails the review.
+    @MainActor
+    private func followUps(
+        for result: ReviewResult, changes: LocalChanges, settings: ReviewSettings,
+        report: @escaping @MainActor @Sendable (String) -> Void
+    ) async -> [FollowUp] {
+        var evidence = ReviewEvidence(result, change: Self.title(for: changes))
+        if evidence.warrantsFollowUps {
+            report("Deriving follow-ups for the repository…")
+        } else {
+            evidence = ReviewEvidence(change: evidence.change)
+        }
+        let deriver = FollowUpDeriver(agent: AgentFollowUpAnswering(provider: provider, settings: { settings }))
+        let inventory = await deriver.inventory(of: changes.root, settings: FollowUpSettings())
+        var candidates: [FollowUp] = []
+        do {
+            candidates = try await deriver.candidates(
+                from: evidence, inventory: inventory, directory: changes.root, settings: FollowUpSettings(),
+                memory: FollowUpMemory())
+        } catch {
+            report("Follow-ups could not be derived: \(error.localizedDescription)")
+        }
+        // What the files alone tell (a missing agent configuration) is said in any case.
+        return FollowUpRanker.rank(candidates, inventory: inventory, memory: FollowUpMemory())
     }
 
     static func title(for changes: LocalChanges) -> String {
@@ -118,4 +152,6 @@ public struct LocalReviewReport: Sendable {
     public let result: ReviewResult?
     /// Agents that failed (the others' findings are still merged).
     public let failures: [String]
+    /// What to improve in the repository itself, so future changes don't show the same weaknesses.
+    public var followUps: [FollowUp] = []
 }

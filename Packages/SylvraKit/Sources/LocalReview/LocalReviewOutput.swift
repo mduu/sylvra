@@ -1,4 +1,5 @@
 import FeatureAIReview
+import FeatureFollowUps
 import Foundation
 
 /// The result of `sylvra review` as Markdown (people and coding agents) or JSON (scripts).
@@ -38,6 +39,7 @@ public enum LocalReviewOutput {
             parts.append(AIReviewClipboard.findings(sorted(result.findings), overall: result.overall))
         }
         if !result.patterns.isEmpty { parts.append(AIReviewClipboard.patterns(result.patterns)) }
+        if !report.followUps.isEmpty { parts.append(FollowUpText.markdown(report.followUps)) }
         if !report.failures.isEmpty {
             parts.append(
                 "## Agents that failed\n\nTheir part is missing from this review.\n"
@@ -58,7 +60,7 @@ public enum LocalReviewOutput {
             settings: .init(
                 models: report.settings.models, effort: report.settings.effort,
                 agents: report.settings.maxParallelAgents, language: report.settings.agentLanguage),
-            result: report.result, failures: report.failures)
+            result: report.result, failures: report.failures, followUps: report.followUps)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
@@ -79,6 +81,7 @@ public enum LocalReviewOutput {
         let settings: Settings
         let result: ReviewResult?
         let failures: [String]
+        let followUps: [FollowUp]
     }
 
 }

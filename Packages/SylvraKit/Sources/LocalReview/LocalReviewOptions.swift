@@ -16,6 +16,8 @@ public struct LocalReviewOptions: Equatable, Sendable {
     public var description: String?
     /// Points the reviewers should pay particular attention to, on top of the usual review.
     public var hints: [String] = []
+    /// After a review that found something severe, also say what to improve in the repository itself.
+    public var derivesFollowUps = true
     public var format: Format = .markdown
     /// Writes the result to this file instead of standard output.
     public var output: URL?
@@ -118,6 +120,7 @@ public enum LocalReviewCommand: Equatable, Sendable {
                 }
                 options.format = format
             case "--json": options.format = .json
+            case "--no-follow-ups": options.derivesFollowUps = false
             case "--quiet", "-q": options.isQuiet = true
             case "--models", "--model":
                 let raw = try value(for: option)
@@ -163,6 +166,9 @@ public enum LocalReviewCommand: Equatable, Sendable {
           --description <text>        More context for the reviewers (default: the commit messages)
           --hint <text>               A point the reviewers should pay particular attention to, on top of the
                                       usual review; repeat for several (each gets an answer in the result)
+          --no-follow-ups             Skip the follow-ups: what to improve in the repository itself (a lint
+                                      rule, a CI check, agent context) after a review that found something
+                                      severe or when the repository has no agent configuration
 
         HOW (defaults: Sylvra's AI review settings)
           --models <a,b>              Models reviewing in parallel, merged into one result (e.g. opus,fable)
