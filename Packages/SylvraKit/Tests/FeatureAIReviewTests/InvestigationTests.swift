@@ -24,6 +24,20 @@ struct InvestigationTests {
         #expect(arguments.suffix(2) == ["--add-dir", "/tmp/worktree"])
     }
 
+    @Test func aTaskThatOnlyNeedsTheRepositoryRunsWithoutMCPServersAndNamesItself() {
+        let isolated = InvestigationRequest(
+            prompt: "", schema: "{}", model: "sonnet", effort: "low", language: "English", workingDirectory: nil,
+            task: "find out what to improve in a repository", isIsolated: true)
+        let arguments = ClaudeCodeProvider.investigationArguments(for: isolated)
+        #expect(arguments.contains("--strict-mcp-config") && !arguments.contains("Bash"))
+        #expect(arguments.contains { $0.contains("inside Sylvra and find out what to improve in a repository.") })
+        // The default is unchanged.
+        #expect(
+            ClaudeCodeProvider.investigationArguments(for: request).contains {
+                $0.contains("inside Sylvra and investigate a deployment.")
+            })
+    }
+
     @Test func noShellWithoutAShellRule() {
         let plain = InvestigationRequest(
             prompt: "", schema: "{}", model: "sonnet", effort: "low", language: "English", workingDirectory: nil)

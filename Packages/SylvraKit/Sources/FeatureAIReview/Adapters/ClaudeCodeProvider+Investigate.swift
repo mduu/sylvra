@@ -64,7 +64,7 @@ extension ClaudeCodeProvider {
             "--no-session-persistence",
             "--append-system-prompt",
             """
-            You are running inside Sylvra and investigate a deployment. You only read: never modify files, \
+            You are running inside Sylvra and \(request.task). You only read: never modify files, \
             configuration, infrastructure, monitors, tickets or anything else, and never trigger deployments or \
             restarts. If a tool call is denied, do not try another way around it; report the point as not \
             checked. Answer in \(request.language).
@@ -73,6 +73,7 @@ extension ClaudeCodeProvider {
         ]
         if usesShell { arguments.append("Bash") }
         arguments += ["--permission-mode", "dontAsk", "--setting-sources", "user"]
+        if request.isIsolated { arguments.append("--strict-mcp-config") }
         if !request.allowedTools.isEmpty { arguments += ["--allowedTools"] + request.allowedTools }
         if let workspace = request.workingDirectory { arguments += ["--add-dir", workspace.path] }
         return arguments

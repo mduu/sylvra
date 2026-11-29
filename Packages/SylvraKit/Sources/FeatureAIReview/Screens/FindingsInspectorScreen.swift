@@ -14,6 +14,8 @@ public struct FindingsInspectorScreen: View {
     private let useAsComment: ((String, CodeLocation) -> Void)?
     /// Selects another pull request (the one whose review is running; wired by the app).
     private let showPullRequest: ((PullRequestID) -> Void)?
+    /// The Follow-ups tab (another slice's content, wired by the app); `nil` hides the tab.
+    private let followUps: InspectorExtraTab?
     /// The scroll view shows its end (chat: the "scroll to bottom" button hides).
     @State var isScrolledToBottom = true
 
@@ -25,8 +27,9 @@ public struct FindingsInspectorScreen: View {
         jump: @escaping (ReviewFinding) -> Void, turnIntoComment: ((ReviewFinding) -> Void)? = nil,
         chat: AIChatModel? = nil, jumpToLocation: @escaping (String, Int) -> Void = { _, _ in },
         useAsComment: ((String, CodeLocation) -> Void)? = nil,
-        showPullRequest: ((PullRequestID) -> Void)? = nil
+        showPullRequest: ((PullRequestID) -> Void)? = nil, followUps: InspectorExtraTab? = nil
     ) {
+        self.followUps = followUps
         self.useAsComment = useAsComment
         self.showPullRequest = showPullRequest
         self.chat = chat
@@ -136,6 +139,8 @@ public struct FindingsInspectorScreen: View {
                 }
                 .id(pattern.id)
             }
+        case .followUps:
+            if let followUps { followUps.content(id) }
         case .chat:
             if let chat {
                 AIChatPanel(model: chat, pullRequestID: id, jump: jumpToLocation, useAsComment: useAsComment)
@@ -193,29 +198,6 @@ public struct FindingsInspectorScreen: View {
     /// The pull request in copied text.
     private var pullRequestLine: String? {
         AIReviewClipboard.pullRequestLine(pullRequest?.id, title: pullRequest?.title)
-    }
-
-    /// Same look as the pull request column's tabs: symbols, counts, narrowing to symbols.
-    private func tabItems(for id: PullRequestID) -> [SectionTabItem<AIReviewModel.Tab>] {
-        var items = [
-            SectionTabItem(
-                tab: AIReviewModel.Tab.findings, title: String(localized: "Findings"),
-                symbol: "exclamationmark.bubble",
-                // No badge before the first review (0 would read as "nothing found").
-                count: model.results[id] == nil ? nil : model.visibleFindings(for: id).count),
-            SectionTabItem(
-                tab: AIReviewModel.Tab.patterns, title: String(localized: "Patterns"), symbol: "square.grid.3x3",
-                count: model.results[id]?.patterns.count),
-        ]
-        if let chat {
-            // Chats with at least one message (a new, empty chat doesn't count).
-            let chats = chat.chatCount(for: id)
-            items.append(
-                SectionTabItem(
-                    tab: AIReviewModel.Tab.chat, title: String(localized: "Chat"),
-                    symbol: "bubble.left.and.text.bubble.right", count: chats > 0 ? chats : nil))
-        }
-        return items
     }
 
     private var emptyState: some View {
@@ -276,5 +258,48 @@ public struct FindingsInspectorScreen: View {
             .padding(.vertical, 2)
             .background(SylvraColor.brandPrimary.opacity(0.14), in: Capsule())
             .foregroundStyle(SylvraColor.brandPrimary)
+    }
+}
+
+extension FindingsInspectorScreen {
+    /// Same look as the pull request column's tabs: symbols, counts, narrowing to symbols.
+    private func tabItems(for id: PullRequestID) -> [SectionTabItem<AIReviewModel.Tab>] {
+        var items = [
+            SectionTabItem(
+                tab: AIReviewModel.Tab.findings, title: String(localized: "Findings"),
+                symbol: "exclamationmark.bubble",
+                // No badge before the first review (0 would read as "nothing found").
+                count: model.results[id] == nil ? nil : model.visibleFindings(for: id).count),
+            SectionTabItem(
+                tab: AIReviewModel.Tab.patterns, title: String(localized: "Patterns"), symbol: "square.grid.3x3",
+                count: model.results[id]?.patterns.count),
+        ]
+        if let followUps {
+            items.append(
+                SectionTabItem(
+                    tab: AIReviewModel.Tab.followUps, title: String(localized: "Follow-ups"),
+                    symbol: "arrow.triangle.branch", count: followUps.count(id)))
+        }
+        if let chat {
+            // Chats with at least one message (a new, empty chat doesn't count).
+            let chats = chat.chatCount(for: id)
+            items.append(
+                SectionTabItem(
+                    tab: AIReviewModel.Tab.chat, title: String(localized: "Chat"),
+                    symbol: "bubble.left.and.text.bubble.right", count: chats > 0 ? chats : nil))
+        }
+        return items
+    }
+}
+
+/// A tab of the AI inspector whose content comes from another slice (wired by the app).
+public struct InspectorExtraTab {
+    /// The tab's badge for a pull request (`nil`: none).
+    let count: (PullRequestID) -> Int?
+    let content: (PullRequestID) -> AnyView
+
+    public init(count: @escaping (PullRequestID) -> Int?, content: @escaping (PullRequestID) -> AnyView) {
+        self.count = count
+        self.content = content
     }
 }

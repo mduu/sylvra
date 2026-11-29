@@ -31,11 +31,17 @@ public struct InvestigationRequest: Sendable {
     public let workingDirectory: URL?
     /// Permission rules allowed on top of the user's own, e.g. `Bash(gh run view:*)`.
     public let allowedTools: [String]
+    /// What the agent is doing, for its system prompt ("investigate a deployment").
+    public let task: String
+    /// Without the user's MCP servers, like a review: for tasks that only need the repository.
+    public let isIsolated: Bool
 
     public init(
         prompt: String, schema: String, model: String, effort: String, language: String, workingDirectory: URL?,
-        allowedTools: [String] = []
+        allowedTools: [String] = [], task: String = "investigate a deployment", isIsolated: Bool = false
     ) {
+        self.task = task
+        self.isIsolated = isIsolated
         self.prompt = prompt
         self.schema = schema
         self.model = model

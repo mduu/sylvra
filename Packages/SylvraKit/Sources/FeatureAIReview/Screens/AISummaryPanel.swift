@@ -8,10 +8,16 @@ public struct AISummaryPanel: View {
     private let model: AIReviewModel
     private let pullRequestID: PullRequestID?
     private let openFile: (String) -> Void
+    /// A line below the summary from another slice (the follow-ups), wired by the app.
+    private let footer: AnyView?
     @AppStorage("aiSummaryExpanded") private var isExpanded = false
     @AppStorage("aiReadingOrderExpanded") private var showsReadingOrder = false
 
-    public init(model: AIReviewModel, pullRequestID: PullRequestID?, openFile: @escaping (String) -> Void) {
+    public init(
+        model: AIReviewModel, pullRequestID: PullRequestID?, footer: AnyView? = nil,
+        openFile: @escaping (String) -> Void
+    ) {
+        self.footer = footer
         self.model = model
         self.pullRequestID = pullRequestID
         self.openFile = openFile
@@ -24,7 +30,7 @@ public struct AISummaryPanel: View {
                 knowledge: result.knowledge,
                 readingOrder: result.readingOrder, isExpanded: $isExpanded, showsReadingOrder: $showsReadingOrder,
                 openFile: openFile, pullRequest: AIReviewClipboard.pullRequestLine(id),
-                copyFindings: copyFindings(for: result, id: id))
+                copyFindings: copyFindings(for: result, id: id), footer: footer)
         }
     }
 
@@ -56,6 +62,8 @@ struct AISummaryCardView: View {
     var pullRequest: String?
     /// Copies the findings to send back to the author; `nil` hides it.
     var copyFindings: (() -> String)?
+    /// A line below the summary (always visible).
+    var footer: AnyView?
     @State private var contentHeight: CGFloat = 60
 
     static let maxExpandedHeight: CGFloat = 220
@@ -117,6 +125,7 @@ struct AISummaryCardView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: min(max(contentHeight, 1), Self.maxExpandedHeight))
+            if let footer { footer }
         }
         .padding(10)
         .background(AIAccent.lineGradient(opacity: 0.12), in: RoundedRectangle(cornerRadius: 10))
