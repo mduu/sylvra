@@ -132,7 +132,7 @@ extension RootScreen {
         let building = model.busyBuilds.map { key in
             ActivityJob(
                 id: "follow-up-build-\(key)", kind: .checkout,
-                title: String(localized: "Building a follow-up · \(key.split(separator: "|").first ?? "")"))
+                title: String(localized: "Building a follow-up · \(model.repositoryName(ofBuild: key))"))
         }
         return deriving + building
     }

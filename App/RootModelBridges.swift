@@ -88,7 +88,7 @@ struct RootModelBridges: View {
                     environment.activity.finish("checkout", message: nil)
                 }
             }
-            .onChange(of: root.followUpJobs.map(\.id)) { old, ids in
+            .onChange(of: root.followUpJobs.map(\.id), initial: true) { old, ids in
                 guard role == .main else { return }
                 for id in old where !ids.contains(id) { environment.activity.finish(id, message: nil) }
                 for job in root.followUpJobs { environment.activity.start(job) }
