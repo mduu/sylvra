@@ -81,9 +81,12 @@ sylvra/
 │   │   ├── FeatureDelivery/    # A merged pull request's way to production: stages from GitHub, following,
 │   │   │                       # approving deployments (see delivery.md)
 │   │   ├── FeatureFeedback/    # Feedback to the Sylvra project: form, window snapshot, issue in its repository
+│   │   ├── FeatureFollowUps/   # Improvements to the repository a review leads to: inventory, root-cause pass,
+│   │   │                       # ranking, memory, building one as its own draft pull request (see followups.md)
 │   │   ├── FeatureSettings/    # Settings screens
 │   │   ├── LocalReview/        # Composition shared by the app and the CLI: diff → reviewable files, local
-│   │   │                       # reviews (git changes, settings, run, Markdown / JSON output), see §8.8
+│   │   │                       # reviews (git changes, settings, run, Markdown / JSON output), see §8.8;
+│   │   │                       # review result → follow-up evidence, the review's agent for the root-cause pass
 │   │   └── SylvraCLI/          # `sylvra` executable (thin main; shipped in Sylvra.app/Contents/Helpers)
 │   └── Tests/                  # One test target per slice and shared module
 ├── scripts/                    # lint, format, release helpers
@@ -348,6 +351,10 @@ Review runs and chat transcripts are stored locally, keyed by `(repo, pr, headSH
 - **Claude Code skill**: AI review settings → *Use from Claude Code* installs `~/.claude/skills/sylvra-review/SKILL.md` (`ClaudeSkillInstaller`), with the tool's absolute path (no `PATH` setup). The skill runs the review in the background (it takes minutes) with the result written to a file (`-o`), so the command's output holds only the progress; where Claude Code can stream a background command's output (Monitor), it passes each finished agent on to the user as one short line, otherwise it answers from the last progress lines when asked. It presents summary, mergeability, risk and findings, and treats findings as suggestions to verify before changing code. A skill for another copy of Sylvra (moved app) shows as outdated until reinstalled. After an update of Sylvra whose skill differs from the installed one, Sylvra asks once at launch whether to update it (`ClaudeSkillUpdateModel`: *Update* / *Later*; asked again only for another skill, never when no skill is installed, nor in development builds without the tool or in demo mode).
 - A future *Show in Sylvra* could open such a result in the app's diff and findings views; not built yet (the views expect a pull request).
 
+### 8.9 Follow-ups
+
+What a review leads to for the repository itself is derived by `FeatureFollowUps` (see [`followups.md`](followups.md)). The slice knows no agent and no review types: `LocalReview` turns a `ReviewResult` into `ReviewEvidence` and runs the root-cause pass through `AgentProvider.investigate` with `isIsolated` (Read, Grep, Glob; no shell, no MCP servers). `AIReviewModel.onFinished` tells the app when a review is done; the inspector shows the slice's panel through `InspectorExtraTab`, the summary its line through a footer slot. `sylvra review` appends the follow-ups to its output (`--no-follow-ups` skips them).
+
 ## 9. IDE integration (`FeatureOpenInIDE`)
 
 ### 9.1 Providers
@@ -396,6 +403,7 @@ flowchart LR
 
 #### Worktree lifecycle
 
+- **Follow-ups** have a third kind: one worktree per follow-up being built (`followup-worktrees/<owner>/<repo>/<name>`), detached at the head of the default branch, registered like the others and removed when its pull request is open or the build is discarded (see `followups.md` §6). It is the only worktree Sylvra commits in and pushes from, and only on a click.
 - **Two kinds**: one stable worktree per repository for the IDE and the terminal (`worktrees/<owner>/<repo>`, re-pointed to the PR opened last) and one per pull request for AI agents (`agent-worktrees/<owner>/<repo>/pr-<n>`, so a running review never sees another PR's code).
 - **Created / updated** on demand only: *Open in IDE*, terminal tabs and custom tools (IDE worktree), every AI review run and chat question (agent worktree). Each time `pull/<n>/head` is fetched again and the worktree is checked out detached at it; a push alone changes nothing.
 - **Registry**: `worktrees.json` in the storage folder records every worktree Sylvra creates (path, purpose, PR, clone, created, last used). Worktrees found on disk without an entry (older versions) are adopted; entries whose folder is gone are dropped.
