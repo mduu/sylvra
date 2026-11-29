@@ -1,4 +1,5 @@
 import FeatureAIReview
+import FeatureFollowUps
 import Foundation
 import Platform
 import Testing
@@ -29,6 +30,15 @@ struct LocalReviewCommandTests {
         #expect(options.committedOnly)
         #expect(options.isQuiet)
         #expect(options.hints == ["thread safety", "the migration"])
+        #expect(options.derivesFollowUps)
+        #expect(
+            try LocalReviewCommand.parse(["review", "--no-follow-ups"], currentDirectory: here)
+                == .review(
+                    {
+                        var plain = LocalReviewOptions(directory: here)
+                        plain.derivesFollowUps = false
+                        return plain
+                    }()))
     }
 
     @Test func sylvrasSettingsAreTheDefaults() throws {
@@ -166,6 +176,41 @@ struct LocalReviewRunnerTests {
         let json = try LocalReviewOutput.json(report)
         #expect(json.contains("\"includesUncommitted\" : true"))
         #expect(json.contains("\"models\" : ["))
+
+        // This agent can't run the root-cause pass: the review still stands, and what the files alone tell
+        // (no agent configuration in this repository) is said.
+        #expect(lines.contains { $0.hasPrefix("Follow-ups could not be derived") })
+        #expect(report.followUps.map(\.priority) == [.foundation])
+        #expect(markdown.contains("## Follow-ups for the repository\n\n"))
+        #expect(markdown.contains("### Set up the agent configuration"))
+    }
+
+    @Test func aReviewThatFoundSomethingSevereAlsoSaysWhatToImproveInTheRepository() async throws {
+        let repository = try await ScratchRepository.make()
+        try repository.write("AGENTS.md", "# Rules\n")
+        let runner = LocalReviewRunner(provider: FollowUpDemoProvider(), heartbeat: .seconds(60)) {
+            ReviewSettings(models: ["opus"], effort: "low", maxParallelAgents: 1)
+        }
+        var lines: [String] = []
+        var options = LocalReviewOptions(directory: repository.root)
+        options.base = "main"
+        let report = try await runner.run(options) { lines.append($0) }
+        #expect(lines.contains("Deriving follow-ups for the repository…"))
+        #expect(lines.last?.hasPrefix("Done in") == true)
+        // Gates first; the repository has an agent configuration, so no foundation.
+        #expect(report.followUps.first?.priority == .gate)
+        #expect(!report.followUps.contains { $0.priority == .foundation })
+        let markdown = LocalReviewOutput.markdown(report)
+        #expect(markdown.contains("## Follow-ups for the repository"))
+        #expect(markdown.contains("**Gate · "))
+        #expect(try LocalReviewOutput.json(report).contains("\"followUps\" : ["))
+
+        // `--no-follow-ups` leaves them out, and the agent is not asked.
+        options.derivesFollowUps = false
+        lines = []
+        let plain = try await runner.run(options) { lines.append($0) }
+        #expect(plain.followUps.isEmpty && !lines.contains { $0.contains("follow-ups") })
+        #expect(!LocalReviewOutput.markdown(plain).contains("Follow-ups for the repository"))
     }
 
     @Test func nothingToReviewIsNoError() async throws {
@@ -177,6 +222,21 @@ struct LocalReviewRunnerTests {
         let report = try await runner.run(LocalReviewOptions(directory: repository.root)) { _ in }
         #expect(report.result == nil)
         #expect(LocalReviewOutput.markdown(report).contains("No changes to review against main."))
+    }
+}
+
+/// The demo review, plus the root-cause pass answered with the demo follow-ups.
+private struct FollowUpDemoProvider: AgentProvider {
+    private let demo = DemoAgentProvider(delay: .zero)
+    var name: String { demo.name }
+    func detectVersion() async -> String? { await demo.detectVersion() }
+    func review(_ request: ReviewRequest) async throws -> AgentReviewOutput { try await demo.review(request) }
+    func chat(_ request: ChatRequest) async throws -> ChatReply { try await demo.chat(request) }
+    func investigate(_ request: InvestigationRequest) async throws -> InvestigationReply {
+        #expect(request.isIsolated && request.allowedTools.isEmpty)
+        return InvestigationReply(
+            json: try await DemoFollowUpAgent(delay: .zero).answer(
+                prompt: request.prompt, schema: request.schema, directory: request.workingDirectory))
     }
 }
 
