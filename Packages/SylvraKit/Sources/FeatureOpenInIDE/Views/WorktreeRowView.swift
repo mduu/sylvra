@@ -10,9 +10,9 @@ struct WorktreeRowView: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: entry.record.purpose == .agent ? "sparkles" : "hammer")
+            Image(systemName: entry.record.purpose == .ide ? "hammer" : "sparkles")
                 .foregroundStyle(
-                    entry.record.purpose == .agent ? AnyShapeStyle(AIAccent.border) : AnyShapeStyle(.secondary)
+                    entry.record.purpose == .ide ? AnyShapeStyle(.secondary) : AnyShapeStyle(AIAccent.border)
                 )
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
@@ -44,8 +44,11 @@ struct WorktreeRowView: View {
 
     private var details: String {
         let purpose =
-            entry.record.purpose == .agent
-            ? String(localized: "AI review and chat") : String(localized: "IDE and terminal")
+            switch entry.record.purpose {
+            case .agent: String(localized: "AI review and chat")
+            case .ide: String(localized: "IDE and terminal")
+            case .followUp: String(localized: "Follow-up for the repository")
+            }
         let used = entry.record.lastUsedAt.formatted(.relative(presentation: .named))
         let clone =
             entry.isInUserClone

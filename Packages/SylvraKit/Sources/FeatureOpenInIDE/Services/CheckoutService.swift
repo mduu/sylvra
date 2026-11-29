@@ -7,13 +7,15 @@ public enum CheckoutError: Error, Equatable, Sendable {
     /// The main clone has uncommitted changes; the user must decide (stash or cancel).
     case dirtyWorkingTree(URL)
     case noLocalClone(String)
+    /// A branch or folder name git could take for an option, or that leaves the storage folder.
+    case invalidName(String)
 }
 
 /// Prepares the PR head locally (see specs/architecture.md §9.2).
 public struct CheckoutService: Sendable {
-    private let git: GitRunner
-    private let locator: RepositoryLocator
-    private let storageRoot: URL
+    let git: GitRunner
+    let locator: RepositoryLocator
+    let storageRoot: URL
 
     public static var defaultStorageRoot: URL {
         let support =
@@ -37,6 +39,8 @@ public struct CheckoutService: Sendable {
         case ide
         /// Read by AI agents: one worktree per PR, so a running review never sees another PR's code.
         case agent
+        /// A follow-up for the repository being built: one worktree per follow-up, on the default branch.
+        case followUp
     }
 
     /// Stable review worktree path per repository — Rider sees one always-valid recent project.
@@ -44,6 +48,8 @@ public struct CheckoutService: Sendable {
         switch purpose {
         case .ide: storageRoot.appending(path: "worktrees/\(id.owner)/\(id.repository)")
         case .agent: storageRoot.appending(path: "agent-worktrees/\(id.owner)/\(id.repository)/pr-\(id.number)")
+        // Follow-up worktrees have a name, not a pull request (`followUpWorktreePath`).
+        case .followUp: storageRoot.appending(path: "followup-worktrees/\(id.owner)/\(id.repository)/pr-\(id.number)")
         }
     }
 
@@ -155,7 +161,7 @@ public struct CheckoutService: Sendable {
         URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
     }
 
-    private func cloneForWorktrees(_ id: PullRequestID) async throws -> URL {
+    func cloneForWorktrees(_ id: PullRequestID) async throws -> URL {
         if let local = await locator.localClone(owner: id.owner, name: id.repository) { return local }
         let cache = cacheClonePath(for: id)
         if !FileManager.default.fileExists(atPath: cache.appending(path: ".git").path) {
