@@ -234,6 +234,8 @@ private struct FollowUpDemoProvider: AgentProvider {
     func chat(_ request: ChatRequest) async throws -> ChatReply { try await demo.chat(request) }
     func investigate(_ request: InvestigationRequest) async throws -> InvestigationReply {
         #expect(request.isIsolated && request.allowedTools.isEmpty)
+        // Fixed, whatever the review uses: the task is bounded, a stronger model only costs more.
+        #expect(request.model == "sonnet" && request.effort == "medium")
         return InvestigationReply(
             json: try await DemoFollowUpAgent(delay: .zero).answer(
                 prompt: request.prompt, schema: request.schema, directory: request.workingDirectory))
