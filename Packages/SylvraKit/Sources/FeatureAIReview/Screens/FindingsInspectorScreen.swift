@@ -55,6 +55,10 @@ public struct FindingsInspectorScreen: View {
             }
         }
         .padding([.horizontal, .top], 14)
+        // The Follow-ups tab was switched off in the settings while it was showing.
+        .onChange(of: followUps == nil, initial: true) { _, isMissing in
+            if isMissing, model.tab == .followUps { model.tab = .findings }
+        }
         .animation(.snappy, value: model.progress)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(SylvraColor.surfaceSidebar)

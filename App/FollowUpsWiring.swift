@@ -68,6 +68,7 @@ extension AppEnvironment {
         }
         model.selectsFirstWhenDerived = derivesAtOnce
         reviews.onFinished = { id in
+            guard FollowUpPreferences.isEnabled() else { return }
             guard derivesAtOnce else { return model.reviewFinished(id) }
             model.derive(id)
             reviews.tab = .followUps
@@ -79,8 +80,10 @@ extension AppEnvironment {
 }
 
 extension RootScreen {
-    /// The Follow-ups tab of the AI inspector (bridges the follow-ups slice into the AI review's inspector).
-    var followUpsTab: InspectorExtraTab {
+    /// The Follow-ups tab of the AI inspector (bridges the follow-ups slice into the AI review's inspector);
+    /// `nil` while follow-ups are switched off in the settings.
+    var followUpsTab: InspectorExtraTab? {
+        guard followUpsEnabled else { return nil }
         let environment = environment
         return InspectorExtraTab(
             count: { environment.followUps.count(for: $0) },
@@ -108,7 +111,9 @@ extension RootScreen {
 
     /// One line in the AI summary that opens the Follow-ups tab; `nil` while there are none.
     var followUpsSummaryLine: AnyView? {
-        guard let count = environment.followUps.count(for: selection?.id), count > 0 else { return nil }
+        guard followUpsEnabled, let count = environment.followUps.count(for: selection?.id), count > 0 else {
+            return nil
+        }
         return AnyView(
             FollowUpSummaryLineView(count: count) {
                 environment.aiReview.tab = .followUps

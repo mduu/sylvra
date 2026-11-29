@@ -70,9 +70,11 @@ A session open when Sylvra quits is found again at the next launch. *Discard* re
 
 `sylvra review` adds a section *Follow-ups for the repository* to its Markdown (and `followUps` to its JSON) under the same rule as the app: after a review that found something severe, or when the repository has no agent configuration. `--no-follow-ups` skips it. The tool doesn't use the app's memory and builds nothing.
 
-## 8. Settings (per repository)
+## 8. Settings
 
-In the tab's `…` menu: derive automatically after a review (on), which agents' configuration to look for (§2), the `AGENTS.md` length hint.
+**App-wide**, in *Settings › AI › Follow-ups* (on by default): off hides the Follow-ups tab and the line in the AI summary and runs no root-cause pass; what is remembered per repository stays. The `sylvra` command line tool has its own switch (`--no-follow-ups`).
+
+**Per repository**, in the tab's `…` menu: derive automatically after a review (on), which agents' configuration to look for (§2), the `AGENTS.md` length hint.
 
 ## 9. Product rules touched
 

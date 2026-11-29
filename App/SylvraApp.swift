@@ -2,6 +2,7 @@ import AppKit
 import DesignSystem
 import FeatureAIReview
 import FeatureActivity
+import FeatureFollowUps
 import FeatureOpenInIDE
 import FeatureSettings
 import FeatureUpdates
@@ -97,7 +98,9 @@ struct SylvraApp: App {
 
         Settings {
             SettingsScreen {
-                AIReviewSettingsView(model: environment.aiReview, commandLineTool: Self.commandLineTool)
+                AIReviewSettingsView(
+                    model: environment.aiReview, commandLineTool: Self.commandLineTool,
+                    extraSections: AnyView(FollowUpSettingsSection()))
             } notifications: {
                 NotificationSettingsView(center: environment.activity)
             } terminal: {
