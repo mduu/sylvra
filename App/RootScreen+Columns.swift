@@ -147,7 +147,9 @@ extension RootScreen {
             },
             shareSummary: { selection.flatMap { environment.aiReview.results[$0.id]?.summary } },
             summary: {
-                AISummaryPanel(model: environment.aiReview, pullRequestID: selection?.id) { path in
+                AISummaryPanel(
+                    model: environment.aiReview, pullRequestID: selection?.id, footer: followUpsSummaryLine
+                ) { path in
                     Task { await environment.diff.reveal(path) }
                 }
             },

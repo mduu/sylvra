@@ -1,0 +1,134 @@
+import FeatureAIReview
+import FeatureActivity
+import FeatureFollowUps
+import FeatureInbox
+import FeatureOpenInIDE
+import FeaturePullRequest
+import FeatureTerminal
+import Foundation
+import LocalReview
+import Platform
+import SwiftUI
+import SylvraCore
+
+/// Follow-up worktrees come from the checkout slice: on the default branch, in Sylvra's storage, never the
+/// user's working copy.
+struct CheckoutFollowUpWorkspaces: FollowUpWorkspacePreparing {
+    let checkout: CheckoutService
+
+    func prepare(repository: RepositoryRef, name: String, baseBranch: String) async throws -> FollowUpWorkspace {
+        let prepared = try await checkout.prepareFollowUpWorktree(
+            owner: repository.owner, repository: repository.name, name: name, baseBranch: baseBranch)
+        return FollowUpWorkspace(directory: prepared.worktree, baseSHA: prepared.baseSHA)
+    }
+
+    func remove(_ workspace: FollowUpWorkspace) async {
+        await checkout.removeFollowUpWorktree(workspace.directory)
+    }
+}
+
+extension AppEnvironment {
+    // swiftlint:disable function_parameter_count
+    /// Composition: the follow-ups slice knows what to ask and what to build; the AI review supplies the
+    /// evidence and the read-only agent, the checkout slice the worktrees, the terminal the agent sessions.
+    static func makeFollowUps(
+        agent: any AgentProvider, gitHub: GitHubClient, checkout: CheckoutService?, reviews: AIReviewModel,
+        details: PullRequestScreenModel, inbox: InboxScreenModel, terminal: TerminalModel, derivesAtOnce: Bool
+    ) -> FollowUpsModel {
+        let model: FollowUpsModel
+        if let checkout {
+            model = FollowUpsModel(
+                deriver: FollowUpDeriver(
+                    agent: AgentFollowUpAnswering(provider: agent, settings: { await reviews.defaultSettings })),
+                publisher: GitHubFollowUpPublisher(client: gitHub),
+                workspaces: CheckoutFollowUpWorkspaces(checkout: checkout), cache: JSONCache(), defaults: .standard)
+        } else {
+            // Demo: canned follow-ups, nothing is built or sent.
+            let demo = DemoFollowUpServices()
+            model = FollowUpsModel(
+                deriver: FollowUpDeriver(agent: DemoFollowUpAgent(), unscanned: DemoFollowUps.inventory),
+                publisher: demo, workspaces: demo, git: demo)
+        }
+        model.evidence = { id in
+            guard let result = reviews.results[id] else { return nil }
+            let title =
+                details.detail.flatMap { $0.summary.id == id ? $0.summary.title : nil }
+                ?? inbox.summary(for: id)?.title
+            return ReviewEvidence(
+                result, change: title.map { "\(id) — \($0)" } ?? id.description,
+                findings: reviews.visibleFindings(for: id))
+        }
+        model.checkout = { id in try await checkout?.prepareWorktree(for: id, purpose: .agent) }
+        model.openSession = { request in
+            Task {
+                await ClaudeSessions.open(
+                    prompt: request.prompt, title: request.title, external: request.external, terminal: terminal
+                ) { request.directory }
+            }
+        }
+        model.selectsFirstWhenDerived = derivesAtOnce
+        reviews.onFinished = { id in
+            guard derivesAtOnce else { return model.reviewFinished(id) }
+            model.derive(id)
+            reviews.tab = .followUps
+        }
+        model.resumeWatching()
+        return model
+    }
+    // swiftlint:enable function_parameter_count
+}
+
+extension RootScreen {
+    /// The Follow-ups tab of the AI inspector (bridges the follow-ups slice into the AI review's inspector).
+    var followUpsTab: InspectorExtraTab {
+        let environment = environment
+        return InspectorExtraTab(
+            count: { environment.followUps.count(for: $0) },
+            content: { id in
+                AnyView(
+                    FollowUpsPanel(
+                        model: environment.followUps, pullRequestID: id,
+                        hasReview: environment.aiReview.results[id] != nil,
+                        externalTerminal: environment.terminal.externalTerminal.name,
+                        openLocation: { path, line in Task { await environment.diff.reveal(path, line: line) } },
+                        chat: { askAI($0) },
+                        showPullRequest: { opened in
+                            // A pull request Sylvra just opened is not in the inbox yet.
+                            Task {
+                                await environment.inbox.refresh()
+                                showPullRequest(opened)
+                            }
+                        },
+                        showTerminal: {
+                            environment.bottomPanel.showsCommands = false
+                            environment.terminal.show()
+                        }))
+            })
+    }
+
+    /// One line in the AI summary that opens the Follow-ups tab; `nil` while there are none.
+    var followUpsSummaryLine: AnyView? {
+        guard let count = environment.followUps.count(for: selection?.id), count > 0 else { return nil }
+        return AnyView(
+            FollowUpSummaryLineView(count: count) {
+                environment.aiReview.tab = .followUps
+                isInspectorPresented = true
+            })
+    }
+
+    /// Deriving follow-ups and preparing or publishing a build, for the activity indicator.
+    var followUpJobs: [ActivityJob] {
+        let model = environment.followUps
+        let deriving = model.derivingPullRequests.map { id in
+            ActivityJob(
+                id: "follow-ups-\(id)", kind: .aiReview,
+                title: String(localized: "Follow-ups · \(id.repository) #\(id.number)"), pullRequest: id)
+        }
+        let building = model.busyBuilds.map { key in
+            ActivityJob(
+                id: "follow-up-build-\(key)", kind: .checkout,
+                title: String(localized: "Building a follow-up · \(key.split(separator: "|").first ?? "")"))
+        }
+        return deriving + building
+    }
+}
