@@ -29,6 +29,11 @@ public struct FollowUpBuild: Codable, Hashable, Sendable {
         self.baseBranch = baseBranch
     }
 
+    /// Preparing (without a failure) or publishing: work that is running right now.
+    public var isBusy: Bool {
+        (phase == .preparing && error == nil) || phase == .publishing
+    }
+
     /// The steps as the card shows them.
     public static let steps = ["Worktree", "Agent session", "Review", "Pull request"]
 
@@ -55,6 +60,22 @@ public struct FollowUpPublication: Identifiable, Hashable, Sendable {
     public let followUp: FollowUp
     public let pullRequest: PullRequestID
     public var draft: FollowUpText.Draft
+    /// Pull request: the files that will be committed, as the sheet shows them.
+    public var files: [String]
+    /// Pull request: fingerprint of the changes shown; publishing refuses when the worktree no longer matches.
+    public var signature: String?
+
+    public init(
+        kind: Kind, followUp: FollowUp, pullRequest: PullRequestID, draft: FollowUpText.Draft, files: [String] = [],
+        signature: String? = nil
+    ) {
+        self.kind = kind
+        self.followUp = followUp
+        self.pullRequest = pullRequest
+        self.draft = draft
+        self.files = files
+        self.signature = signature
+    }
 
     public var id: String { "\(kind)-\(followUp.id)" }
 }

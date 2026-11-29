@@ -8,6 +8,11 @@ extension FollowUpsModel {
         "\(id.repositoryName)|\(followUp.id)"
     }
 
+    /// The repository (`owner/name`) a `buildKey` belongs to, so callers never parse the key themselves.
+    public func repositoryName(ofBuild key: String) -> String {
+        String(key.split(separator: "|", maxSplits: 1).first ?? "")
+    }
+
     public func build(of followUp: FollowUp, in id: PullRequestID) -> FollowUpBuild? {
         builds[buildKey(followUp, in: id)]
     }
@@ -15,9 +20,10 @@ extension FollowUpsModel {
     /// Whether the signed-in user may push to the repository (`nil`: not known yet).
     public func canPush(to id: PullRequestID) -> Bool? { repositories[id.repositoryName]?.canPush }
 
-    /// Builds being prepared or published (for the activity indicator), as `buildKey`s.
+    /// Builds being prepared or published (for the activity indicator), as `buildKey`s. A failed preparation is
+    /// not busy: it waits for the user to try again or close it.
     public var busyBuilds: [String] {
-        builds.filter { $0.value.phase == .preparing || $0.value.phase == .publishing }.map(\.key).sorted()
+        builds.filter { $0.value.isBusy }.map(\.key).sorted()
     }
 
     /// Loads what GitHub says about the repository (once per launch): whether the user may push, and what
@@ -49,7 +55,8 @@ extension FollowUpsModel {
             open(followUp, in: id, workspace: workspace, mode: mode, external: external)
             return
         }
-        guard builds[key]?.phase != .preparing, builds[key]?.phase != .publishing else { return }
+        // A failed preparation can be tried again; one that is still running can't be started twice.
+        guard builds[key]?.isBusy != true else { return }
         builds[key] = FollowUpBuild(phase: .preparing, baseBranch: "")
         buildTasks[key]?.cancel()
         buildTasks[key] = Task { [weak self] in
@@ -70,7 +77,7 @@ extension FollowUpsModel {
                 repositories[id.repositoryName] = info
             }
             let workspace = try await workspaces.prepare(
-                repository: id.repositoryRef, name: followUp.slug, baseBranch: info.defaultBranch)
+                repository: id.repositoryRef, name: followUp.buildName, baseBranch: info.defaultBranch)
             guard !Task.isCancelled else {
                 await workspaces.remove(workspace)
                 return
@@ -105,6 +112,8 @@ extension FollowUpsModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: pollInterval)
                 guard !Task.isCancelled, let self, self.builds[key]?.phase == .inSession else { return }
+                // Switched off in the settings: no git runs in the background until it is on again.
+                guard self.isEnabled() else { continue }
                 await self.refreshChanges(key)
             }
         }
@@ -148,11 +157,26 @@ extension FollowUpsModel {
 
     // MARK: Publishing (always confirmed in a sheet)
 
-    public func proposePullRequest(for followUp: FollowUp, in id: PullRequestID) {
+    /// Opens the confirmation for the pull request, with the files that will be committed: what the sheet shows
+    /// is exactly what gets pushed (see `openPullRequest`).
+    public func proposePullRequest(for followUp: FollowUp, in id: PullRequestID) async {
         reviewedChanges = nil
+        let snapshot = await changeSnapshot(of: followUp, in: id)
         publication = FollowUpPublication(
             kind: .pullRequest, followUp: followUp, pullRequest: id,
-            draft: FollowUpText.pullRequest(for: followUp, reviewedChange: results[id]?.change ?? id.description))
+            draft: FollowUpText.pullRequest(for: followUp, reviewedChange: results[id]?.change ?? id.description),
+            files: snapshot?.files ?? [], signature: snapshot?.signature)
+    }
+
+    /// The build's changed files and a fingerprint of their content (diff including new files).
+    private func changeSnapshot(of followUp: FollowUp, in id: PullRequestID) async -> (
+        files: [String], signature: String
+    )? {
+        guard let workspace = builds[buildKey(followUp, in: id)]?.workspace,
+            let files = try? await git.changedFiles(in: workspace),
+            let diff = try? await git.diff(in: workspace)
+        else { return nil }
+        return (files, files.joined(separator: "\n") + "\n\u{1e}\n" + diff)
     }
 
     public func proposeIssue(for followUp: FollowUp, in id: PullRequestID) {
@@ -176,7 +200,7 @@ extension FollowUpsModel {
                 let issue = try await publisher.createIssue(in: id.repositoryRef, draft: draft)
                 update(id.repositoryName) { $0.setState(.issue, for: followUp, number: issue.number, url: issue.url) }
             case .pullRequest:
-                try await openPullRequest(for: followUp, in: id, draft: draft)
+                try await openPullRequest(publication, draft: draft)
             }
             self.publication = nil
             return nil
@@ -186,18 +210,28 @@ extension FollowUpsModel {
         }
     }
 
-    private func openPullRequest(for followUp: FollowUp, in id: PullRequestID, draft: FollowUpText.Draft) async throws {
+    private func openPullRequest(_ publication: FollowUpPublication, draft: FollowUpText.Draft) async throws {
+        let (followUp, id) = (publication.followUp, publication.pullRequest)
         let key = buildKey(followUp, in: id)
         guard var build = builds[key], let workspace = build.workspace, build.phase == .inSession else {
             throw FollowUpBuildError.noChanges
         }
         guard try await !git.changedFiles(in: workspace).isEmpty else { throw FollowUpBuildError.noChanges }
+        // The session may have gone on after the sheet opened: never push what the user hasn't seen.
+        // The sheet keeps its own copy for the edited text; the files it shows (and their fingerprint) are the
+        // model's, updated below when they changed.
+        let shown = self.publication?.id == publication.id ? self.publication?.signature : publication.signature
+        if let snapshot = await changeSnapshot(of: followUp, in: id), snapshot.signature != shown {
+            self.publication?.files = snapshot.files
+            self.publication?.signature = snapshot.signature
+            throw FollowUpBuildError.changedSinceShown
+        }
         buildTasks[key]?.cancel()
         build.phase = .publishing
         build.error = nil
         builds[key] = build
         do {
-            let branch = "sylvra/\(followUp.slug)-\(workspace.baseSHA.prefix(7))"
+            let branch = "sylvra/\(followUp.buildName)-\(workspace.baseSHA.prefix(7))"
             try await git.publish(workspace, branch: branch, message: draft.title)
             let reference = try await publisher.openDraftPullRequest(
                 in: id.repositoryRef, draft: draft, head: branch, base: build.baseBranch)
@@ -220,10 +254,17 @@ extension FollowUpsModel {
 
 public enum FollowUpBuildError: Error, LocalizedError, Equatable {
     case noChanges
+    case changedSinceShown
 
     public var errorDescription: String? {
         switch self {
         case .noChanges: String(localized: "The session has not changed any files yet.")
+        case .changedSinceShown:
+            String(
+                localized: """
+                    The session changed files since this sheet opened. Check the updated list (or Review Changes) \
+                    and confirm again.
+                    """)
         }
     }
 }

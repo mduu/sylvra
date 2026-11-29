@@ -60,6 +60,25 @@ struct FollowUpGitTests {
         #expect(tree.hasPrefix("100755"))
         // The default branch is untouched.
         #expect(try await git.run(["rev-parse", "main"], in: origin) == workspace.baseSHA)
+        // Regression: no local branch (and no upstream entry) is left in the clone the worktree belongs to.
+        #expect(try await git.run(["branch", "--list", "sylvra/*"], in: workspace.directory).isEmpty)
+    }
+
+    /// Regression: content lines that look like header lines (`-- comment` removed) vanished from the review.
+    @Test func diffContentThatLooksLikeAHeaderStays() {
+        let diff = """
+            diff --git a/q.sql b/q.sql
+            index 1111111..2222222 100644
+            --- a/q.sql
+            +++ b/q.sql
+            @@ -1,2 +1,2 @@
+            --- old comment
+            +++ new comment
+            """
+        let lines = FollowUpDiffView.lines(of: diff)
+        #expect(lines.contains(.init(kind: .removed, text: "--- old comment")))
+        #expect(lines.contains(.init(kind: .added, text: "+++ new comment")))
+        #expect(!lines.contains { $0.text == "--- a/q.sql" || $0.text.hasPrefix("index ") })
     }
 
     @Test func whatTheSessionCommittedItselfIsPushedAsItIs() async throws {

@@ -63,6 +63,9 @@ public final class FollowUpsModel {
     let defaults: UserDefaults?
     /// How often a build in a session is checked for changed files (`nil`: only on request).
     let pollInterval: Duration?
+
+    /// Settings › AI › Follow-ups (on unless switched off).
+    func isEnabled() -> Bool { FollowUpPreferences.isEnabled(in: defaults ?? .standard) }
     var settingsByRepository: [String: FollowUpSettings]
     @ObservationIgnored var deriveTasks: [PullRequestID: Task<Void, Never>] = [:]
     @ObservationIgnored var buildTasks: [String: Task<Void, Never>] = [:]
@@ -203,7 +206,8 @@ public final class FollowUpsModel {
             if selectsFirstWhenDerived { selectedID = ranked.first?.id }
             save()
         } catch is CancellationError {
-            deriveStates[id] = .idle
+            // `cancelDeriving` already reset the state; a newer run may own it by now.
+            return
         } catch {
             guard !Task.isCancelled else { return }
             Self.log.error("Deriving follow-ups failed: \(String(describing: error), privacy: .public)")
