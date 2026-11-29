@@ -10,6 +10,7 @@ Guidelines for AI coding agents (Claude Code, Codex, Copilot, …) working on th
 - `specs/architecture.md` — feature slices, integrations, data model, CI and release
 - `specs/ux.md` — layout, interactions, color system, motion
 - `specs/delivery.md` — concept: merge, following deployments, verifying them up to production
+- `specs/followups.md` — follow-ups: what a review suggests to improve in the repository itself, built as its own PR
 
 If a change contradicts the specs, point it out and update the spec in the same change (or ask first if it is a product decision).
 
@@ -36,7 +37,8 @@ Packages/SylvraKit/Sources/
   Platform/                   Shared infrastructure: GitHubClient, GitRunner, ProcessRunner, Keychain, Persistence …
   DesignSystem/               Color tokens, typography, animations, AI highlight styles, shared components
   Feature<Name>/              One slice per topic: Inbox, PullRequest, Diff, Review, AIReview,
-                              OpenInIDE, Terminal, CustomTools, Activity, Settings, Updates, Delivery, Feedback
+                              OpenInIDE, Terminal, CustomTools, Activity, Settings, Updates, Delivery, Feedback,
+                              FollowUps
     Screens/ Views/ ViewModels/ Domain/ Services/ Adapters/
   LocalReview/                Composition shared by the app and the `sylvra` CLI (may import slices)
   SylvraCLI/                  The `sylvra` command line tool (thin main over LocalReview)
@@ -95,7 +97,7 @@ Run lint and the relevant tests before reporting a task as done. If you cannot r
 2. **Never post to GitHub without an explicit user action.** AI findings are suggestions, not comments.
 3. **AI agents run read-only.** No file edits, no pushes, no network side effects. The delivery verification agent may query monitoring and logging tools through the user's own local access, reading only; fixing happens in an interactive session the user drives.
 4. **Secrets only in the Keychain.** No tokens in `UserDefaults`, files or logs.
-5. **No Git client scope creep.** No staging, committing, branching or local merging UI. Merging a pull request on GitHub (on a click) is in scope.
+5. **No Git client scope creep.** No staging, committing, branching or local merging UI. Merging a pull request on GitHub (on a click) is in scope; so is running git to open a pull request the user asked for from a Sylvra-managed worktree (follow-ups).
 6. **AI content is always visually marked** with the AI accent style.
 7. **Long-running work is visible** (activity indicator) and cancellable.
 

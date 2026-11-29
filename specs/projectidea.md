@@ -131,6 +131,12 @@ Everything GitHub shows about a PR, in a calmer layout:
 - **Verify** each stage with an AI agent using the locally installed tools (e.g. Datadog): did it deploy, does it throw errors, does the change show its effect in logs and metrics. Read-only; fixing happens in an interactive Claude session in the terminal.
 - Optional: automatic for my own pull requests. Details: [`delivery.md`](delivery.md).
 
+### 5.13 Follow-ups: from a review to a better repository
+- A review also says **what to improve in the repository itself**, so future pull requests don't show the same weaknesses — to stabilise the "software factory" of agentic coding.
+- Two topics: **tooling** (deterministic gates: lint rules, tests, CI checks, hooks — preferred) and **agent setup** (a short `AGENTS.md`, `CLAUDE.md` pointing to it, specs). A repository without agent configuration always gets that suggested.
+- A short list in the *Follow-ups* tab of the AI inspector. Per follow-up: build it as its **own draft pull request** (an agent session in a worktree of its own, on a click), talk it through, copy it as a prompt, or file an issue.
+- Sylvra proposes; it never changes a repository by itself. Details: [`followups.md`](followups.md).
+
 ## 6. Smart features (post-MVP ideas)
 
 - **Review order suggestion**: the agent proposes the best reading order (entry points → core logic → tests → config).
@@ -147,7 +153,7 @@ Everything GitHub shows about a PR, in a calmer layout:
 
 ## 7. Non-goals
 
-- No Git client features (staging, committing, branching UI, local merging, merge conflict resolution). Checking out a PR head for local review is the only Git write operation. Merging a pull request on GitHub is a pull request action, not a Git client feature.
+- No Git client features (staging, committing, branching UI, local merging, merge conflict resolution). Sylvra runs git itself in two cases only: checking out a PR head for local review, and — on a click — branch, commit and push in a Sylvra-managed worktree to open the pull request of a follow-up ([`followups.md`](followups.md)); git is the tool that places the pull request, there is no UI for it. Merging a pull request on GitHub is a pull request action, not a Git client feature.
 - No support for GitLab, Bitbucket or Azure DevOps (for now — GitHub only, including GitHub Enterprise later).
 - No hosted backend, no account system.
 - No replacement for the IDE. Deep code navigation happens in Rider / VS Code / Xcode.

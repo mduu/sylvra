@@ -12,6 +12,11 @@ Make "what is waiting for my review" reachable without opening Sylvra (idea from
 - **Menu bar extra** (optional): badge with review requests and a quick list.
 - Constraints: read-only, no GitHub token in the widget/extension (shared app-group cache only), respects notification settings.
 
+## Follow-ups
+
+- **Repository view ("Health")**: the follow-ups of a repository over all reviews, what became of them, and the effect of merged ones ("force unwrap findings: 5 → 0 since #1251"). See `followups.md` §10.
+- The full diff view for a build's changes before the pull request opens (needs the diff view without a pull request, also wanted for local reviews).
+
 ## Later
 
 - Very large PRs that GitHub won't return as one diff: build the diff from the local worktree.
