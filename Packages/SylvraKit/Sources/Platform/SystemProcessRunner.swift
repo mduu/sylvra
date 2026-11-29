@@ -46,7 +46,6 @@ public struct SystemProcessRunner: ProcessRunning {
     ) async throws -> ProcessResult {
         try await withCheckedThrowingContinuation { continuation in
             let process = Process()
-            box.set(process)
             process.executableURL = executable
             process.arguments = arguments
             process.currentDirectoryURL = workingDirectory
@@ -73,7 +72,12 @@ public struct SystemProcessRunner: ProcessRunning {
             }
 
             do {
+                // Cancelled before the start: don't start at all.
+                guard !box.isCancelled else { throw CancellationError() }
                 try process.run()
+                // Only a running process may be terminated (`terminate()` on one that never ran raises an
+                // Objective-C exception and aborts the app), so the box learns of it after the start.
+                box.set(process)
                 if let stdin, let input {
                     DispatchQueue.global(qos: .userInitiated).async {
                         // `write(contentsOf:)` throws instead of raising when the child already exited
@@ -83,6 +87,10 @@ public struct SystemProcessRunner: ProcessRunning {
                     }
                 }
             } catch {
+                // The readers wait for the end of their pipes; without a child, only closing the write ends
+                // brings it.
+                try? stdout.fileHandleForWriting.close()
+                try? stderr.fileHandleForWriting.close()
                 continuation.resume(throwing: error)
             }
         }
@@ -142,19 +150,26 @@ private final class PipeBuffer: @unchecked Sendable {
 private final class ProcessBox: @unchecked Sendable {
     private let lock = NSLock()
     private var process: Process?
-    private var isCancelled = false
+    private var cancelled = false
 
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    /// Takes the process once it runs; terminates it right away if the run was cancelled in the meantime.
     func set(_ process: Process) {
         lock.lock()
         self.process = process
-        let cancelled = isCancelled
+        let cancelled = cancelled
         lock.unlock()
-        if cancelled { process.terminate() }
+        if cancelled, process.isRunning { process.terminate() }
     }
 
     func terminate() {
         lock.lock()
-        isCancelled = true
+        cancelled = true
         let process = process
         lock.unlock()
         if process?.isRunning == true { process?.terminate() }
