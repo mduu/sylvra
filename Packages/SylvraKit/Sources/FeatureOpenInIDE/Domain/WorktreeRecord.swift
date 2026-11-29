@@ -28,11 +28,11 @@ public struct WorktreeRecord: Codable, Hashable, Sendable, Identifiable {
 
     public var url: URL { URL(fileURLWithPath: path) }
 
-    /// `owner/repository`, from the pull request or the path layout (`…/<owner>/<repo>[/pr-<n>]`).
+    /// `owner/repository`, from the pull request or the path layout (`…/<owner>/<repo>[/pr-<n> or /<follow-up>]`).
     public var repository: String {
         if let pullRequest { return "\(pullRequest.owner)/\(pullRequest.repository)" }
         let components = url.pathComponents
-        let end = purpose == .agent ? components.count - 1 : components.count
+        let end = purpose == .ide ? components.count : components.count - 1
         return components[max(end - 2, 0)..<end].joined(separator: "/")
     }
 

@@ -188,7 +188,9 @@ public struct WorktreeCleaner: Sendable {
     /// Removes the now empty `<owner>/<repo>` folders above a removed worktree.
     private func removeEmptyParents(of url: URL) {
         var folder = url.deletingLastPathComponent()
-        let roots = ["worktrees", "agent-worktrees", "repos"].map { storageRoot.appending(path: $0).path }
+        let roots = ["worktrees", "agent-worktrees", "followup-worktrees", "repos"].map {
+            storageRoot.appending(path: $0).path
+        }
         while folder.path.hasPrefix(storageRoot.path + "/"), !roots.contains(folder.path),
             (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == true
         {
