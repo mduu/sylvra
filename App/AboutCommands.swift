@@ -24,6 +24,7 @@ struct AboutWindow: Scene {
     static let id = "about"
     static let projectURL = URL(string: "https://github.com/mduu/sylvra")
     static let licenseURL = URL(string: "https://github.com/mduu/sylvra/blob/main/LICENSE")
+    static let authorURL = URL(string: "https://marcduerst.com")
 
     let updates: UpdateModel
     /// The app's appearance setting (nil: follow the system).
@@ -38,6 +39,7 @@ struct AboutWindow: Scene {
                 copyright: Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String
                     ?? "© Marc Dürst",
                 author: "Marc Dürst",
+                authorURL: Self.authorURL,
                 projectURL: Self.projectURL,
                 licenseURL: Self.licenseURL,
                 checkForUpdates: { Task { await updates.check(userInitiated: true) } }

@@ -12,6 +12,8 @@ public struct AboutView: View {
     let build: String?
     let copyright: String
     let author: String
+    /// The author's website, opened from their name in the footer.
+    let authorURL: URL?
     let projectURL: URL?
     let licenseURL: URL?
     let acknowledgements: [Acknowledgement]
@@ -19,10 +21,11 @@ public struct AboutView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
     @State private var expanded: Acknowledgement.ID?
+    @State private var isHoveringAuthor = false
 
     public init(
-        icon: Image, version: String, build: String?, copyright: String, author: String, projectURL: URL?,
-        licenseURL: URL?,
+        icon: Image, version: String, build: String?, copyright: String, author: String, authorURL: URL? = nil,
+        projectURL: URL?, licenseURL: URL?,
         acknowledgements: [Acknowledgement] = Acknowledgement.all, checkForUpdates: @escaping () -> Void
     ) {
         self.icon = icon
@@ -30,6 +33,7 @@ public struct AboutView: View {
         self.build = build
         self.copyright = copyright
         self.author = author
+        self.authorURL = authorURL
         self.projectURL = projectURL
         self.licenseURL = licenseURL
         self.acknowledgements = acknowledgements
@@ -173,8 +177,11 @@ public struct AboutView: View {
     /// The author as a footnote, then the copyright and Sylvra's license.
     private var footer: some View {
         VStack(spacing: 3) {
-            Text("Made by \(author)")
-                .foregroundStyle(ink.text(0.62))
+            HStack(spacing: 0) {
+                Text("Made by ")
+                authorName
+            }
+            .foregroundStyle(ink.text(0.62))
             HStack(spacing: 6) {
                 Text(copyright)
                 Text("·")
@@ -191,6 +198,20 @@ public struct AboutView: View {
         .font(.caption)
         .frame(maxWidth: .infinity)
     }
+
+    /// The author's name, a quiet link to their website: the footnote's color, underlined only on hover.
+    @ViewBuilder private var authorName: some View {
+        if let authorURL {
+            Button(author) { openURL(authorURL) }
+                .buttonStyle(.plain)
+                .underline(isHoveringAuthor)
+                .onHover { isHoveringAuthor = $0 }
+                .pointerStyle(.link)
+                .help(authorURL.absoluteString)
+        } else {
+            Text(author)
+        }
+    }
 }
 
 #Preview("About") {
@@ -200,6 +221,7 @@ public struct AboutView: View {
         build: "48",
         copyright: "© 2026 Marc Dürst",
         author: "Marc Dürst",
+        authorURL: URL(string: "https://marcduerst.com"),
         projectURL: URL(string: "https://github.com/mduu/sylvra"),
         licenseURL: URL(string: "https://github.com/mduu/sylvra/blob/main/LICENSE"),
         checkForUpdates: {})
@@ -212,6 +234,7 @@ public struct AboutView: View {
         build: "48",
         copyright: "© 2026 Marc Dürst",
         author: "Marc Dürst",
+        authorURL: URL(string: "https://marcduerst.com"),
         projectURL: URL(string: "https://github.com/mduu/sylvra"),
         licenseURL: URL(string: "https://github.com/mduu/sylvra/blob/main/LICENSE"),
         checkForUpdates: {}
