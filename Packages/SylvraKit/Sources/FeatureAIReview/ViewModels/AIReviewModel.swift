@@ -8,7 +8,10 @@ import SylvraCore
 @Observable
 public final class AIReviewModel {
     public enum Tab: String, CaseIterable, Identifiable {
-        case findings, patterns, chat
+        case findings, patterns
+        /// Improvements to the repository itself (content provided by the app, see `InspectorExtraTab`).
+        case followUps
+        case chat
         public var id: String { rawValue }
     }
 
@@ -65,6 +68,8 @@ public final class AIReviewModel {
         findingRequest = UUID()
     }
     public private(set) var dismissed: Set<UUID> = []
+    /// Called when a review finished with a result (wired by the app, e.g. to derive follow-ups).
+    public var onFinished: (@MainActor (PullRequestID) -> Void)?
     /// The pull request's head commit right now (wired by the app), to tell whether a review is outdated.
     public var currentHeadSHA: @MainActor (PullRequestID) -> String? = { _ in nil }
     public var defaultSettings: ReviewSettings {
@@ -214,6 +219,7 @@ public final class AIReviewModel {
             let agents = agentProgress
             let failures = agents.filter { if case .failed = $0.state { true } else { false } }
             runState = failures.count == agents.count && !agents.isEmpty ? .failed(Self.failureText(failures)) : .done
+            if runState == .done { onFinished?(id) }
         } catch {
             runState = .failed(error.localizedDescription)
         }
