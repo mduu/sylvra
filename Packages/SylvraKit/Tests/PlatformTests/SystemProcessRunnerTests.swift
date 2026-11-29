@@ -26,6 +26,23 @@ struct SystemProcessRunnerTests {
         }
     }
 
+    /// Regression: under load a chunk read by the pipe's readability handler could be appended after the output
+    /// was already returned, so a process's output came back incomplete now and then (flaky git-based tests).
+    @Test func neverLosesOutputUnderLoad() async throws {
+        let seq = try #require(ExecutableLocator.locate("seq"))
+        let expected = (1...5_000).map(String.init).joined(separator: "\n") + "\n"
+        let outputs = try await withThrowingTaskGroup(of: String.self) { group in
+            for _ in 0..<200 {
+                group.addTask {
+                    try await SystemProcessRunner().run(seq, arguments: ["1", "5000"], workingDirectory: nil)
+                        .standardOutput
+                }
+            }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+        #expect(outputs.allSatisfy { $0 == expected })
+    }
+
     @Test func locatorSearchesHomebrew() {
         #expect(ExecutableLocator.searchDirectories.contains("/opt/homebrew/bin"))
         #expect(ExecutableLocator.locate("ls") != nil)
