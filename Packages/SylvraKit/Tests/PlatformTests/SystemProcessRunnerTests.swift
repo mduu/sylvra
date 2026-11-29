@@ -43,6 +43,20 @@ struct SystemProcessRunnerTests {
         #expect(outputs.allSatisfy { $0 == expected })
     }
 
+    /// Regression: cancelling right after the start (Cancel Review at once) terminated a process that wasn't
+    /// running yet; `Process.terminate()` then raised an Objective-C exception and the app aborted.
+    @Test func cancellingAtOnceNeverCrashes() async throws {
+        let sleep = try #require(ExecutableLocator.locate("sleep"))
+        for _ in 0..<50 {
+            let run = Task {
+                try await SystemProcessRunner().run(sleep, arguments: ["30"], workingDirectory: nil)
+            }
+            run.cancel()
+            // Either never started or terminated: it ends long before the 30 seconds.
+            _ = try? await run.value
+        }
+    }
+
     @Test func locatorSearchesHomebrew() {
         #expect(ExecutableLocator.searchDirectories.contains("/opt/homebrew/bin"))
         #expect(ExecutableLocator.locate("ls") != nil)
