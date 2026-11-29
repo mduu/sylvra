@@ -31,8 +31,14 @@ extension ReviewEvidence {
 }
 
 /// Runs the root-cause pass with the AI review's agent: a read-only investigation (Read, Grep, Glob; no shell,
-/// no MCP servers) with the review's model, effort and language.
+/// no MCP servers) in the review's language.
+///
+/// Model and effort are fixed and don't follow the review: mapping known findings onto the repository's tooling
+/// is a bounded, structured task, which Sonnet at medium effort does reliably at a fraction of the cost.
 public struct AgentFollowUpAnswering: FollowUpAnswering {
+    static let model = "sonnet"
+    static let effort = "medium"
+
     private let provider: any AgentProvider
     private let settings: @Sendable () async -> ReviewSettings
 
@@ -46,8 +52,8 @@ public struct AgentFollowUpAnswering: FollowUpAnswering {
         do {
             return try await provider.investigate(
                 InvestigationRequest(
-                    prompt: prompt, schema: schema, model: settings.models.first ?? "sonnet",
-                    effort: settings.effort, language: settings.agentLanguage, workingDirectory: directory,
+                    prompt: prompt, schema: schema, model: Self.model,
+                    effort: Self.effort, language: settings.agentLanguage, workingDirectory: directory,
                     task: "find out what to improve in a repository after a code review", isIsolated: true
                 )
             ).json
