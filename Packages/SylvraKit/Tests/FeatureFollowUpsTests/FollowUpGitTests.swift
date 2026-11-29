@@ -1,0 +1,77 @@
+import Foundation
+import Platform
+import Testing
+
+@testable import FeatureFollowUps
+
+/// Real git with a local bare "origin": what a session changed, and branch, commit and push on request.
+struct FollowUpGitTests {
+    private let git = GitRunner()
+
+    // swiftlint:disable:next large_tuple
+    private func makeWorkspace() async throws -> (root: URL, origin: URL, workspace: FollowUpWorkspace) {
+        let root = FileManager.default.temporaryDirectory.appending(path: "sylvra-followup-git-\(UUID().uuidString)")
+        let origin = root.appending(path: "origin.git")
+        let clone = root.appending(path: "clone")
+        try FileManager.default.createDirectory(at: origin, withIntermediateDirectories: true)
+        try await git.run(["init", "--quiet", "--bare", "-b", "main"], in: origin)
+        try await git.run(["clone", "--quiet", origin.path, clone.path])
+        try await git.run(["config", "user.name", "T"], in: clone)
+        try await git.run(["config", "user.email", "t@e"], in: clone)
+        try await git.run(["config", "commit.gpgsign", "false"], in: clone)
+        try "lint: true\n".write(to: clone.appending(path: ".lint.yml"), atomically: true, encoding: .utf8)
+        try await git.run(["add", "--all"], in: clone)
+        try await git.run(["commit", "--quiet", "-m", "base"], in: clone)
+        try await git.run(["push", "--quiet", "origin", "HEAD:main"], in: clone)
+        let base = try await git.run(["rev-parse", "HEAD"], in: clone)
+        try await git.run(["checkout", "--quiet", "--detach", base], in: clone)
+        return (root, origin, FollowUpWorkspace(directory: clone, baseSHA: base))
+    }
+
+    @Test func changedAndNewFilesShowUpInTheListAndTheDiff() async throws {
+        let (root, _, workspace) = try await makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let followUpGit = FollowUpGit(git: git)
+        #expect(try await followUpGit.changedFiles(in: workspace).isEmpty)
+
+        try "lint: true\nstrict: true\n".write(
+            to: workspace.directory.appending(path: ".lint.yml"), atomically: true, encoding: .utf8)
+        try "#!/bin/sh\n".write(
+            to: workspace.directory.appending(path: "check.sh"), atomically: true, encoding: .utf8)
+        #expect(Set(try await followUpGit.changedFiles(in: workspace)) == [".lint.yml", "check.sh"])
+        let diff = try await followUpGit.diff(in: workspace)
+        #expect(diff.contains("+strict: true") && diff.contains("+#!/bin/sh"))
+        #expect(FollowUpDiffView.lines(of: diff).contains(.init(kind: .added, text: "+strict: true")))
+        #expect(FollowUpDiffView.lines(of: diff).contains(.init(kind: .file, text: "check.sh")))
+        #expect(!FollowUpDiffView.lines(of: diff).contains { $0.text.hasPrefix("index ") })
+    }
+
+    @Test func publishingCommitsTheChangesToABranchAndPushesItKeepingTheExecutableBit() async throws {
+        let (root, origin, workspace) = try await makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let script = workspace.directory.appending(path: "check.sh")
+        try "#!/bin/sh\n".write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+
+        try await FollowUpGit(git: git).publish(workspace, branch: "sylvra/check-abc1234", message: "Add the check")
+
+        #expect(try await git.run(["log", "-1", "--format=%s", "sylvra/check-abc1234"], in: origin) == "Add the check")
+        let tree = try await git.run(["ls-tree", "sylvra/check-abc1234", "check.sh"], in: origin)
+        #expect(tree.hasPrefix("100755"))
+        // The default branch is untouched.
+        #expect(try await git.run(["rev-parse", "main"], in: origin) == workspace.baseSHA)
+    }
+
+    @Test func whatTheSessionCommittedItselfIsPushedAsItIs() async throws {
+        let (root, origin, workspace) = try await makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "x".write(to: workspace.directory.appending(path: "a.txt"), atomically: true, encoding: .utf8)
+        try await git.run(["add", "--all"], in: workspace.directory)
+        try await git.run(["commit", "--quiet", "-m", "by the session"], in: workspace.directory)
+        let followUpGit = FollowUpGit(git: git)
+        #expect(try await followUpGit.changedFiles(in: workspace) == ["a.txt"])
+
+        try await followUpGit.publish(workspace, branch: "sylvra/a", message: "unused")
+        #expect(try await git.run(["log", "-1", "--format=%s", "sylvra/a"], in: origin) == "by the session")
+    }
+}
