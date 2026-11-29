@@ -32,7 +32,8 @@ extension RootScreen {
             chat: environment.chat,
             jumpToLocation: { path, line in Task { await environment.diff.reveal(path, line: line) } },
             useAsComment: { answer, location in useAsComment(answer, at: location) },
-            showPullRequest: showPullRequest
+            showPullRequest: showPullRequest,
+            followUps: followUpsTab
         )
     }
 }

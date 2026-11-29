@@ -88,6 +88,11 @@ struct RootModelBridges: View {
                     environment.activity.finish("checkout", message: nil)
                 }
             }
+            .onChange(of: root.followUpJobs.map(\.id)) { old, ids in
+                guard role == .main else { return }
+                for id in old where !ids.contains(id) { environment.activity.finish(id, message: nil) }
+                for job in root.followUpJobs { environment.activity.start(job) }
+            }
             .onChange(of: deliveryJobs, initial: true) { old, jobs in
                 guard role == .main else { return }
                 for job in old where !jobs.contains(where: { $0.id == job.id }) {

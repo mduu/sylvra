@@ -4,6 +4,7 @@ import FeatureCustomTools
 import FeatureDelivery
 import FeatureDiff
 import FeatureFeedback
+import FeatureFollowUps
 import FeatureInbox
 import FeatureOpenInIDE
 import FeaturePullRequest
@@ -32,6 +33,8 @@ import SylvraCore
 ///   (`--draft=text` prefills it)
 /// - `--terminal`: show the terminal panel with one tab; `--commands`: show the Commands list
 /// - `--ask=question`: ask the AI chat this question once a PR is selected (screenshots)
+/// - `--derive-follow-ups`: derive the follow-ups for the repository once a review is there (with
+///   `--ai-tab=followUps` for screenshots)
 /// - `--window-layout=wide|compact|focus|…`: window layout for this launch (see `WindowLayout`)
 /// - `--expand-reading-order`: the AI summary's reading order starts expanded
 /// - `--select-finding=n`: show finding n (1-based) of the stored AI review in the diff
@@ -71,6 +74,8 @@ final class AppEnvironment {
     let feedback: FeedbackModel
     /// Merged pull requests on their way to production.
     let delivery: DeliveryModel
+    /// Improvements to the repository itself that reviews lead to.
+    let followUps: FollowUpsModel
     let terminal = TerminalModel()
     let bottomPanel = BottomPanelState()
     /// Selection and inspector state shared by the main and the review window.
@@ -144,6 +149,9 @@ final class AppEnvironment {
         delivery.pullRequestInfo = { id in
             details.detail.flatMap { $0.summary.id == id ? .init(title: $0.summary.title, body: $0.body) : nil }
         }
+        followUps = Self.makeFollowUps(
+            agent: agent, gitHub: gitHub, checkout: checkout, reviews: reviews, details: details, inbox: inbox,
+            terminal: terminal, derivesAtOnce: arguments.contains("--derive-follow-ups"))
         feedback = FeedbackModel(
             sender: isDemo
                 ? DemoFeedbackSender()
