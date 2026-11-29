@@ -95,7 +95,7 @@ Run lint and the relevant tests before reporting a task as done. If you cannot r
 
 1. **Don't touch the user's working copy unasked.** PR checkouts happen in Sylvra-managed worktrees by default. The main clone is only used after an explicit user choice; a dirty working tree is never stashed or changed silently.
 2. **Never post to GitHub without an explicit user action.** AI findings are suggestions, not comments.
-3. **AI agents run read-only.** No file edits, no pushes, no network side effects. The delivery verification agent may query monitoring and logging tools through the user's own local access, reading only; fixing happens in an interactive session the user drives.
+3. **AI agents run read-only.** No file edits, no pushes, no network side effects. The delivery verification agent may query monitoring and logging tools through the user's own local access, reading only; fixing (and building a follow-up) happens in an interactive session the user drives.
 4. **Secrets only in the Keychain.** No tokens in `UserDefaults`, files or logs.
 5. **No Git client scope creep.** No staging, committing, branching or local merging UI. Merging a pull request on GitHub (on a click) is in scope; so is running git to open a pull request the user asked for from a Sylvra-managed worktree (follow-ups).
 6. **AI content is always visually marked** with the AI accent style.

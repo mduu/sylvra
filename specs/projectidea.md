@@ -11,7 +11,7 @@ AI agents now write a large share of the code that lands in pull requests. The v
 
 Reviews should stop being an ever-growing burden. Sylvra should be a tool one **genuinely enjoys** opening every day — beautiful and practical, again and again.
 
-Sylvra is **not a Git client**. It does not stage, commit, rebase or push. It is a highly specialized **PR client**: review first, and from there it helps to bring a change **from pull request to live production** — notifications on my own pull requests, merge, following the deployment and checking its effect (see [`delivery.md`](delivery.md)).
+Sylvra is **not a Git client**: it has no UI to stage, commit, rebase or push (the one place it runs `git commit` and `push` itself is a follow-up the user asked to open as a pull request, see §7). It is a highly specialized **PR client**: review first, and from there it helps to bring a change **from pull request to live production** — notifications on my own pull requests, merge, following the deployment and checking its effect (see [`delivery.md`](delivery.md)).
 
 ## 2. Problem
 
