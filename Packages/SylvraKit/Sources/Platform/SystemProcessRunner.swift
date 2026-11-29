@@ -104,31 +104,37 @@ extension ProcessRunning {
     }
 }
 
-/// Collects a pipe's output on a background queue.
+/// Collects a pipe's output on a background queue, reading it to the end in one place.
+///
+/// A single reader matters: with a readability handler plus a final read, a chunk the handler had already taken
+/// could be appended after `finish()` returned, and that output was lost.
 private final class PipeBuffer: @unchecked Sendable {
     private let lock = NSLock()
     private var data = Data()
-    private let pipe: Pipe
+    private let done = DispatchGroup()
 
     init(pipe: Pipe) {
-        self.pipe = pipe
-        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty, let self else { return }
-            self.lock.lock()
-            self.data.append(chunk)
-            self.lock.unlock()
+        let handle = pipe.fileHandleForReading
+        done.enter()
+        // A thread of its own, not the dispatch pool: the read blocks until the end, and many runs at once
+        // must not use up the pool the termination handlers wait on.
+        let reader = Thread { [self] in
+            let all = handle.readDataToEndOfFile()
+            lock.lock()
+            data = all
+            lock.unlock()
+            done.leave()
         }
+        reader.qualityOfService = .userInitiated
+        reader.start()
     }
 
+    /// Waits until the pipe reached its end (the process and its children closed it) and returns the output.
     func finish() -> String {
-        pipe.fileHandleForReading.readabilityHandler = nil
-        let rest = pipe.fileHandleForReading.readDataToEndOfFile()
+        done.wait()
         lock.lock()
-        data.append(rest)
-        let text = String(decoding: data, as: UTF8.self)  // lossy: never drop non-UTF-8 output
-        lock.unlock()
-        return text
+        defer { lock.unlock() }
+        return String(decoding: data, as: UTF8.self)  // lossy: never drop non-UTF-8 output
     }
 }
 
