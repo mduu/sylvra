@@ -69,6 +69,7 @@ public protocol FollowUpGitRunning: Sendable {
     func changedFiles(in workspace: FollowUpWorkspace) async throws -> [String]
     /// The changes as a unified diff against the worktree's start.
     func diff(in workspace: FollowUpWorkspace) async throws -> String
-    /// Puts the changes on `branch` (a commit with `message` for what is uncommitted) and pushes it to `origin`.
+    /// Commits what is uncommitted (with `message`) and pushes the result to `branch` on `origin`, without a
+    /// local branch.
     func publish(_ workspace: FollowUpWorkspace, branch: String, message: String) async throws
 }

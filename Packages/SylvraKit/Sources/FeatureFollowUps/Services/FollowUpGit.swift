@@ -33,11 +33,12 @@ public struct FollowUpGit: FollowUpGitRunning {
 
     public func publish(_ workspace: FollowUpWorkspace, branch: String, message: String) async throws {
         let directory = workspace.directory
-        try await git.run(["checkout", "--quiet", "-B", branch], in: directory)
         try await git.run(["add", "--all"], in: directory)
         if try await !git.run(["status", "--porcelain"], in: directory).isEmpty {
             try await git.run(["commit", "--quiet", "--message", message], in: directory)
         }
-        try await git.run(["push", "--quiet", "--set-upstream", "origin", branch], in: directory)
+        // From the detached head straight to the remote branch: no local branch or upstream entry is left in the
+        // clone the worktree belongs to (often the user's own).
+        try await git.run(["push", "--quiet", "origin", "HEAD:refs/heads/\(branch)"], in: directory)
     }
 }

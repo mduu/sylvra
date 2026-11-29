@@ -30,21 +30,23 @@ struct FollowUpDiffView: View {
         let text: String
     }
 
-    /// The lines of a unified diff with what they are; git's `index` and mode lines are left out.
+    /// The lines of a unified diff with what they are; git's `index`, mode and `---`/`+++` lines are left out,
+    /// but only in a file's header (before its first hunk): content such as a removed `-- comment` stays.
     nonisolated static func lines(of diff: String) -> [Line] {
-        diff.split(separator: "\n", omittingEmptySubsequences: false).compactMap { raw -> Line? in
+        var inHeader = false
+        return diff.split(separator: "\n", omittingEmptySubsequences: false).compactMap { raw -> Line? in
             let text = String(raw)
             if text.hasPrefix("diff --git ") {
+                inHeader = true
                 let path = text.components(separatedBy: " b/").last ?? text
                 return Line(kind: .file, text: path)
             }
-            if text.hasPrefix("index ") || text.hasPrefix("--- ") || text.hasPrefix("+++ ")
-                || text.hasPrefix("new file mode") || text.hasPrefix("deleted file mode")
-                || text.hasPrefix("old mode") || text.hasPrefix("new mode") || text.hasPrefix("similarity index")
-            {
-                return nil
+            if text.hasPrefix("@@") {
+                inHeader = false
+                return Line(kind: .hunk, text: text)
             }
-            if text.hasPrefix("@@") { return Line(kind: .hunk, text: text) }
+            // "Binary files … differ" is all git says about a binary file: keep it.
+            if inHeader { return text.hasPrefix("Binary files ") ? Line(kind: .context, text: text) : nil }
             if text.hasPrefix("+") { return Line(kind: .added, text: text) }
             if text.hasPrefix("-") { return Line(kind: .removed, text: text) }
             return Line(kind: .context, text: text)

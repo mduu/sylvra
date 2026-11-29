@@ -121,4 +121,20 @@ public struct FollowUp: Identifiable, Codable, Hashable, Sendable {
         let slug = parts.joined(separator: "-")
         return slug.isEmpty ? "follow-up" : String(slug.prefix(48))
     }
+
+    /// The name of the follow-up's worktree and branch: the slug plus a short hash of its identity, so two
+    /// follow-ups with similar titles never share a worktree or a branch.
+    public var buildName: String {
+        // FNV-1a: stable across launches (Swift's `hashValue` is not).
+        var hash: UInt32 = 2_166_136_261
+        for byte in id.utf8 { hash = (hash ^ UInt32(byte)) &* 16_777_619 }
+        let suffix = String(hash, radix: 16).leftPadded(to: 8).prefix(6)
+        return "\(slug.prefix(40))-\(suffix)"
+    }
+}
+
+extension String {
+    fileprivate func leftPadded(to length: Int) -> String {
+        count >= length ? self : String(repeating: "0", count: length - count) + self
+    }
 }

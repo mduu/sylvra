@@ -6,7 +6,7 @@ import Testing
 @testable import FeatureFollowUps
 
 /// Answers the root-cause pass with canned JSON and counts the calls.
-private actor FakeAgent: FollowUpAnswering {
+actor FakeAgent: FollowUpAnswering {
     private(set) var prompts: [String] = []
     private let failure: String?
 
@@ -27,18 +27,25 @@ private actor FakeAgent: FollowUpAnswering {
 }
 
 /// GitHub, worktrees and git as fakes that record what was asked of them.
-private actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, FollowUpGitRunning {
+actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, FollowUpGitRunning {
     var canPush = true
     var changed: [String] = []
     var pushFails = false
     var outcomes: [Int: Bool] = [:]
+    var prepareFails = false
+    var diffText = DemoFollowUps.diff
     private(set) var prepared: [String] = []
     private(set) var removed: [URL] = []
     private(set) var published: [String] = []
     private(set) var pullRequests: [String] = []
     private(set) var issues: [FollowUpText.Draft] = []
 
-    func set(canPush: Bool? = nil, changed: [String]? = nil, pushFails: Bool? = nil, outcomes: [Int: Bool]? = nil) {
+    func set(
+        canPush: Bool? = nil, changed: [String]? = nil, pushFails: Bool? = nil, outcomes: [Int: Bool]? = nil,
+        prepareFails: Bool? = nil, diff: String? = nil
+    ) {
+        if let prepareFails { self.prepareFails = prepareFails }
+        if let diff { diffText = diff }
         if let canPush { self.canPush = canPush }
         if let changed { self.changed = changed }
         if let pushFails { self.pushFails = pushFails }
@@ -64,6 +71,7 @@ private actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, Foll
     func pullRequestOutcome(_ number: Int, in repository: RepositoryRef) async throws -> Bool? { outcomes[number] }
 
     func prepare(repository: RepositoryRef, name: String, baseBranch: String) async throws -> FollowUpWorkspace {
+        if prepareFails { throw GitError.failed(command: "git fetch", message: "offline") }
         prepared.append("\(repository.fullName)/\(name)@\(baseBranch)")
         return FollowUpWorkspace(directory: URL(fileURLWithPath: "/tmp/follow-ups/\(name)"), baseSHA: "abc1234def")
     }
@@ -72,7 +80,7 @@ private actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, Foll
 
     func changedFiles(in workspace: FollowUpWorkspace) async throws -> [String] { changed }
 
-    func diff(in workspace: FollowUpWorkspace) async throws -> String { DemoFollowUps.diff }
+    func diff(in workspace: FollowUpWorkspace) async throws -> String { diffText }
 
     func publish(_ workspace: FollowUpWorkspace, branch: String, message: String) async throws {
         if pushFails { throw GitError.failed(command: "git push", message: "rejected") }
@@ -82,9 +90,9 @@ private actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, Foll
 
 @MainActor
 struct FollowUpsModelTests {
-    private let id = PullRequestID(owner: "acme", repository: "billing", number: 1234)
-    private let agent = FakeAgent()
-    private let services = FakeServices()
+    let id = PullRequestID(owner: "acme", repository: "billing", number: 1234)
+    let agent = FakeAgent()
+    let services = FakeServices()
 
     /// A checkout with (or without) an agent configuration, for the scanner.
     private func checkout(agentConfig: Bool) throws -> URL {
@@ -95,7 +103,7 @@ struct FollowUpsModelTests {
         return root
     }
 
-    private func makeModel(
+    func makeModel(
         evidence: ReviewEvidence? = DemoFollowUps.evidence, checkout: URL? = nil, agent: FakeAgent? = nil,
         cache: JSONCache? = nil
     ) -> FollowUpsModel {
@@ -242,7 +250,7 @@ struct FollowUpsModelTests {
 
     // MARK: Building
 
-    private func derived() async throws -> (FollowUpsModel, FollowUp) {
+    func derived() async throws -> (FollowUpsModel, FollowUp) {
         let model = makeModel()
         model.derive(id)
         await model.waitForDeriving(id)
@@ -262,16 +270,16 @@ struct FollowUpsModelTests {
         #expect(model.busyBuilds == [model.buildKey(followUp, in: id)])
         await model.buildTasks[model.buildKey(followUp, in: id)]?.value
         // The worktree is on the repository's default branch, and the session starts in it.
-        #expect(await services.prepared == ["acme/billing/\(followUp.slug)@trunk"])
+        #expect(await services.prepared == ["acme/billing/\(followUp.buildName)@trunk"])
         #expect(model.build(of: followUp, in: id)?.phase == .inSession)
-        #expect(sessions.count == 1 && sessions[0].directory.lastPathComponent == followUp.slug)
+        #expect(sessions.count == 1 && sessions[0].directory.lastPathComponent == followUp.buildName)
         #expect(sessions[0].prompt.contains("Make this change now.") && !sessions[0].external)
         // Nothing was pushed or opened.
         #expect(await services.published.isEmpty)
         #expect(await services.pullRequests.isEmpty)
 
         // No changes yet: no pull request.
-        model.proposePullRequest(for: followUp, in: id)
+        await model.proposePullRequest(for: followUp, in: id)
         let publication = try #require(model.publication)
         #expect(await model.publish(publication) == "The session has not changed any files yet.")
         #expect(model.build(of: followUp, in: id)?.phase == .inSession)
@@ -285,14 +293,16 @@ struct FollowUpsModelTests {
         #expect(model.reviewedChanges?.files == [".github/workflows/pr.yml"])
 
         // Click 2 and 3: Open Pull Request… and the confirmation, with an edited title.
-        model.proposePullRequest(for: followUp, in: id)
+        await model.proposePullRequest(for: followUp, in: id)
         #expect(model.reviewedChanges == nil)
         var edited = try #require(model.publication)
+        // The sheet lists exactly what will be committed.
+        #expect(edited.files == [".github/workflows/pr.yml"])
         #expect(edited.draft.body.contains("Follow-up from the AI review of acme/billing#1234 — Add invoice export"))
         edited.draft.title = "  Run tests in CI  "
         #expect(await model.publish(edited) == nil)
 
-        let branch = "sylvra/\(followUp.slug)-abc1234"
+        let branch = "sylvra/\(followUp.buildName)-abc1234"
         #expect(await services.published == ["\(branch): Run tests in CI"])
         #expect(await services.pullRequests == ["acme/billing \(branch) → trunk: Run tests in CI"])
         #expect(model.publication == nil)
@@ -312,7 +322,7 @@ struct FollowUpsModelTests {
         model.startSession(for: followUp, in: id, mode: .build)
         await model.buildTasks[model.buildKey(followUp, in: id)]?.value
         await services.set(changed: ["a"], pushFails: true)
-        model.proposePullRequest(for: followUp, in: id)
+        await model.proposePullRequest(for: followUp, in: id)
         let error = await model.publish(try #require(model.publication))
         #expect(error != nil)
         #expect(model.publication != nil)

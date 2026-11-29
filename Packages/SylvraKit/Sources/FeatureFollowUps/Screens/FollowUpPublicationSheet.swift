@@ -10,14 +10,17 @@ struct FollowUpPublicationSheet: View {
     private let cancel: () -> Void
     /// The branch the pull request goes into.
     private let baseBranch: String?
+    /// Pull request: the files that will be committed and pushed.
+    private let files: [String]
     @State private var isSending = false
     @State private var error: String?
 
     init(
-        publication: FollowUpPublication, baseBranch: String? = nil,
+        publication: FollowUpPublication, files: [String] = [], baseBranch: String? = nil,
         publish: @escaping (FollowUpPublication) async -> String?, cancel: @escaping () -> Void
     ) {
         _publication = State(initialValue: publication)
+        self.files = files
         self.baseBranch = baseBranch
         self.publish = publish
         self.cancel = cancel
@@ -41,6 +44,7 @@ struct FollowUpPublicationSheet: View {
                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
                 .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(AIAccent.border.opacity(0.45)) }
                 .accessibilityLabel("Description")
+            if publication.kind == .pullRequest { fileList }
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .font(.callout)
@@ -68,6 +72,30 @@ struct FollowUpPublicationSheet: View {
         }
         .padding(18)
         .frame(width: 560)
+    }
+
+    /// Everything that will be committed: a session may leave files behind the user never looked at.
+    private var fileList: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Files to commit (\(files.count))")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(files, id: \.self) { file in
+                        Text(file)
+                            .font(.system(.caption, design: .monospaced))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 96)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var repository: String { publication.pullRequest.repositoryName }
@@ -107,5 +135,5 @@ struct FollowUpPublicationSheet: View {
             pullRequest: .init(owner: "acme", repository: "billing", number: 1234),
             draft: FollowUpText.pullRequest(
                 for: DemoFollowUps.followUps[0], reviewedChange: DemoFollowUps.evidence.change)),
-        baseBranch: "main", publish: { _ in nil }, cancel: {})
+        files: [".github/workflows/pr.yml", "scripts/test.sh"], baseBranch: "main", publish: { _ in nil }, cancel: {})
 }
