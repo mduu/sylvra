@@ -34,6 +34,9 @@ public struct WorktreeCleaner: Sendable {
 
     /// The automatic rule: `isOpen` is the pull request's state on GitHub (`nil`: unknown, e.g. offline).
     public nonisolated static func reason(for record: WorktreeRecord, isOpen: Bool?, now: Date = .now) -> Reason? {
+        // A follow-up's worktree belongs to its build: removed when the pull request is open or the build is
+        // discarded, never by age (a session may have committed there, which `git status` doesn't show).
+        if record.purpose == .followUp { return nil }
         if isOpen == false { return .pullRequestClosed }
         if now.timeIntervalSince(record.lastUsedAt) > retention { return .unused }
         return nil

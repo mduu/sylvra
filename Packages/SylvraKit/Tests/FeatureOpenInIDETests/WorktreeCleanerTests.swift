@@ -22,6 +22,15 @@ struct WorktreeCleanupRuleTests {
         #expect(WorktreeCleaner.reason(for: record(usedDaysAgo: 1), isOpen: nil) == nil)
     }
 
+    /// Regression: a session that committed leaves a clean tree, so the weekly cleanup removed its work.
+    @Test func neverRemovesAFollowUpWorktreeByAge() {
+        let used = Date.now.addingTimeInterval(-30 * 86_400)
+        let followUp = WorktreeRecord(
+            path: "/x/followup-worktrees/acme/billing/run-tests-in-ci-1a2b3c", purpose: .followUp, pullRequest: nil,
+            clonePath: nil, createdAt: used, lastUsedAt: used)
+        #expect(WorktreeCleaner.reason(for: followUp, isOpen: nil) == nil)
+    }
+
     @Test func repositoryFromThePathLayout() {
         let ide = WorktreeRecord(
             path: "/x/worktrees/acme/billing", purpose: .ide, pullRequest: nil, clonePath: nil, createdAt: .now,
