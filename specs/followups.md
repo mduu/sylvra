@@ -57,10 +57,10 @@ Per repository, on this Mac only (`follow-ups-memory` in the cache): for every f
 
 **The build**, step by step:
 
-1. **Worktree** — `followup-worktrees/<owner>/<repo>/<name>`, detached at the head of the default branch (`CheckoutService.prepareFollowUpWorktree`). Not the user's clone, not the worktree of the pull request under review.
+1. **Worktree** — `followup-worktrees/<owner>/<repo>/<name>` (the title's slug plus a short hash of the follow-up's identity, so similar titles never share a worktree or branch), detached at the head of the default branch (`CheckoutService.prepareFollowUpWorktree`). Not the user's clone, not the worktree of the pull request under review.
 2. **Agent session** — an interactive Claude Code session the user drives (`ClaudeSessions`). The opening prompt tells the agent to make this one change, run the gate, and not to commit or push. Sylvra's own agents still write nothing.
 3. **Review** — Sylvra watches the worktree for changed files and offers *Review Changes*: the diff of the worktree against its start, in a sheet. Nothing is on GitHub yet.
-4. **Pull request** — *Open Pull Request…* shows title and text (drafted by AI, editable). On confirmation Sylvra runs `git` in the worktree — a branch `sylvra/<name>-<base>`, one commit for what is uncommitted, a push to `origin` — and opens a **draft** pull request into the default branch through the GitHub API. The worktree is removed. *Open on GitHub* and *Show in Sylvra* then lead to the new pull request; reviewing it in Sylvra is reviewing any pull request.
+4. **Pull request** — *Open Pull Request…* shows title and text (drafted by AI, editable) and the files that will be committed. If the session changed anything after the sheet opened, publishing stops and the sheet shows the new list to confirm again: only what the user saw goes out. On confirmation Sylvra runs `git` in the worktree — one commit for what is uncommitted, pushed from the detached head to a new branch `sylvra/<name>-<first 7 characters of the base commit>` on `origin` (no local branch is created) — and opens a **draft** pull request into the default branch through the GitHub API. The worktree is removed. *Open on GitHub* and *Show in Sylvra* then lead to the new pull request; reviewing it in Sylvra is reviewing any pull request.
 
 Git is used as a command line tool to place the pull request, with the user's own git identity and credentials (so file modes, signing and workflow files work as in their terminal). There is no staging, commit or branch UI. If the push or the pull request fails, the session and the worktree stay as they are.
 
@@ -72,7 +72,7 @@ A session open when Sylvra quits is found again at the next launch. *Discard* re
 
 ## 8. Settings
 
-**App-wide**, in *Settings › AI › Follow-ups* (on by default): off hides the Follow-ups tab and the line in the AI summary and runs no root-cause pass; what is remembered per repository stays. The `sylvra` command line tool has its own switch (`--no-follow-ups`).
+**App-wide**, in *Settings › AI › Follow-ups* (on by default): off hides the Follow-ups tab and the line in the AI summary, runs no root-cause pass and no `git` in the background for open builds; what is remembered per repository stays. The `sylvra` command line tool has its own switch (`--no-follow-ups`).
 
 **Per repository**, in the tab's `…` menu: derive automatically after a review (on), which agents' configuration to look for (§2), the `AGENTS.md` length hint.
 
@@ -88,4 +88,3 @@ A session open when Sylvra quits is found again at the next launch. *Discard* re
 - The full diff view for a build's changes: before the pull request opens, they are shown in a simple diff sheet; the full view is available once the draft pull request exists.
 - Pushing through the GitHub API when git has no credentials for the repository (e.g. a worktree in Sylvra's own clone): the push then fails with git's message.
 - A repository view over all reviews, the effect of merged follow-ups, deriving over several reviews at once.
-- Follow-up worktrees are cleaned up like the others when unused for a week, but worktrees with changed files stay until removed in Settings → Worktrees.
