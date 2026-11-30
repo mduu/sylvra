@@ -95,9 +95,10 @@ To try it without a GitHub account, start it with sample data: `open -a Sylvra -
 - **Worth remembering**: whether a change is worth knowing (logic, rules, contracts) or routine (cleanups, bumps), with what to remember in a sentence or two — for notes, a changelog or the commit message.
 - **Patterns**: which conventions the change follows, violates or introduces.
 - **Discuss code privately**: ask Claude about selected lines, a finding or a review thread (*Ask AI*) in a private chat. Each topic gets its own chat, earlier chats stay selectable, and you choose model and effort per question. Answers are formatted (headings, lists, code, tables), code references are clickable, and a suggested reply can go straight into the thread.
+- **Follow-ups for the repository**: after a review, Sylvra suggests what to change in the repository itself so the next pull request doesn't show the same weakness — a lint rule, test or CI step first, agent context (`AGENTS.md`, specs) only where no tool can check. Each one can become its own draft pull request: a click opens an agent session in a Sylvra-managed worktree on the default branch, you review the changes, and only on your confirmation Sylvra commits exactly what you saw and opens the draft. Or copy it as a prompt, or create an issue. Can be switched off in *Settings → AI*.
 - **Copy for an agent**: the summary, every finding, pattern and chat answer — or all of them at once — copy as Markdown made for pasting into Claude Code: full paths and lines, severity, impact, likelihood, which models found it, suggestions as code blocks.
 - **Adjustable AI text size** for chat, findings and summary.
-- The AI agents run **read-only** and **never post anything**. A finding becomes a comment only when you turn it into one.
+- The AI agents run **read-only** and **never post anything**. A finding becomes a comment only when you turn it into one; a follow-up becomes a pull request or issue only when you confirm it.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-ai-finding-dark.png"><img src="docs/screenshots/closeup-ai-finding.png" alt="An AI finding framed in the diff, with ✦ in the gutter, and its card" width="90%"></picture><br><br>
@@ -136,7 +137,7 @@ To try it without a GitHub account, start it with sample data: `open -a Sylvra -
 ### 8. Review local changes from the terminal or Claude Code
 The same multi-model AI review works without a pull request, on the branch you're working on — for example as a second opinion on what your local Claude Code just wrote, before you push.
 
-- **`sylvra review`** reviews what your branch adds to its base branch: commits, uncommitted changes and new files. Several models in parallel, findings merged and consolidated, with summary, merge verdict and risk, slop signs, reading order, findings rated by impact and likelihood, and patterns.
+- **`sylvra review`** reviews what your branch adds to its base branch: commits, uncommitted changes and new files. Several models in parallel, findings merged and consolidated, with summary, merge verdict and risk, slop signs, reading order, findings rated by impact and likelihood, and patterns. After a review that found something severe (or in a repository without agent configuration) it adds follow-ups for the repository; `--no-follow-ups` skips them.
 - **Your Sylvra settings** (models, effort, agents, language) are the defaults; override them per run.
 - **Markdown for agents** (or `--json`), progress on standard error. The agents only read the repository; nothing is changed, committed or posted.
 - **Claude Code skill** `sylvra-review`: *Settings → AI Review → Use from Claude Code → Install* puts it in `~/.claude/skills/sylvra-review`. Then ask Claude Code for a Sylvra review (or type `/sylvra-review`): it runs the review in the background, presents the findings and checks each one against the code before changing anything.
