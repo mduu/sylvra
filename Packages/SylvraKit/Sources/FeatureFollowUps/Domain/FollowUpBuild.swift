@@ -22,6 +22,8 @@ public struct FollowUpBuild: Codable, Hashable, Sendable {
     public var changedFiles: [String] = []
     /// What went wrong last (the build stays where it was).
     public var error: String?
+    /// What the user last read in *Review Changes*: the pull request is proposed with exactly this.
+    public var reviewed: FollowUpSnapshot?
 
     public init(phase: Phase, workspace: FollowUpWorkspace? = nil, baseBranch: String) {
         self.phase = phase
@@ -35,7 +37,7 @@ public struct FollowUpBuild: Codable, Hashable, Sendable {
     }
 
     /// The steps as the card shows them.
-    public static let steps = ["Worktree", "Agent session", "Review", "Pull request"]
+    public static let steps: [LocalizedStringResource] = ["Worktree", "Agent session", "Review", "Pull request"]
 
     /// Index of the current step in `steps`.
     public var step: Int {
@@ -60,22 +62,23 @@ public struct FollowUpPublication: Identifiable, Hashable, Sendable {
     public let followUp: FollowUp
     public let pullRequest: PullRequestID
     public var draft: FollowUpText.Draft
-    /// Pull request: the files that will be committed, as the sheet shows them.
-    public var files: [String]
-    /// Pull request: fingerprint of the changes shown; publishing refuses when the worktree no longer matches.
-    public var signature: String?
+    /// Pull request: exactly what gets committed and pushed; publishing refuses when the worktree no longer
+    /// matches it.
+    public var snapshot: FollowUpSnapshot?
 
     public init(
-        kind: Kind, followUp: FollowUp, pullRequest: PullRequestID, draft: FollowUpText.Draft, files: [String] = [],
-        signature: String? = nil
+        kind: Kind, followUp: FollowUp, pullRequest: PullRequestID, draft: FollowUpText.Draft,
+        snapshot: FollowUpSnapshot? = nil
     ) {
         self.kind = kind
         self.followUp = followUp
         self.pullRequest = pullRequest
         self.draft = draft
-        self.files = files
-        self.signature = signature
+        self.snapshot = snapshot
     }
+
+    /// Pull request: the files that will be committed, as the sheet shows them.
+    public var files: [String] { snapshot?.files ?? [] }
 
     public var id: String { "\(kind)-\(followUp.id)" }
 }
@@ -84,8 +87,17 @@ public struct FollowUpPublication: Identifiable, Hashable, Sendable {
 public struct FollowUpChanges: Identifiable, Hashable, Sendable {
     public let followUp: FollowUp
     public let pullRequest: PullRequestID
-    public let files: [String]
+    public let snapshot: FollowUpSnapshot
     public let diff: String
+
+    public init(followUp: FollowUp, pullRequest: PullRequestID, snapshot: FollowUpSnapshot, diff: String) {
+        self.followUp = followUp
+        self.pullRequest = pullRequest
+        self.snapshot = snapshot
+        self.diff = diff
+    }
+
+    public var files: [String] { snapshot.files }
 
     public var id: String { followUp.id }
 }

@@ -39,7 +39,9 @@ struct FollowUpGitTests {
         try "#!/bin/sh\n".write(
             to: workspace.directory.appending(path: "check.sh"), atomically: true, encoding: .utf8)
         #expect(Set(try await followUpGit.changedFiles(in: workspace)) == [".lint.yml", "check.sh"])
-        let diff = try await followUpGit.diff(in: workspace)
+        let snapshot = try await followUpGit.snapshot(in: workspace)
+        #expect(Set(snapshot.files) == [".lint.yml", "check.sh"])
+        let diff = try await followUpGit.diff(of: snapshot, in: workspace)
         #expect(diff.contains("+strict: true") && diff.contains("+#!/bin/sh"))
         #expect(FollowUpDiffView.lines(of: diff).contains(.init(kind: .added, text: "+strict: true")))
         #expect(FollowUpDiffView.lines(of: diff).contains(.init(kind: .file, text: "check.sh")))
@@ -53,10 +55,14 @@ struct FollowUpGitTests {
         try "#!/bin/sh\n".write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
-        try await FollowUpGit(git: git).publish(workspace, branch: "sylvra/check-abc1234", message: "Add the check")
+        let followUpGit = FollowUpGit(git: git)
+        let snapshot = try await followUpGit.snapshot(in: workspace)
+        let branch = try await followUpGit.publish(
+            snapshot, in: workspace, branchPrefix: "sylvra/check", message: "Add the check")
 
-        #expect(try await git.run(["log", "-1", "--format=%s", "sylvra/check-abc1234"], in: origin) == "Add the check")
-        let tree = try await git.run(["ls-tree", "sylvra/check-abc1234", "check.sh"], in: origin)
+        #expect(branch.hasPrefix("sylvra/check-") && branch.count == "sylvra/check-".count + 7)
+        #expect(try await git.run(["log", "-1", "--format=%s", branch], in: origin) == "Add the check")
+        let tree = try await git.run(["ls-tree", branch, "check.sh"], in: origin)
         #expect(tree.hasPrefix("100755"))
         // The default branch is untouched.
         #expect(try await git.run(["rev-parse", "main"], in: origin) == workspace.baseSHA)
@@ -90,7 +96,44 @@ struct FollowUpGitTests {
         let followUpGit = FollowUpGit(git: git)
         #expect(try await followUpGit.changedFiles(in: workspace) == ["a.txt"])
 
-        try await followUpGit.publish(workspace, branch: "sylvra/a", message: "unused")
-        #expect(try await git.run(["log", "-1", "--format=%s", "sylvra/a"], in: origin) == "by the session")
+        let branch = try await followUpGit.publish(
+            try await followUpGit.snapshot(in: workspace), in: workspace, branchPrefix: "sylvra/a", message: "unused")
+        #expect(try await git.run(["log", "-1", "--format=%s", branch], in: origin) == "by the session")
+    }
+
+    /// Regression: the session kept writing after the confirmation, and that went out with the pull request.
+    @Test func onlyTheConfirmedSnapshotIsPushed() async throws {
+        let (root, origin, workspace) = try await makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = workspace.directory.appending(path: "a.txt")
+        try "seen".write(to: file, atomically: true, encoding: .utf8)
+        let followUpGit = FollowUpGit(git: git)
+        let snapshot = try await followUpGit.snapshot(in: workspace)
+
+        try "not seen".write(to: file, atomically: true, encoding: .utf8)
+        try "x".write(to: workspace.directory.appending(path: "b.txt"), atomically: true, encoding: .utf8)
+        let branch = try await followUpGit.publish(snapshot, in: workspace, branchPrefix: "sylvra/a", message: "A")
+
+        #expect(try await git.run(["show", "\(branch):a.txt"], in: origin) == "seen")
+        #expect(try await git.run(["ls-tree", "--name-only", branch], in: origin) == ".lint.yml\na.txt")
+        // Building again (after the first pull request was closed) gets a branch of its own.
+        try await Task.sleep(for: .seconds(1.1))
+        let again = try await followUpGit.publish(snapshot, in: workspace, branchPrefix: "sylvra/a", message: "A")
+        #expect(again != branch)
+    }
+
+    /// Regression: binary content changes left the fingerprint as it was, and non-ASCII names came back quoted.
+    @Test func binaryContentAndNonASCIINamesAreTracked() async throws {
+        let (root, _, workspace) = try await makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let image = workspace.directory.appending(path: "Übersicht.png")
+        try Data([0, 1, 2, 0]).write(to: image)
+        let followUpGit = FollowUpGit(git: git)
+        #expect(try await followUpGit.changedFiles(in: workspace) == ["Übersicht.png"])
+        let first = try await followUpGit.snapshot(in: workspace)
+        #expect(first.files == ["Übersicht.png"])
+
+        try Data([0, 9, 9, 0]).write(to: image)
+        #expect(try await followUpGit.snapshot(in: workspace) != first)
     }
 }

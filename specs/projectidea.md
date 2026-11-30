@@ -153,7 +153,7 @@ Everything GitHub shows about a PR, in a calmer layout:
 
 ## 7. Non-goals
 
-- No Git client features (staging, committing, branching UI, local merging, merge conflict resolution). Sylvra runs git itself in two cases only: checking out a PR head for local review, and — on a click — branch, commit and push in a Sylvra-managed worktree to open the pull request of a follow-up ([`followups.md`](followups.md)); git is the tool that places the pull request, there is no UI for it. Merging a pull request on GitHub is a pull request action, not a Git client feature.
+- No Git client features (staging, committing, branching UI, local merging, merge conflict resolution). Sylvra runs git itself in two cases only: checking out a PR head for local review, and — on a click — commit and push to a new remote branch from a Sylvra-managed worktree to open the pull request of a follow-up ([`followups.md`](followups.md)); git is the tool that places the pull request, there is no UI for it. Merging a pull request on GitHub is a pull request action, not a Git client feature.
 - No support for GitLab, Bitbucket or Azure DevOps (for now — GitHub only, including GitHub Enterprise later).
 - No hosted backend, no account system.
 - No replacement for the IDE. Deep code navigation happens in Rider / VS Code / Xcode.

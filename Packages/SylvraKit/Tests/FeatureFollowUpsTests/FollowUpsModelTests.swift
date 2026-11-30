@@ -5,89 +5,6 @@ import Testing
 
 @testable import FeatureFollowUps
 
-/// Answers the root-cause pass with canned JSON and counts the calls.
-actor FakeAgent: FollowUpAnswering {
-    private(set) var prompts: [String] = []
-    private let failure: String?
-
-    init(failure: String? = nil) {
-        self.failure = failure
-    }
-
-    func answer(prompt: String, schema: String, directory: URL?) async throws -> Data {
-        prompts.append(prompt)
-        if let failure { throw Failure(message: failure) }
-        return try await DemoFollowUpAgent(delay: .zero).answer(prompt: prompt, schema: schema, directory: directory)
-    }
-
-    struct Failure: LocalizedError {
-        let message: String
-        var errorDescription: String? { message }
-    }
-}
-
-/// GitHub, worktrees and git as fakes that record what was asked of them.
-actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, FollowUpGitRunning {
-    var canPush = true
-    var changed: [String] = []
-    var pushFails = false
-    var outcomes: [Int: Bool] = [:]
-    var prepareFails = false
-    var diffText = DemoFollowUps.diff
-    private(set) var prepared: [String] = []
-    private(set) var removed: [URL] = []
-    private(set) var published: [String] = []
-    private(set) var pullRequests: [String] = []
-    private(set) var issues: [FollowUpText.Draft] = []
-
-    func set(
-        canPush: Bool? = nil, changed: [String]? = nil, pushFails: Bool? = nil, outcomes: [Int: Bool]? = nil,
-        prepareFails: Bool? = nil, diff: String? = nil
-    ) {
-        if let prepareFails { self.prepareFails = prepareFails }
-        if let diff { diffText = diff }
-        if let canPush { self.canPush = canPush }
-        if let changed { self.changed = changed }
-        if let pushFails { self.pushFails = pushFails }
-        if let outcomes { self.outcomes = outcomes }
-    }
-
-    func repositoryInfo(_ repository: RepositoryRef) async throws -> FollowUpRepositoryInfo {
-        FollowUpRepositoryInfo(defaultBranch: "trunk", canPush: canPush)
-    }
-
-    func openDraftPullRequest(
-        in repository: RepositoryRef, draft: FollowUpText.Draft, head: String, base: String
-    ) async throws -> FollowUpReference {
-        pullRequests.append("\(repository.fullName) \(head) → \(base): \(draft.title)")
-        return FollowUpReference(number: 77, url: URL(string: "https://github.com/acme/billing/pull/77"))
-    }
-
-    func createIssue(in repository: RepositoryRef, draft: FollowUpText.Draft) async throws -> FollowUpReference {
-        issues.append(draft)
-        return FollowUpReference(number: 78, url: nil)
-    }
-
-    func pullRequestOutcome(_ number: Int, in repository: RepositoryRef) async throws -> Bool? { outcomes[number] }
-
-    func prepare(repository: RepositoryRef, name: String, baseBranch: String) async throws -> FollowUpWorkspace {
-        if prepareFails { throw GitError.failed(command: "git fetch", message: "offline") }
-        prepared.append("\(repository.fullName)/\(name)@\(baseBranch)")
-        return FollowUpWorkspace(directory: URL(fileURLWithPath: "/tmp/follow-ups/\(name)"), baseSHA: "abc1234def")
-    }
-
-    func remove(_ workspace: FollowUpWorkspace) async { removed.append(workspace.directory) }
-
-    func changedFiles(in workspace: FollowUpWorkspace) async throws -> [String] { changed }
-
-    func diff(in workspace: FollowUpWorkspace) async throws -> String { diffText }
-
-    func publish(_ workspace: FollowUpWorkspace, branch: String, message: String) async throws {
-        if pushFails { throw GitError.failed(command: "git push", message: "rejected") }
-        published.append("\(branch): \(message)")
-    }
-}
-
 @MainActor
 struct FollowUpsModelTests {
     let id = PullRequestID(owner: "acme", repository: "billing", number: 1234)
@@ -302,8 +219,8 @@ struct FollowUpsModelTests {
         edited.draft.title = "  Run tests in CI  "
         #expect(await model.publish(edited) == nil)
 
-        let branch = "sylvra/\(followUp.buildName)-abc1234"
-        #expect(await services.published == ["\(branch): Run tests in CI"])
+        let branch = "sylvra/\(followUp.buildName)-c0ffee1"
+        #expect(await services.published == ["\(branch): Run tests in CI [.github/workflows/pr.yml]"])
         #expect(await services.pullRequests == ["acme/billing \(branch) → trunk: Run tests in CI"])
         #expect(model.publication == nil)
         guard case .opened(let reference) = model.build(of: followUp, in: id)?.phase else {
