@@ -1,3 +1,4 @@
+import Foundation
 import SylvraCore
 
 /// Reads a merged pull request's way to production from GitHub and approves waiting deployments.
@@ -6,8 +7,17 @@ public protocol DeliveryLoading: Sendable {
     func loadDelivery(for id: PullRequestID) async throws -> Delivery?
     /// Approves a deployment that waits for the signed-in user — only ever on their click.
     func approve(_ approval: DeliveryStage.Approval) async throws
-    /// The whole log of a job (GitHub Actions' job number).
+    /// The whole log of a job (GitHub Actions' job number); throws `JobLogNotAvailable` when GitHub has none.
     func loadLog(jobID: Int, in id: PullRequestID) async throws -> String
+}
+
+/// GitHub has no log for a job: not yet while it runs (it archives the log once the job is done), or no longer.
+public struct JobLogNotAvailable: Error, Equatable, Sendable, LocalizedError {
+    public init() {}
+
+    public var errorDescription: String? {
+        String(localized: "GitHub has no log for this job; it keeps logs only for a limited time.")
+    }
 }
 
 /// Checks a stage of a delivery with an AI agent (read-only; see specs/delivery.md §3).

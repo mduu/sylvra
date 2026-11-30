@@ -37,6 +37,8 @@ public struct AICheckColumn: Equatable, Sendable, Identifiable {
 public enum LogState: Equatable, Sendable {
     case loading
     case loaded(JobLog)
+    /// The job still runs and GitHub has no log for it yet: it is loaded again once the job is done.
+    case pending
     case failed(String)
 }
 
@@ -111,7 +113,7 @@ extension DeliveryModel {
     /// A log is loaded once, again after a failure, and every time for a job that still runs.
     private func needsLog(_ number: Int, running: Bool) -> Bool {
         switch logs[number] {
-        case nil, .failed: true
+        case nil, .failed, .pending: true
         case .loading: false
         case .loaded: running
         }
@@ -152,7 +154,15 @@ extension DeliveryModel {
             logs[number] = .loaded(JobLog(text: text))
         } catch {
             if case .loaded = logs[number] { return }
+            if error is JobLogNotAvailable, job(number, in: id)?.state == .running {
+                logs[number] = .pending
+                return
+            }
             logs[number] = .failed((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
+    }
+
+    private func job(_ number: Int, in id: PullRequestID) -> DeliveryJob? {
+        deliveries[id]?.stages.lazy.flatMap(\.jobs).first { $0.jobID == number }
     }
 }

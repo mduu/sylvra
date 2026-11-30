@@ -218,10 +218,11 @@ public struct DeliveryScreen: View {
         Task { await model.loadLog(number, of: id) }
     }
 
-    /// A running job's log grows: reloaded with the delivery.
+    /// A running job's log grows: reloaded with the delivery, and once the job is done when GitHub had none yet.
     private func reloadRunningLog(_ stage: DeliveryStage, item: DeliveryItem?, id: PullRequestID) {
-        guard case .job(let jobID) = item, let job = stage.jobs.first(where: { $0.id == jobID }),
-            job.state == .running || job.state == .failed, let number = job.jobID
+        guard case .job(let jobID) = item, let job = stage.jobs.first(where: { $0.id == jobID }), job.hasLog,
+            let number = job.jobID,
+            job.state == .running || job.state == .failed || model.logs[number] == .pending
         else { return }
         Task { await model.loadLog(number, of: id) }
     }

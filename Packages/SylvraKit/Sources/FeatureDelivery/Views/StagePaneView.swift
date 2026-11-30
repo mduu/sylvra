@@ -85,6 +85,9 @@ struct StagePaneView: View {
                 Label(message, systemImage: "exclamationmark.triangle.fill").font(.caption)
                     .foregroundStyle(SylvraColor.statusCritical)
                 Button("Try Again") { actions.loadLog(number) }.controlSize(.small)
+            case .pending:
+                Label("GitHub provides the log once the job has finished.", systemImage: "clock")
+                    .font(.caption).foregroundStyle(.secondary)
             case .loading, nil:
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity)
             }

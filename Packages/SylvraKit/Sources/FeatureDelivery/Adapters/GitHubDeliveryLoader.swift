@@ -45,9 +45,15 @@ public struct GitHubDeliveryLoader: DeliveryLoading {
     }
 
     public func loadLog(jobID: Int, in id: PullRequestID) async throws -> String {
-        let data = try await client.rest(
-            path: "repos/\(id.owner)/\(id.repository)/actions/jobs/\(jobID)/logs", accept: "application/vnd.github.raw")
-        return String(decoding: data, as: UTF8.self)
+        do {
+            let data = try await client.rest(
+                path: "repos/\(id.owner)/\(id.repository)/actions/jobs/\(jobID)/logs",
+                accept: "application/vnd.github.raw")
+            return String(decoding: data, as: UTF8.self)
+        } catch GitHubError.http(status: 404, _) {
+            // While a job runs, GitHub redirects to a log file that does not exist yet ("BlobNotFound").
+            throw JobLogNotAvailable()
+        }
     }
 
     public func approve(_ approval: DeliveryStage.Approval) async throws {
