@@ -198,9 +198,11 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
+				CODE_SIGN_ENTITLEMENTS = App/Sylvra.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Sylvra;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Sylvra starts AI sessions in your terminal app (Ghostty) without asking each time.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Marc Dürst";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -229,9 +231,11 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
+				CODE_SIGN_ENTITLEMENTS = App/Sylvra.entitlements;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Sylvra;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Sylvra starts AI sessions in your terminal app (Ghostty) without asking each time.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Marc Dürst";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
