@@ -289,8 +289,15 @@ struct FollowUpsModelTests {
     @Test func mergedFollowUpPullRequestsAreNoticedWhenTheRepositoryLoads() async throws {
         let (model, followUp) = try await derived()
         model.update(id.repositoryName) { $0.setState(.pullRequest, for: followUp, number: 77) }
+        let start = Date.now
+        await model.loadRepository(of: id, now: start)
+        #expect(model.memory(for: id).state(of: followUp.id) == .pullRequest)
+
+        // Regression: merged while Sylvra ran, it stayed "open" until the next launch.
         await services.set(outcomes: [77: true])
-        await model.loadRepository(of: id)
+        await model.loadRepository(of: id, now: start.addingTimeInterval(60))
+        #expect(model.memory(for: id).state(of: followUp.id) == .pullRequest)
+        await model.loadRepository(of: id, now: start.addingTimeInterval(FollowUpsModel.outcomesInterval + 1))
         #expect(model.memory(for: id).state(of: followUp.id) == .merged)
         #expect(!model.followUps(for: id).isEmpty)
     }

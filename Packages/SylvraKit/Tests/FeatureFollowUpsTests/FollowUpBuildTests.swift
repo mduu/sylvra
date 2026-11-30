@@ -24,6 +24,41 @@ extension FollowUpsModelTests {
         #expect(model.reviewedChanges?.files == ["a.yml"])
     }
 
+    /// Regression: a mode change, a symlink or a rename was hidden in the review, but pushed.
+    @Test func modesSymlinksAndRenamesAreShown() {
+        let diff = """
+            diff --git a/check.sh b/check.sh
+            old mode 100644
+            new mode 100755
+            diff --git a/link b/link
+            new file mode 120000
+            index 0000000..1111111
+            --- /dev/null
+            +++ b/link
+            @@ -0,0 +1 @@
+            +../secrets
+            diff --git a/a.txt b/b.txt
+            similarity index 100%
+            rename from a.txt
+            rename to b.txt
+            """
+        let texts = FollowUpDiffView.lines(of: diff).map(\.text)
+        for shown in ["new mode 100755", "new file mode 120000", "rename from a.txt", "rename to b.txt", "+../secrets"]
+        {
+            #expect(texts.contains(shown))
+        }
+        #expect(!texts.contains { $0.hasPrefix("index ") || $0 == "--- /dev/null" })
+    }
+
+    /// Regression: after a cancelled derivation the activity reported the count of an earlier one.
+    @Test func aCancelledDerivationHasNoCount() async throws {
+        let (model, _) = try await derived()
+        #expect(model.lastDerivedCounts[id] != nil)
+        model.derive(id)
+        model.cancelDeriving(id)
+        #expect(model.lastDerivedCounts[id] == nil)
+    }
+
     @Test func whatTheReviewCantShowIsNamed() {
         #expect(FollowUpChangesView.unseenWarning(for: DemoFollowUps.diff) == nil)
         let long = Array(repeating: "+x", count: FollowUpDiffView.lineLimit + 1).joined(separator: "\n")

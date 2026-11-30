@@ -71,7 +71,13 @@ public final class FollowUpsModel {
     @ObservationIgnored var buildTasks: [String: Task<Void, Never>] = [:]
     /// How each build was started (session mode, external terminal), so a failed preparation can be tried again.
     @ObservationIgnored var buildStarts: [String: (mode: FollowUpText.SessionMode, external: Bool)] = [:]
-    @ObservationIgnored var loadedRepositories: Set<String> = []
+    /// When what became of each repository's follow-up pull requests was last asked (`owner/name`).
+    @ObservationIgnored var outcomesCheckedAt: [String: Date] = [:]
+    /// Whether Sylvra is the active app (set by the app): open builds are only watched while it is.
+    @ObservationIgnored public var isAppActive: @MainActor () -> Bool = { true }
+    /// How many follow-ups the last derivation of a pull request produced; `nil` while none finished (cancelled,
+    /// failed, or nothing to derive).
+    public internal(set) var lastDerivedCounts: [PullRequestID: Int] = [:]
     static let log = Logger(subsystem: "com.marcduerst.sylvra", category: "FollowUps")
 
     static let resultsKey = "follow-ups-results"
@@ -178,6 +184,7 @@ public final class FollowUpsModel {
     private func start(_ id: PullRequestID, automatic: Bool) {
         guard deriveStates[id] != .deriving, let evidence = evidence(id) else { return }
         deriveStates[id] = .deriving
+        lastDerivedCounts[id] = nil
         deriveTasks[id] = Task { [weak self] in
             await self?.runDerivation(id, evidence: evidence, automatic: automatic)
         }
@@ -205,6 +212,7 @@ public final class FollowUpsModel {
             results[id] = Result(
                 followUps: ranked, inventory: derivation.inventory, change: evidence.change, derivedAt: .now)
             deriveStates[id] = .idle
+            lastDerivedCounts[id] = ranked.count
             if selectsFirstWhenDerived { selectedID = ranked.first?.id }
             save()
         } catch is CancellationError {

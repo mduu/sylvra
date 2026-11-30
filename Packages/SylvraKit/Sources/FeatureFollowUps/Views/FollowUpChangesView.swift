@@ -46,8 +46,10 @@ struct FollowUpDiffView: View {
         let text: String
     }
 
-    /// The lines of a unified diff with what they are; git's `index`, mode and `---`/`+++` lines are left out,
-    /// but only in a file's header (before its first hunk): content such as a removed `-- comment` stays.
+    /// The lines of a unified diff with what they are; git's `index` and `---`/`+++` lines are left out, but only
+    /// in a file's header (before its first hunk): content such as a removed `-- comment` stays. What the header
+    /// says beyond the content stays too: file modes (an executable bit, a symlink `120000`), renames, copies,
+    /// deleted files, binary files — all of it is pushed, so all of it is shown.
     nonisolated static func lines(of diff: String) -> [Line] {
         var inHeader = false
         return diff.split(separator: "\n", omittingEmptySubsequences: false).compactMap { raw -> Line? in
@@ -61,12 +63,20 @@ struct FollowUpDiffView: View {
                 inHeader = false
                 return Line(kind: .hunk, text: text)
             }
-            // "Binary files … differ" is all git says about a binary file: keep it.
-            if inHeader { return text.hasPrefix("Binary files ") ? Line(kind: .context, text: text) : nil }
+            if inHeader { return Self.isShownHeader(text) ? Line(kind: .hunk, text: text) : nil }
             if text.hasPrefix("+") { return Line(kind: .added, text: text) }
             if text.hasPrefix("-") { return Line(kind: .removed, text: text) }
             return Line(kind: .context, text: text)
         }
+    }
+
+    private nonisolated static let shownHeaders = [
+        "old mode ", "new mode ", "new file mode ", "deleted file mode ", "rename from ", "rename to ", "copy from ",
+        "copy to ", "similarity index ", "Binary files ",
+    ]
+
+    private nonisolated static func isShownHeader(_ line: String) -> Bool {
+        shownHeaders.contains { line.hasPrefix($0) }
     }
 }
 

@@ -69,6 +69,7 @@ extension AppEnvironment {
             }
         }
         model.selectsFirstWhenDerived = derivesAtOnce
+        model.isAppActive = { NSApplication.shared.isActive }
         reviews.onFinished = { id in
             guard FollowUpPreferences.isEnabled() else { return }
             guard derivesAtOnce else { return model.reviewFinished(id) }
@@ -152,8 +153,8 @@ extension RootScreen {
         let model = environment.followUps
         for (id, state) in model.deriveStates where jobID == "follow-ups-\(id)" {
             if case .failed(let message) = state { return message }
-            // Cancelled: no result to report.
-            guard let count = model.count(for: id) else { return nil }
+            // Cancelled, or nothing to derive: no result to report.
+            guard let count = model.lastDerivedCounts[id] else { return nil }
             return String(localized: "Follow-ups for the repository: \(count)")
         }
         for (key, build) in model.builds where jobID == "follow-up-build-\(key)" {
