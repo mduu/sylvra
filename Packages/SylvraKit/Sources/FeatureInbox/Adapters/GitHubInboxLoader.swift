@@ -181,7 +181,7 @@ private struct StackNodes: Decodable, Sendable {
 struct PullRequestNode: Decodable, Sendable {
     static let fragment = """
         fragment PR on PullRequest {
-          id number title url isDraft createdAt updatedAt additions deletions
+          id number title url state isDraft createdAt updatedAt additions deletions
           headRefName baseRefName reviewDecision mergeable
           repository { name owner { login } }
           author { __typename login avatarUrl ... on User { name } }
@@ -198,6 +198,7 @@ struct PullRequestNode: Decodable, Sendable {
     let number: Int?
     let title: String?
     let url: URL?
+    let state: String?
     let isDraft: Bool?
     let createdAt: Date?
     let updatedAt: Date?
@@ -291,6 +292,7 @@ struct PullRequestNode: Decodable, Sendable {
             commentCount: commentCount
         )
         summary.authorFeedback = authorFeedback
+        summary.state = state.flatMap(PullRequestListState.init(rawValue:))
         return summary
     }
 

@@ -3,70 +3,96 @@ import Observation
 import Platform
 import SylvraCore
 
-/// All open pull requests of one repository, loaded page by page (search runs on GitHub).
+/// Pull requests found on GitHub, loaded page by page: all of one repository (the repository browser), or closed
+/// and merged ones of the inbox repositories. A text naming pull requests (`#1234`, a link) looks them up directly.
 @MainActor
 @Observable
-public final class RepositoryBrowserModel {
+public final class PullRequestSearchModel {
     public enum LoadState: Equatable {
         case loading
         case loaded
         case failed(String)
     }
 
-    public let repository: InboxRepository
+    /// Where it searches; empty: the pull requests the user is involved in, in all repositories.
+    public let repositories: [InboxRepository]
     public private(set) var pullRequests: [PullRequestSummary] = []
     public private(set) var totalCount = 0
     public private(set) var loadState: LoadState = .loading
     public private(set) var isLoadingMore = false
-    /// Search text of the loaded list (the sidebar search, sent to GitHub).
-    public private(set) var searchText = ""
+    /// The search of the list (the last one asked for, while it loads).
+    public private(set) var query: PullRequestQuery
 
     private var nextCursor: String?
     private let loader: any RepositoryPullRequestLoading
     private static let logger = SylvraLog.logger("inbox")
 
-    public init(repository: InboxRepository, loader: any RepositoryPullRequestLoading) {
-        self.repository = repository
+    public init(repositories: [InboxRepository], loader: any RepositoryPullRequestLoading) {
+        self.repositories = repositories
         self.loader = loader
+        query = PullRequestQuery(repositories: repositories)
     }
 
     public var canLoadMore: Bool { nextCursor != nil }
+    /// Search text of the list (the sidebar search, sent to GitHub).
+    public var searchText: String { query.text }
 
-    /// Loads the first page for a search text (empty = all open pull requests).
-    public func load(matching text: String, excludingAuthors excludedAuthors: [String]) async {
-        searchText = text
-        if pullRequests.isEmpty { loadState = .loading }
+    /// Loads the first page of a search (empty text: all pull requests in the state).
+    public func load(
+        matching text: String, state: PullRequestStateFilter = .open, excludingAuthors excludedAuthors: [String]
+    ) async {
+        let query = PullRequestQuery(
+            repositories: repositories, text: text, state: state, excludedAuthors: excludedAuthors)
+        if query != self.query { loadState = .loading }
+        self.query = query
         do {
-            let page = try await loader.loadPullRequests(
-                in: repository, matching: text, excludingAuthors: excludedAuthors, after: nil)
-            guard text == searchText else { return }
+            let page = try await load(query)
+            guard query == self.query else { return }
             pullRequests = page.pullRequests
             totalCount = page.totalCount
             nextCursor = page.nextCursor
             loadState = .loaded
         } catch is CancellationError {
         } catch {
-            Self.logger.error(
-                "Loading \(self.repository.fullName, privacy: .public) failed: \(String(describing: error), privacy: .public)"
-            )
+            Self.logger.error("Searching pull requests failed: \(String(describing: error), privacy: .public)")
+            guard query == self.query else { return }
             loadState = .failed((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
 
-    public func loadMore(excludingAuthors excludedAuthors: [String]) async {
+    /// Loads the same search again (the refresh button).
+    public func reload() async {
+        await load(matching: query.text, state: query.state, excludingAuthors: query.excludedAuthors)
+    }
+
+    public func loadMore() async {
         guard let cursor = nextCursor, !isLoadingMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
-        let text = searchText
+        let query = query
         do {
-            let page = try await loader.loadPullRequests(
-                in: repository, matching: text, excludingAuthors: excludedAuthors, after: cursor)
-            guard text == searchText else { return }
+            let page = try await loader.loadPullRequests(query, after: cursor)
+            guard query == self.query else { return }
             let known = Set(pullRequests.map(\.id))
             pullRequests += page.pullRequests.filter { !known.contains($0.id) }
             nextCursor = page.nextCursor
         } catch {
             Self.logger.error("Loading more pull requests failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Named pull requests are looked up, whatever their state; anything else is searched.
+    private func load(_ query: PullRequestQuery) async throws -> RepositoryPullRequestPage {
+        let named = query.namedPullRequests
+        guard !named.isEmpty else { return try await loader.loadPullRequests(query, after: nil) }
+        let loader = loader
+        let found = try await withThrowingTaskGroup(of: PullRequestSummary?.self) { group in
+            for id in named { group.addTask { try await loader.pullRequest(id) } }
+            var found: [PullRequestSummary] = []
+            for try await pullRequest in group { pullRequest.map { found.append($0) } }
+            return found
+        }
+        let sorted = found.sorted { $0.updatedAt > $1.updatedAt }
+        return RepositoryPullRequestPage(pullRequests: sorted, totalCount: sorted.count, nextCursor: nil)
     }
 }

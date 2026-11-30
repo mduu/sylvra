@@ -6,8 +6,11 @@ struct InboxFilterBar: View {
     let filter: PullRequestFilter
     let authors: [String]
     let hiddenCount: Int
+    /// Offers the state chip: closed and merged pull requests are searched on GitHub.
+    var searchesStates = false
     var toggle: (QuickFilter) -> Void = { _ in }
     var showOnlyAuthor: (String?) -> Void = { _ in }
+    var setState: (PullRequestStateFilter) -> Void = { _ in }
     var clear: () -> Void = {}
     var updatePreferences: ((inout InboxFilterPreferences) -> Void) -> Void = { _ in }
 
@@ -15,6 +18,7 @@ struct InboxFilterBar: View {
         VStack(alignment: .leading, spacing: 4) {
             ChipFlowLayout(spacing: 6) {
                 preferencesMenu
+                if searchesStates { stateMenu }
                 authorMenu
                 ForEach(QuickFilter.allCases) { quickFilter in
                     let isOn = filter.quickFilters.contains(quickFilter)
@@ -80,6 +84,24 @@ struct InboxFilterBar: View {
         .buttonStyle(ChipStyle(isOn: filter.preferences.activeCount > 0))
         .fixedSize()
         .help("Hide bots, drafts of others and specific authors")
+    }
+
+    private var stateMenu: some View {
+        Menu {
+            Picker("State", selection: Binding(get: { filter.state }, set: { setState($0) })) {
+                ForEach(PullRequestStateFilter.allCases) { state in
+                    Label(state.title, systemImage: state.systemImage).tag(state)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Label(filter.state.title, systemImage: filter.state.systemImage)
+        }
+        .menuIndicator(.hidden)
+        .buttonStyle(ChipStyle(isOn: filter.state != .open))
+        .fixedSize()
+        .help("Open pull requests, or closed and merged ones searched on GitHub")
     }
 
     private var authorMenu: some View {
@@ -177,7 +199,7 @@ struct ChipStyle: ButtonStyle {
         filter: PullRequestFilter(
             preferences: InboxFilterPreferences(hidesBots: true, hiddenAuthors: ["dg-renovate"]),
             quickFilters: [.needsReview]),
-        authors: ["lkeller", "dg-renovate"], hiddenCount: 3
+        authors: ["lkeller", "dg-renovate"], hiddenCount: 3, searchesStates: true
     )
     .frame(width: 320)
 }

@@ -30,6 +30,7 @@ struct InboxRowView: View {
                             .padding(.vertical, 1)
                             .background(.quaternary, in: Capsule())
                     }
+                    stateBadge
                 }
                 HStack(spacing: 6) {
                     Text(verbatim: pullRequest.id.repository)
@@ -56,6 +57,26 @@ struct InboxRowView: View {
         }
         .padding(.vertical, 3)
         .opacity(isWaitingOnOthers ? 0.55 : 1)
+    }
+
+    /// Merged or closed: lists searched on GitHub mix them with open ones.
+    @ViewBuilder private var stateBadge: some View {
+        switch pullRequest.state {
+        case .merged: stateLabel("Merged", systemImage: "arrow.triangle.merge", color: SylvraColor.brandPrimary)
+        case .closed: stateLabel("Closed", systemImage: "xmark.circle", color: .secondary)
+        case .open, nil: EmptyView()
+        }
+    }
+
+    private func stateLabel(_ title: LocalizedStringKey, systemImage: String, color: Color) -> some View {
+        Label(title, systemImage: systemImage)
+            .labelStyle(.titleAndIcon)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(color.opacity(0.12), in: Capsule())
+            .fixedSize()
     }
 
     @ViewBuilder private var activityLabel: some View {
@@ -105,7 +126,7 @@ struct StackBadge: View {
 
 #Preview {
     List {
-        ForEach(DemoInboxLoader.sections[.myTeams] ?? []) {
+        ForEach((DemoInboxLoader.sections[.myTeams] ?? []) + (DemoInboxLoader.sections[.recentlyClosed] ?? [])) {
             InboxRowView(pullRequest: $0, isWaitingOnOthers: $0.isWaitingOnOthers)
         }
     }

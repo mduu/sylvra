@@ -31,7 +31,7 @@ public final class InboxScreenModel {
     /// Repositories the broad sections search (persisted; empty = all).
     public private(set) var scope: InboxScope
     /// Filter preferences (persisted) and temporary quick filters.
-    public private(set) var filter = PullRequestFilter()
+    public internal(set) var filter = PullRequestFilter()
     /// Shows the sheet for choosing the inbox repositories.
     public var isChoosingRepositories = false
 
@@ -40,12 +40,18 @@ public final class InboxScreenModel {
     private let defaults: UserDefaults?
     /// Repository search for the chooser; `nil` hides it.
     public let repositorySearcher: (any RepositorySearching)?
-    /// Loads all open pull requests of a repository; `nil` hides the repository list.
+    /// Searches pull requests of repositories on GitHub; `nil` hides the repository list and the search of closed
+    /// pull requests.
     public let repositoryLoader: (any RepositoryPullRequestLoading)?
     /// Open pull requests per repository (`InboxRepository.id`).
     public private(set) var repositoryCounts: [String: Int] = [:]
     /// The repository shown instead of the inbox (`nil` = inbox).
-    public private(set) var browser: RepositoryBrowserModel?
+    public private(set) var browsedRepository: InboxRepository?
+    /// All pull requests of the browsed repository (`nil` = inbox).
+    public private(set) var browser: PullRequestSearchModel?
+    /// The inbox repositories searched on GitHub: closed and merged pull requests, or ones named by number or
+    /// link (see `gitHubSearchMode`).
+    public private(set) var gitHubSearch: PullRequestSearchModel?
 
     private static let logger = SylvraLog.logger("inbox")
     static let scopeKey = "inbox.scope"
@@ -89,6 +95,7 @@ public final class InboxScreenModel {
         todos =
             defaults?.data(forKey: Self.todosKey).flatMap { try? JSONDecoder().decode(InboxTodoList.self, from: $0) }
             ?? InboxTodoList()
+        gitHubSearch = repositoryLoader.map { PullRequestSearchModel(repositories: scope.repositories, loader: $0) }
         if let cached = cache?.load(InboxSnapshot.self, key: "inbox") {
             snapshot = cached
             loadState = .loaded
@@ -121,6 +128,7 @@ public final class InboxScreenModel {
     func latestSummary(for id: PullRequestID) -> PullRequestSummary? {
         InboxSection.allCases.lazy.flatMap { self.snapshot.pullRequests(in: $0) }.first { $0.id == id }
             ?? browser?.pullRequests.first { $0.id == id }
+            ?? gitHubSearch?.pullRequests.first { $0.id == id }
     }
 
     func saveTodos() {
@@ -164,8 +172,11 @@ public final class InboxScreenModel {
         runningRefreshes += 1
         defer { runningRefreshes -= 1 }
         await refresh()
-        await browser?.load(
-            matching: browser?.searchText ?? "", excludingAuthors: filter.preferences.hiddenAuthors)
+        if let browser {
+            await browser.reload()
+        } else if gitHubSearchMode != nil {
+            await gitHubSearch?.reload()
+        }
     }
 
     // MARK: - Repository browser
@@ -173,34 +184,14 @@ public final class InboxScreenModel {
     public func openRepository(_ repository: InboxRepository) {
         guard let repositoryLoader else { return }
         searchText = ""
-        browser = RepositoryBrowserModel(repository: repository, loader: repositoryLoader)
+        browsedRepository = repository
+        browser = PullRequestSearchModel(repositories: [repository], loader: repositoryLoader)
     }
 
     public func closeRepository() {
         searchText = ""
+        browsedRepository = nil
         browser = nil
-    }
-
-    /// The browsed repository's pull requests in groups: waiting for you, yours, all others. Pull requests on the
-    /// to-do list are listed there only.
-    public var browserGroups: [(title: String, pullRequests: [PullRequestSummary])] {
-        guard let browser else { return [] }
-        let waiting = Set(
-            (snapshot.pullRequests(in: .requestedFromMe) + snapshot.pullRequests(in: .myTeams)).map(\.id))
-        let viewer = snapshot.viewerLogin?.lowercased()
-        let visible = browser.pullRequests.filter { !todos.contains($0.id) && activeFilter.matches($0) }
-        let requested = Set(snapshot.pullRequests(in: .requestedFromMe).map(\.id))
-        let isDone = { (pullRequest: PullRequestSummary) in
-            pullRequest.isWaitingOnOthers && !requested.contains(pullRequest.id)
-        }
-        let open = visible.filter { !isDone($0) && $0.author.login.lowercased() != viewer }
-        let groups: [(String, [PullRequestSummary])] = [
-            (String(localized: "Waiting for you"), open.filter { waiting.contains($0.id) }),
-            (String(localized: "Yours"), visible.filter { $0.author.login.lowercased() == viewer }),
-            (String(localized: "Open"), open.filter { !waiting.contains($0.id) }),
-            (String(localized: "Waiting on others"), visible.filter(isDone)),
-        ]
-        return groups.filter { !$0.1.isEmpty }.map { (title: $0.0, pullRequests: $0.1) }
     }
 
     /// Whether a row shows "waiting on others": the reviewer acted last. A personal review request always
@@ -230,7 +221,7 @@ public final class InboxScreenModel {
 
     // MARK: - Filters
 
-    private var activeFilter: PullRequestFilter {
+    var activeFilter: PullRequestFilter {
         var filter = filter
         filter.viewerLogin = snapshot.viewerLogin
         return filter
@@ -243,7 +234,10 @@ public final class InboxScreenModel {
 
     /// Authors of the loaded pull requests, for the author filter.
     public var authors: [String] {
-        let pullRequests = browser?.pullRequests ?? Array(snapshot.sections.values.joined())
+        let pullRequests =
+            browser?.pullRequests
+            ?? (gitHubSearchMode == .replacesSections ? gitHubSearch?.pullRequests : nil)
+            ?? Array(snapshot.sections.values.joined())
         return Array(Set(pullRequests.map(\.author.login))).sorted {
             $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
@@ -264,6 +258,7 @@ public final class InboxScreenModel {
     public func clearTemporaryFilters() {
         filter.quickFilters = []
         filter.author = nil
+        filter.state = .open
     }
 
     public func updatePreferences(_ change: (inout InboxFilterPreferences) -> Void) {
@@ -301,6 +296,7 @@ public final class InboxScreenModel {
     private func setScope(_ newScope: InboxScope) async {
         guard newScope != scope else { return }
         scope = newScope
+        gitHubSearch = repositoryLoader.map { PullRequestSearchModel(repositories: newScope.repositories, loader: $0) }
         if let data = try? JSONEncoder().encode(newScope) { defaults?.set(data, forKey: Self.scopeKey) }
         await refresh()
     }

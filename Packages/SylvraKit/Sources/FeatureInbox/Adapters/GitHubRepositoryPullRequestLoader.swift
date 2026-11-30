@@ -2,7 +2,7 @@ import Foundation
 import Platform
 import SylvraCore
 
-/// Open pull requests of a repository via GitHub search (paged, newest activity first).
+/// Pull requests of repositories via GitHub search (paged, newest activity first), and single ones by number.
 public struct GitHubRepositoryPullRequestLoader: RepositoryPullRequestLoading {
     private let client: GitHubClient
     private let pageSize: Int
@@ -25,16 +25,12 @@ public struct GitHubRepositoryPullRequestLoader: RepositoryPullRequestLoading {
         return counts
     }
 
-    public func loadPullRequests(
-        in repository: InboxRepository, matching text: String, excludingAuthors excludedAuthors: [String],
-        after cursor: String?
-    ) async throws -> RepositoryPullRequestPage {
+    public func loadPullRequests(_ query: PullRequestQuery, after cursor: String?) async throws
+        -> RepositoryPullRequestPage
+    {
         let response = try await client.graphQL(
             Self.pageQuery(pageSize: pageSize),
-            variables: [
-                "q": .string(Self.searchQuery(repository: repository, text: text, excludedAuthors: excludedAuthors)),
-                "after": cursor.map(GraphQLValue.string) ?? .null,
-            ],
+            variables: ["q": .string(query.searchQuery), "after": cursor.map(GraphQLValue.string) ?? .null],
             as: PageResponse.self)
         let search = response.search
         return RepositoryPullRequestPage(
@@ -43,18 +39,34 @@ public struct GitHubRepositoryPullRequestLoader: RepositoryPullRequestLoading {
             nextCursor: search.pageInfo.hasNextPage ? search.pageInfo.endCursor : nil)
     }
 
-    /// Search text for a repository; hidden authors are excluded while the query stays below GitHub's limit.
-    static func searchQuery(repository: InboxRepository, text: String, excludedAuthors: [String]) -> String {
-        var query = "is:pr is:open archived:false sort:updated-desc repo:\(repository.fullName)"
-        let text = text.trimmingCharacters(in: .whitespaces)
-        if !text.isEmpty { query += " \(text)" }
-        for author in excludedAuthors {
-            let qualifier = " -author:\(author)"
-            guard query.count + qualifier.count <= InboxScope.maxQueryLength else { break }
-            query += qualifier
+    public func pullRequest(_ id: PullRequestID) async throws -> PullRequestSummary? {
+        do {
+            let response = try await client.graphQL(
+                Self.pullRequestQuery,
+                variables: [
+                    "owner": .string(id.owner), "name": .string(id.repository), "number": .int(id.number),
+                ],
+                as: PullRequestResponse.self)
+            return response.repository?.issueOrPullRequest?.summary
+        } catch GitHubError.graphQL(let messages) where messages.allSatisfy(Self.isNotFound) {
+            // No such number, or no such repository (or none the token can see).
+            return nil
         }
-        return query
     }
+
+    private static func isNotFound(_ message: String) -> Bool {
+        message.localizedCaseInsensitiveContains("Could not resolve")
+    }
+
+    /// `issueOrPullRequest`, not `pullRequest`: a number that is an issue isn't an error, just no pull request.
+    static let pullRequestQuery = """
+        query($owner: String!, $name: String!, $number: Int!) {
+          repository(owner: $owner, name: $name) {
+            issueOrPullRequest(number: $number) { ...PR }
+          }
+        }
+
+        """ + PullRequestNode.fragment
 
     static func countQuery(count: Int) -> String {
         let indices = 0..<count
@@ -74,6 +86,11 @@ public struct GitHubRepositoryPullRequestLoader: RepositoryPullRequestLoading {
         }
 
         """ + PullRequestNode.fragment
+    }
+
+    private struct PullRequestResponse: Decodable, Sendable {
+        let repository: Repository?
+        struct Repository: Decodable, Sendable { let issueOrPullRequest: PullRequestNode? }
     }
 
     private struct CountResult: Decodable, Sendable {

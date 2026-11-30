@@ -2,17 +2,19 @@ import DesignSystem
 import SwiftUI
 import SylvraCore
 
-/// The sidebar content while a repository is open (container): all its open pull requests,
-/// searched on GitHub and loaded page by page.
+/// The sidebar content while a repository is open (container): its pull requests in the chosen state (open by
+/// default), searched on GitHub and loaded page by page.
 struct RepositoryBrowserContent<RowMenu: View>: View {
     @Bindable var model: InboxScreenModel
-    let browser: RepositoryBrowserModel
+    let repository: InboxRepository
+    let browser: PullRequestSearchModel
     let rowMenu: (PullRequestSummary) -> RowMenu
 
-    /// Reload when the repository, the search or the hidden authors change.
+    /// Reload when the repository, the search, the state or the hidden authors change.
     private struct LoadKey: Equatable {
         let repository: String
         let search: String
+        let state: PullRequestStateFilter
         let hiddenAuthors: [String]
     }
 
@@ -47,7 +49,7 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
     @ViewBuilder private var loadedContent: some View {
         let groups = model.browserGroups
         if groups.isEmpty {
-            Text(browser.searchText.isEmpty ? "No open pull requests" : "No matching pull requests")
+            Text(emptyText)
                 .foregroundStyle(.secondary)
                 .selectionDisabled()
         }
@@ -71,14 +73,14 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
             HStack(spacing: 6) {
                 if browser.isLoadingMore { ProgressView().controlSize(.small) }
                 Button("Load more (\(browser.pullRequests.count) of \(browser.totalCount))") {
-                    Task { await browser.loadMore(excludingAuthors: model.filter.preferences.hiddenAuthors) }
+                    Task { await browser.loadMore() }
                 }
                 .buttonStyle(.link)
             }
             .font(.caption)
             .selectionDisabled()
             // Scrolling to the end loads the next page.
-            .onAppear { Task { await browser.loadMore(excludingAuthors: model.filter.preferences.hiddenAuthors) } }
+            .onAppear { Task { await browser.loadMore() } }
         }
     }
 
@@ -88,24 +90,41 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
                 .keyboardShortcut(.escape, modifiers: [])
                 .help("Back to the inbox (Esc)")
             HStack(alignment: .firstTextBaseline) {
-                Text(browser.repository.name).font(.headline)
+                Text(repository.name).font(.headline)
                 Spacer()
                 if browser.loadState == .loaded {
-                    Text("\(browser.totalCount) open")
+                    Text(countText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
-            Text(browser.repository.owner).font(.caption).foregroundStyle(.secondary)
+            Text(repository.owner).font(.caption).foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
         .selectionDisabled()
     }
 
+    private var countText: String {
+        switch browser.query.state {
+        case .open: String(localized: "\(browser.totalCount) open")
+        case .closed: String(localized: "\(browser.totalCount) closed")
+        case .all: String(localized: "\(browser.totalCount) in all")
+        }
+    }
+
+    private var emptyText: String {
+        if !browser.searchText.isEmpty { return String(localized: "No matching pull requests") }
+        return switch browser.query.state {
+        case .open: String(localized: "No open pull requests")
+        case .closed: String(localized: "No closed pull requests")
+        case .all: String(localized: "No pull requests")
+        }
+    }
+
     private var loadKey: LoadKey {
         LoadKey(
-            repository: browser.repository.id, search: model.searchText.trimmingCharacters(in: .whitespaces),
-            hiddenAuthors: model.filter.preferences.hiddenAuthors)
+            repository: repository.id, search: model.searchText.trimmingCharacters(in: .whitespaces),
+            state: model.filter.state, hiddenAuthors: model.filter.preferences.hiddenAuthors)
     }
 
     private func load() async {
@@ -115,6 +134,6 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
         }
-        await browser.load(matching: key.search, excludingAuthors: key.hiddenAuthors)
+        await browser.load(matching: key.search, state: key.state, excludingAuthors: key.hiddenAuthors)
     }
 }

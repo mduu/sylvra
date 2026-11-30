@@ -12,23 +12,21 @@ public protocol RepositorySearching: Sendable {
     func searchRepositories(matching text: String) async throws -> [InboxRepository]
 }
 
-/// Open pull requests of one repository, independent of the user's involvement.
+/// Pull requests of chosen repositories, independent of the user's involvement.
 public protocol RepositoryPullRequestLoading: Sendable {
     /// Number of open pull requests per repository (keyed by `InboxRepository.id`).
     func openPullRequestCounts(for repositories: [InboxRepository]) async throws -> [String: Int]
 
-    /// One page of open pull requests, most recently updated first.
-    /// - Parameters:
-    ///   - text: GitHub search text (title, body, `author:x` …); empty for all.
-    ///   - excludedAuthors: hidden authors, filtered on the server so pages stay full.
-    ///   - cursor: `nextCursor` of the previous page; `nil` for the first page.
-    func loadPullRequests(
-        in repository: InboxRepository, matching text: String, excludingAuthors excludedAuthors: [String],
-        after cursor: String?
-    ) async throws -> RepositoryPullRequestPage
+    /// One page of a search, most recently updated first.
+    /// - Parameter cursor: `nextCursor` of the previous page; `nil` for the first page.
+    func loadPullRequests(_ query: PullRequestQuery, after cursor: String?) async throws -> RepositoryPullRequestPage
+
+    /// One pull request, whatever its state; `nil` when the repository has none with that number (or it is an
+    /// issue).
+    func pullRequest(_ id: PullRequestID) async throws -> PullRequestSummary?
 }
 
-/// A page of a repository's open pull requests.
+/// A page of pull requests found on GitHub.
 public struct RepositoryPullRequestPage: Sendable, Equatable {
     public var pullRequests: [PullRequestSummary]
     public var totalCount: Int

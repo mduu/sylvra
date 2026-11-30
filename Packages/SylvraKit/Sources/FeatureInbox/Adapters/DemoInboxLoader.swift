@@ -58,7 +58,10 @@ public struct DemoInboxLoader: InboxLoading {
                 .changesRequested)
         ],
         .recentlyClosed: [
-            pr("billing", 812, "Fix VAT rounding", "lkeller", "Lena Keller", hoursAgo: 120, 34, 12, .success, .approved)
+            pr(
+                "billing", 812, "Fix VAT rounding", "lkeller", "Lena Keller", hoursAgo: 120, 34, 12, .success,
+                .approved,
+                state: .merged)
         ],
     ]
 
@@ -75,14 +78,15 @@ public struct DemoInboxLoader: InboxLoading {
         _ checks: CheckState,
         _ review: ReviewDecision = .reviewRequired,
         draft: Bool = false,
-        respondedHoursAgo: Double? = nil
+        respondedHoursAgo: Double? = nil,
+        state: PullRequestListState = .open
     ) -> PullRequestSummary {
         let updated = Date.now.addingTimeInterval(-hoursAgo * 3600)
         // The reviewer's last comment; others were last active at `updated`.
         let activity = respondedHoursAgo.map {
             ViewerActivity(lastActionAt: Date.now.addingTimeInterval(-$0 * 3600), othersLastActivityAt: updated)
         }
-        return PullRequestSummary(
+        var summary = PullRequestSummary(
             id: PullRequestID(owner: "acme", repository: repository, number: number),
             title: title,
             author: UserRef(login: login, name: name),
@@ -100,6 +104,8 @@ public struct DemoInboxLoader: InboxLoading {
             viewerActivity: activity,
             commentCount: (number * 7) % 13
         )
+        summary.state = state
+        return summary
     }
 }
 
@@ -124,7 +130,7 @@ public struct DemoRepositorySearcher: RepositorySearching {
     }
 }
 
-/// Fixture pull requests per repository for demo mode (paged like GitHub).
+/// Fixture pull requests per repository for demo mode, open and closed (paged like GitHub).
 public struct DemoRepositoryPullRequestLoader: RepositoryPullRequestLoading {
     private let pageSize: Int
 
@@ -148,18 +154,48 @@ public struct DemoRepositoryPullRequestLoader: RepositoryPullRequestLoading {
         Dictionary(uniqueKeysWithValues: repositories.map { ($0.id, Self.openCounts[$0.name] ?? 0) })
     }
 
-    public func loadPullRequests(
-        in repository: InboxRepository, matching text: String, excludingAuthors excludedAuthors: [String],
-        after cursor: String?
-    ) async throws -> RepositoryPullRequestPage {
-        let all = Self.pullRequests(in: repository).filter { pullRequest in
-            !excludedAuthors.contains(pullRequest.author.login.lowercased())
-                && (text.isEmpty || pullRequest.title.localizedCaseInsensitiveContains(text))
+    public func loadPullRequests(_ query: PullRequestQuery, after cursor: String?) async throws
+        -> RepositoryPullRequestPage
+    {
+        let repositories = query.repositories.isEmpty ? DemoRepositorySearcher.repositories : query.repositories
+        let all = repositories.flatMap { repository in
+            switch query.state {
+            case .open: Self.pullRequests(in: repository)
+            case .closed: Self.closedPullRequests(in: repository)
+            case .all: Self.pullRequests(in: repository) + Self.closedPullRequests(in: repository)
+            }
         }
+        .filter { pullRequest in
+            !query.excludedAuthors.contains(pullRequest.author.login.lowercased())
+                && (query.text.isEmpty || pullRequest.title.localizedCaseInsensitiveContains(query.text))
+        }
+        .sorted { $0.updatedAt > $1.updatedAt }
         let start = cursor.flatMap(Int.init) ?? 0
         let end = min(start + pageSize, all.count)
         return RepositoryPullRequestPage(
             pullRequests: Array(all[start..<end]), totalCount: all.count, nextCursor: end < all.count ? "\(end)" : nil)
+    }
+
+    public func pullRequest(_ id: PullRequestID) async throws -> PullRequestSummary? {
+        let repository = InboxRepository(owner: id.owner, name: id.repository)
+        return (Self.pullRequests(in: repository) + Self.closedPullRequests(in: repository)).first { $0.id == id }
+    }
+
+    /// Merged (three in four) and closed pull requests of the last weeks, after *Fix VAT rounding* in billing.
+    static func closedPullRequests(in repository: InboxRepository) -> [PullRequestSummary] {
+        let recent = DemoInboxLoader.sections[.recentlyClosed, default: []].filter {
+            $0.id.repository == repository.name
+        }
+        let count = (openCounts[repository.name] ?? 0) / 2
+        let generated = (0..<count).map { index in
+            let person = people[(index + 2) % people.count]
+            let hoursAgo = Double(200 + index * 31)
+            return DemoInboxLoader.pr(
+                repository.name, 1100 - index * 5, titles[(index + 3) % titles.count], person.0, person.1,
+                hoursAgo: hoursAgo, 15 + index * 23 % 300, index * 11 % 70, .success, .approved,
+                state: index % 4 == 3 ? .closed : .merged)
+        }
+        return (recent + generated).sorted { $0.updatedAt > $1.updatedAt }
     }
 
     /// Every sixth generated PR waits on others (the reviewer responded after the last activity), the one

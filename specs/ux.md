@@ -152,7 +152,11 @@ Screens follow the container / presentational split described in `architecture.m
 
 **Why you're involved**: the PR overview shows where the user was @-mentioned (description, comments, reviews, code comments with file and line; excerpt with the mention highlighted, link to GitHub) and how often they commented — so *Involved* PRs explain themselves. With new activity since the user's last comment or review, the card lists what is new: commits (SHA, subject, author) and comments, reviews and replies by others (author, place, excerpt), newest first, each opening on GitHub; bots are left out.
 
-**Filters** (inbox and repository view): chips above the list — *Filters* menu with persistent preferences (hide bots, hide drafts by others — own drafts always stay visible, hidden authors), *Author*, *Needs review*, *CI failing*, *Small*. Right-click a pull request: *Show only PRs by …*, *Hide PRs by …*. A hint counts what the filters hide.
+**Filters** (inbox and repository view): chips above the list — *Filters* menu with persistent preferences (hide bots, hide drafts by others — own drafts always stay visible, hidden authors), *State*, *Author*, *Needs review*, *CI failing*, *Small*. Right-click a pull request: *Show only PRs by …*, *Hide PRs by …*. A hint counts what the filters hide.
+
+**Closed and merged pull requests** (to look at or analyze an older change): the *State* chip — *Open* (default), *Closed & merged*, *All states* — is searched on GitHub, not filtered locally. In a repository it changes the list (one group instead of *Waiting for you* / *Yours* / *Open*); in the inbox the sections give way to one list of the added repositories (all repositories: the pull requests involving the user), searched with the search field and paged like a repository. *Clear* returns to *Open*. Rows of closed pull requests show *Merged* or *Closed*.
+
+**Finding a pull request by number**: `1234`, `#1234`, `owner/repo#1234` or a pull request link in the search field looks the pull request up directly, whatever its state (GitHub's search doesn't match numbers reliably): a bare number in the added repositories (in a repository: there), a reference or link in its own repository. In the inbox the result appears below the sections under *On GitHub*, unless a section already lists it.
 
 If GitHub reports `X-GitHub-SSO: partial-results`, the sidebar explains that the GitHub CLI token isn't authorized for an organization's single sign-on.
 
@@ -165,7 +169,7 @@ If GitHub reports `X-GitHub-SSO: partial-results`, the sidebar explains that the
 
 - Status dot: unread / updated since my last review / reviewed.
 - Badges only for meaningful states: draft, conflicts, CI failing, blocked, *AI-authored*, *changes since my review*.
-- Search (title, number, author, branch) and filter chips (see above).
+- Search (title, number, author, branch; a number or link is also looked up on GitHub) and filter chips (see above).
 - **Stacks**: the layers of a stack stay together in a section, bottom first, where the first of them would be; each row shows `⧉ 2/4`. GitHub's stacks come from a separate small query (the inbox still loads if it fails); for other stacks the listed pull requests are linked by their branches (base = another one's head, same author, one candidate on each branch) and the badge shows only the symbol, since layers outside the inbox are unknown.
 
 ## 6. PR column

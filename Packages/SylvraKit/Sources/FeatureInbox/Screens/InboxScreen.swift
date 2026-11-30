@@ -20,12 +20,15 @@ public struct InboxScreen: View {
             // The to-do list stays on top, also while a repository is open.
             let todos = model.visibleTodos
             if !todos.isEmpty { todoSection(todos) }
-            if let browser = model.browser {
-                RepositoryBrowserContent(model: model, browser: browser, rowMenu: rowMenu)
+            if let browser = model.browser, let repository = model.browsedRepository {
+                RepositoryBrowserContent(model: model, repository: repository, browser: browser, rowMenu: rowMenu)
+            } else if model.gitHubSearchMode == .replacesSections, let search = model.gitHubSearch {
+                GitHubSearchContent(model: model, search: search, mode: .replacesSections, rowMenu: rowMenu)
             } else {
                 inboxContent
             }
         }
+        .task(id: model.gitHubSearchKey) { await model.searchOnGitHub() }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(SylvraColor.surfaceSidebar)
@@ -34,9 +37,9 @@ public struct InboxScreen: View {
                 InboxSearchField(text: $model.searchText, prompt: searchPrompt)
                 if !model.snapshot.isEmpty || model.browser != nil {
                     InboxFilterBar(
-                        filter: model.filter, authors: model.authors,
-                        hiddenCount: model.browser == nil ? model.hiddenCount : model.browserHiddenCount,
-                        toggle: model.toggle, showOnlyAuthor: model.showOnly(author:),
+                        filter: model.filter, authors: model.authors, hiddenCount: model.shownHiddenCount,
+                        searchesStates: model.repositoryLoader != nil,
+                        toggle: model.toggle, showOnlyAuthor: model.showOnly(author:), setState: model.setState,
                         clear: model.clearTemporaryFilters, updatePreferences: model.updatePreferences)
                 }
             }
@@ -112,10 +115,11 @@ public struct InboxScreen: View {
     }
 
     private var searchPrompt: String {
-        if let browser = model.browser {
-            return String(localized: "Search in \(browser.repository.name)")
+        if let repository = model.browsedRepository {
+            return String(localized: "Search in \(repository.name) or #number")
         }
-        return String(localized: "Search PRs")
+        if model.repositoryLoader == nil { return String(localized: "Search PRs") }
+        return String(localized: "Search PRs, #number or link")
     }
 
     /// Open work first, then the repositories, then what was closed recently (history at the bottom).
@@ -133,6 +137,9 @@ public struct InboxScreen: View {
             repositoriesSection
         }
         ForEach(sections.filter { $0.section == .recentlyClosed }, id: \.section, content: sectionView)
+        if model.gitHubSearchMode == .namedPullRequests, let search = model.gitHubSearch {
+            GitHubSearchContent(model: model, search: search, mode: .namedPullRequests, rowMenu: rowMenu)
+        }
     }
 
     private func sectionView(_ entry: (section: InboxSection, pullRequests: [PullRequestSummary])) -> some View {

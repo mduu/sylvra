@@ -295,19 +295,20 @@ struct RepositoryBrowserTests {
     private let billing = InboxRepository(owner: "acme", name: "billing")
 
     @Test func pagesThroughAllOpenPullRequests() async {
-        let browser = RepositoryBrowserModel(repository: billing, loader: DemoRepositoryPullRequestLoader(pageSize: 15))
+        let browser = PullRequestSearchModel(
+            repositories: [billing], loader: DemoRepositoryPullRequestLoader(pageSize: 15))
         await browser.load(matching: "", excludingAuthors: [])
         #expect(browser.totalCount == 38)
         #expect(browser.pullRequests.count == 15)
-        await browser.loadMore(excludingAuthors: [])
-        await browser.loadMore(excludingAuthors: [])
+        await browser.loadMore()
+        await browser.loadMore()
         #expect(browser.pullRequests.count == 38)
         #expect(!browser.canLoadMore)
         #expect(Set(browser.pullRequests.map(\.id)).count == 38)
     }
 
     @Test func searchesAndExcludesHiddenAuthors() async {
-        let browser = RepositoryBrowserModel(repository: billing, loader: DemoRepositoryPullRequestLoader())
+        let browser = PullRequestSearchModel(repositories: [billing], loader: DemoRepositoryPullRequestLoader())
         await browser.load(matching: "tax", excludingAuthors: ["mduu"])
         #expect(!browser.pullRequests.isEmpty)
         #expect(browser.pullRequests.allSatisfy { $0.title.localizedCaseInsensitiveContains("tax") })
@@ -341,14 +342,16 @@ struct RepositoryBrowserTests {
     }
 
     @Test func buildsRepositorySearchQueries() {
-        let query = GitHubRepositoryPullRequestLoader.searchQuery(
-            repository: billing, text: "export", excludedAuthors: ["dg-renovate"])
-        #expect(query == "is:pr is:open archived:false sort:updated-desc repo:acme/billing export -author:dg-renovate")
+        let query = PullRequestQuery(repositories: [billing], text: "export", excludedAuthors: ["dg-renovate"])
+        #expect(
+            query.searchQuery
+                == "is:pr is:open archived:false sort:updated-desc repo:acme/billing export -author:dg-renovate")
         let many = (1...60).map { "author-number-\($0)" }
         #expect(
-            GitHubRepositoryPullRequestLoader.searchQuery(repository: billing, text: "", excludedAuthors: many).count
+            PullRequestQuery(repositories: [billing], excludedAuthors: many).searchQuery.count
                 <= InboxScope.maxQueryLength)
         #expect(GitHubRepositoryPullRequestLoader.countQuery(count: 2).contains("s1: search(query: $q1"))
         #expect(GitHubRepositoryPullRequestLoader.pageQuery(pageSize: 40).contains("after: $after"))
+        #expect(GitHubRepositoryPullRequestLoader.pullRequestQuery.contains("issueOrPullRequest(number: $number)"))
     }
 }

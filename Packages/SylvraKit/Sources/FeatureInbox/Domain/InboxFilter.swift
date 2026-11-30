@@ -71,6 +71,8 @@ public struct PullRequestFilter: Equatable, Sendable {
     public var quickFilters: Set<QuickFilter> = []
     /// Only pull requests of this author (login).
     public var author: String?
+    /// Open (the default), closed and merged, or all: searched on GitHub, not filtered here.
+    public var state: PullRequestStateFilter = .open
     /// The signed-in user, whose drafts are never hidden.
     public var viewerLogin: String?
 
@@ -85,7 +87,7 @@ public struct PullRequestFilter: Equatable, Sendable {
     }
 
     /// Quick filters or an author are selected (cleared with one click).
-    public var hasTemporaryFilters: Bool { !quickFilters.isEmpty || author != nil }
+    public var hasTemporaryFilters: Bool { !quickFilters.isEmpty || author != nil || state != .open }
 
     public func matches(_ pullRequest: PullRequestSummary) -> Bool {
         let login = pullRequest.author.login.lowercased()

@@ -20,6 +20,13 @@ public enum Mergeability: String, Sendable, Codable {
     case unknown = "UNKNOWN"
 }
 
+/// Whether a pull request is still open, was merged, or was closed without merging.
+public enum PullRequestListState: String, Sendable, Codable {
+    case open = "OPEN"
+    case closed = "CLOSED"
+    case merged = "MERGED"
+}
+
 /// Identifies a pull request across repositories.
 public struct PullRequestID: Hashable, Sendable, Codable, CustomStringConvertible {
     public let owner: String
@@ -70,6 +77,8 @@ public struct PullRequestSummary: Identifiable, Hashable, Sendable, Codable {
     /// On the signed-in user's own pull request: the latest review or comment by someone else (`nil`: none,
     /// unknown or not their pull request).
     public var authorFeedback: AuthorFeedback?
+    /// Open, merged or closed (`nil`: unknown, e.g. a summary cached before Sylvra loaded the state).
+    public var state: PullRequestListState?
 
     public init(
         id: PullRequestID,
