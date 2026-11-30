@@ -26,6 +26,11 @@ extension FollowUpsModel {
         builds.filter { $0.value.isBusy }.map(\.key).sorted()
     }
 
+    /// The worktrees of all builds: the automatic worktree cleanup leaves them alone.
+    public var buildDirectories: [URL] {
+        builds.values.compactMap { $0.workspace?.directory }
+    }
+
     /// Loads what GitHub says about the repository (once per launch): whether the user may push, and what
     /// became of the follow-up pull requests opened earlier.
     public func loadRepository(of id: PullRequestID) async {
@@ -58,10 +63,22 @@ extension FollowUpsModel {
         // A failed preparation can be tried again; one that is still running can't be started twice.
         guard builds[key]?.isBusy != true else { return }
         builds[key] = FollowUpBuild(phase: .preparing, baseBranch: "")
-        buildTasks[key]?.cancel()
+        buildStarts[key] = (mode, external)
+        // A discarded attempt may still be finishing (and removing its worktree, which has the same path): the
+        // new one starts after it.
+        let previous = buildTasks[key]
+        previous?.cancel()
         buildTasks[key] = Task { [weak self] in
+            await previous?.value
+            guard !Task.isCancelled else { return }
             await self?.prepare(followUp, in: id, mode: mode, external: external)
         }
+    }
+
+    /// *Try Again* after the worktree could not be prepared: started the same way as before.
+    public func retryBuild(of followUp: FollowUp, in id: PullRequestID) {
+        let start = buildStarts[buildKey(followUp, in: id)] ?? (.build, false)
+        startSession(for: followUp, in: id, mode: start.mode, external: start.external)
     }
 
     private func prepare(
@@ -130,15 +147,19 @@ extension FollowUpsModel {
         if builds[key]?.changedFiles != files { builds[key]?.changedFiles = files }
     }
 
-    /// Shows the build's changes for review.
+    /// Shows the build's changes for review, as one snapshot: the pull request is later proposed with exactly
+    /// what was shown here.
     public func reviewChanges(of followUp: FollowUp, in id: PullRequestID) async {
         let key = buildKey(followUp, in: id)
-        await refreshChanges(key)
-        guard let build = builds[key], let workspace = build.workspace else { return }
+        guard let workspace = builds[key]?.workspace else { return }
         do {
-            let diff = try await git.diff(in: workspace)
-            reviewedChanges = FollowUpChanges(
-                followUp: followUp, pullRequest: id, files: build.changedFiles, diff: diff)
+            let snapshot = try await git.snapshot(in: workspace)
+            let diff = try await git.diff(of: snapshot, in: workspace)
+            guard builds[key]?.workspace == workspace else { return }
+            builds[key]?.changedFiles = snapshot.files
+            builds[key]?.reviewed = snapshot
+            builds[key]?.error = nil
+            reviewedChanges = FollowUpChanges(followUp: followUp, pullRequest: id, snapshot: snapshot, diff: diff)
         } catch {
             builds[key]?.error = error.localizedDescription
         }
@@ -147,8 +168,8 @@ extension FollowUpsModel {
     /// Stops a build and removes its worktree with whatever the session changed there.
     public func discardBuild(of followUp: FollowUp, in id: PullRequestID) async {
         let key = buildKey(followUp, in: id)
+        // The cancelled task stays known, so a build started right away waits until it has finished.
         buildTasks[key]?.cancel()
-        buildTasks[key] = nil
         let workspace = builds[key]?.workspace
         builds[key] = nil
         save()
@@ -158,25 +179,28 @@ extension FollowUpsModel {
     // MARK: Publishing (always confirmed in a sheet)
 
     /// Opens the confirmation for the pull request, with the files that will be committed: what the sheet shows
-    /// is exactly what gets pushed (see `openPullRequest`).
+    /// is exactly what gets pushed (see `openPullRequest`). Proposed from *Review Changes*, it is what the user
+    /// just read there.
     public func proposePullRequest(for followUp: FollowUp, in id: PullRequestID) async {
+        let key = buildKey(followUp, in: id)
+        let snapshot: FollowUpSnapshot?
+        if let reviewed = reviewedChanges, reviewed.id == followUp.id, reviewed.pullRequest == id {
+            snapshot = reviewed.snapshot
+        } else if let workspace = builds[key]?.workspace {
+            do {
+                snapshot = try await git.snapshot(in: workspace)
+            } catch {
+                builds[key]?.error = error.localizedDescription
+                return
+            }
+        } else {
+            snapshot = nil
+        }
         reviewedChanges = nil
-        let snapshot = await changeSnapshot(of: followUp, in: id)
         publication = FollowUpPublication(
             kind: .pullRequest, followUp: followUp, pullRequest: id,
             draft: FollowUpText.pullRequest(for: followUp, reviewedChange: results[id]?.change ?? id.description),
-            files: snapshot?.files ?? [], signature: snapshot?.signature)
-    }
-
-    /// The build's changed files and a fingerprint of their content (diff including new files).
-    private func changeSnapshot(of followUp: FollowUp, in id: PullRequestID) async -> (
-        files: [String], signature: String
-    )? {
-        guard let workspace = builds[buildKey(followUp, in: id)]?.workspace,
-            let files = try? await git.changedFiles(in: workspace),
-            let diff = try? await git.diff(in: workspace)
-        else { return nil }
-        return (files, files.joined(separator: "\n") + "\n\u{1e}\n" + diff)
+            snapshot: snapshot)
     }
 
     public func proposeIssue(for followUp: FollowUp, in id: PullRequestID) {
@@ -216,23 +240,24 @@ extension FollowUpsModel {
         guard var build = builds[key], let workspace = build.workspace, build.phase == .inSession else {
             throw FollowUpBuildError.noChanges
         }
-        guard try await !git.changedFiles(in: workspace).isEmpty else { throw FollowUpBuildError.noChanges }
-        // The session may have gone on after the sheet opened: never push what the user hasn't seen.
-        // The sheet keeps its own copy for the edited text; the files it shows (and their fingerprint) are the
-        // model's, updated below when they changed.
-        let shown = self.publication?.id == publication.id ? self.publication?.signature : publication.signature
-        if let snapshot = await changeSnapshot(of: followUp, in: id), snapshot.signature != shown {
-            self.publication?.files = snapshot.files
-            self.publication?.signature = snapshot.signature
+        // The sheet keeps its own copy for the edited text; what it shows is the model's, updated below.
+        let shown = self.publication?.id == publication.id ? self.publication?.snapshot : publication.snapshot
+        // The session may have gone on after the sheet opened: never push what the user hasn't seen. Without a
+        // snapshot to compare with, nothing is pushed.
+        let current = try await git.snapshot(in: workspace)
+        guard let shown, current == shown else {
+            self.publication?.snapshot = current
             throw FollowUpBuildError.changedSinceShown
         }
+        guard !shown.files.isEmpty else { throw FollowUpBuildError.noChanges }
         buildTasks[key]?.cancel()
         build.phase = .publishing
         build.error = nil
         builds[key] = build
         do {
-            let branch = "sylvra/\(followUp.buildName)-\(workspace.baseSHA.prefix(7))"
-            try await git.publish(workspace, branch: branch, message: draft.title)
+            // Exactly the confirmed snapshot is committed, whatever the session changes from now on.
+            let branch = try await git.publish(
+                shown, in: workspace, branchPrefix: "sylvra/\(followUp.buildName)", message: draft.title)
             let reference = try await publisher.openDraftPullRequest(
                 in: id.repositoryRef, draft: draft, head: branch, base: build.baseBranch)
             build.phase = .opened(reference)

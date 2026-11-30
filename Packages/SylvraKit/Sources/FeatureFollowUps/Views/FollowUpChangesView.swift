@@ -128,5 +128,5 @@ struct FollowUpChangesView: View {
         changes: FollowUpChanges(
             followUp: DemoFollowUps.followUps[0],
             pullRequest: .init(owner: "acme", repository: "billing", number: 1234),
-            files: [".github/workflows/pr.yml"], diff: DemoFollowUps.diff))
+            snapshot: FollowUpSnapshot(tree: "demo", files: [".github/workflows/pr.yml"]), diff: DemoFollowUps.diff))
 }

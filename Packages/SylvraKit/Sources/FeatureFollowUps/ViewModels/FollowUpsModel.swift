@@ -69,6 +69,8 @@ public final class FollowUpsModel {
     var settingsByRepository: [String: FollowUpSettings]
     @ObservationIgnored var deriveTasks: [PullRequestID: Task<Void, Never>] = [:]
     @ObservationIgnored var buildTasks: [String: Task<Void, Never>] = [:]
+    /// How each build was started (session mode, external terminal), so a failed preparation can be tried again.
+    @ObservationIgnored var buildStarts: [String: (mode: FollowUpText.SessionMode, external: Bool)] = [:]
     @ObservationIgnored var loadedRepositories: Set<String> = []
     static let log = Logger(subsystem: "com.marcduerst.sylvra", category: "FollowUps")
 

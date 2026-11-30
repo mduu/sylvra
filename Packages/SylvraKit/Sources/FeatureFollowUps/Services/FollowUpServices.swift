@@ -63,13 +63,32 @@ public protocol FollowUpPublishing: Sendable {
     func pullRequestOutcome(_ number: Int, in repository: RepositoryRef) async throws -> Bool?
 }
 
+/// The worktree's content at one moment, as git stores it: what the user reviews and confirms, and what gets
+/// pushed — later changes in the worktree don't change it.
+public struct FollowUpSnapshot: Hashable, Sendable, Codable {
+    /// The git tree with everything in the worktree (new files included).
+    public let tree: String
+    /// The paths that differ from the worktree's start.
+    public let files: [String]
+
+    public init(tree: String, files: [String]) {
+        self.tree = tree
+        self.files = files
+    }
+}
+
 /// The local git steps of a follow-up, in its own worktree.
 public protocol FollowUpGitRunning: Sendable {
-    /// Paths changed since the worktree was created (uncommitted, new, or committed by the session).
+    /// Paths changed since the worktree was created (uncommitted, new, or committed by the session); cheap enough
+    /// to ask while the session runs.
     func changedFiles(in workspace: FollowUpWorkspace) async throws -> [String]
-    /// The changes as a unified diff against the worktree's start.
-    func diff(in workspace: FollowUpWorkspace) async throws -> String
-    /// Commits what is uncommitted (with `message`) and pushes the result to `branch` on `origin`, without a
-    /// local branch.
-    func publish(_ workspace: FollowUpWorkspace, branch: String, message: String) async throws
+    /// The worktree's content right now.
+    func snapshot(in workspace: FollowUpWorkspace) async throws -> FollowUpSnapshot
+    /// The snapshot's changes as a unified diff against the worktree's start.
+    func diff(of snapshot: FollowUpSnapshot, in workspace: FollowUpWorkspace) async throws -> String
+    /// Commits exactly the snapshot (on top of what the session committed) and pushes it to a new branch
+    /// `<branchPrefix>-<commit>` on `origin`, without a local branch. Returns the branch.
+    func publish(
+        _ snapshot: FollowUpSnapshot, in workspace: FollowUpWorkspace, branchPrefix: String, message: String
+    ) async throws -> String
 }

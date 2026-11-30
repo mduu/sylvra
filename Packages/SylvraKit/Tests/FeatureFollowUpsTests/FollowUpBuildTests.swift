@@ -42,6 +42,66 @@ extension FollowUpsModelTests {
         #expect(await services.published.count == 1)
     }
 
+    /// Regression: when the content couldn't be read before the push, the check was skipped and it pushed anyway.
+    @Test func pushesNothingWhenTheChangesCantBeRead() async throws {
+        let (model, followUp) = try await derived()
+        model.startSession(for: followUp, in: id, mode: .build)
+        await model.buildTasks[model.buildKey(followUp, in: id)]?.value
+        await services.set(changed: ["a.yml"])
+        await model.proposePullRequest(for: followUp, in: id)
+        let shown = try #require(model.publication)
+
+        await services.set(snapshotFails: true)
+        #expect(await model.publish(shown) != nil)
+        #expect(await services.published.isEmpty)
+        #expect(model.build(of: followUp, in: id)?.phase == .inSession)
+    }
+
+    /// Regression: the sheet compared with the worktree when it opened, not with what *Review Changes* showed.
+    @Test func thePullRequestIsWhatReviewChangesShowed() async throws {
+        let (model, followUp) = try await derived()
+        model.startSession(for: followUp, in: id, mode: .build)
+        await model.buildTasks[model.buildKey(followUp, in: id)]?.value
+        await services.set(changed: ["a.yml"])
+        await model.reviewChanges(of: followUp, in: id)
+        // Same file, new content, while the user read the diff.
+        await services.set(diff: DemoFollowUps.diff + "+more\n")
+        await model.proposePullRequest(for: followUp, in: id)
+        let shown = try #require(model.publication)
+
+        #expect(await model.publish(shown) == FollowUpBuildError.changedSinceShown.errorDescription)
+        #expect(await services.published.isEmpty)
+    }
+
+    /// Regression: a discarded preparation that finished late removed the worktree of the next attempt.
+    @Test func aNewAttemptWaitsForTheDiscardedOne() async throws {
+        let (model, followUp) = try await derived()
+        let key = model.buildKey(followUp, in: id)
+        await services.set(slowFirstPrepare: true)
+        model.startSession(for: followUp, in: id, mode: .build)
+        try await Task.sleep(for: .milliseconds(20))
+        await model.discardBuild(of: followUp, in: id)
+        model.startSession(for: followUp, in: id, mode: .build)
+        await model.buildTasks[key]?.value
+        #expect(model.build(of: followUp, in: id)?.phase == .inSession)
+        let name = followUp.buildName
+        // The first attempt removed its worktree before the second prepared it again.
+        #expect(await services.events == ["prepare \(name)", "remove \(name)", "prepare \(name)"])
+    }
+
+    @Test func tryAgainStartsTheSameWayAsBefore() async throws {
+        let (model, followUp) = try await derived()
+        var sessions: [FollowUpsModel.SessionRequest] = []
+        model.openSession = { sessions.append($0) }
+        await services.set(prepareFails: true)
+        model.startSession(for: followUp, in: id, mode: .explore, external: true)
+        await model.buildTasks[model.buildKey(followUp, in: id)]?.value
+        await services.set(prepareFails: false)
+        model.retryBuild(of: followUp, in: id)
+        await model.buildTasks[model.buildKey(followUp, in: id)]?.value
+        #expect(sessions.count == 1 && sessions[0].external)
+    }
+
     @Test func similarTitlesGetTheirOwnWorktreeAndBranch() {
         func followUp(_ id: String, _ title: String) -> FollowUp {
             FollowUp(id: id, priority: .gate, title: title, rationale: "", change: "")

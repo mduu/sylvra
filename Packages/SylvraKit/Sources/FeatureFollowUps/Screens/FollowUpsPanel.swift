@@ -209,6 +209,7 @@ public struct FollowUpsPanel: View {
                         reviewChanges: { Task { await model.reviewChanges(of: followUp, in: id) } },
                         openPullRequest: { Task { await model.proposePullRequest(for: followUp, in: id) } },
                         discard: { Task { await model.discardBuild(of: followUp, in: id) } },
+                        tryAgain: { model.retryBuild(of: followUp, in: id) },
                         showInSylvra: { reference in
                             showPullRequest(
                                 PullRequestID(owner: id.owner, repository: id.repository, number: reference.number))

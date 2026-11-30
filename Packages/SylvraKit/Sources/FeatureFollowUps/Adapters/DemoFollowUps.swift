@@ -140,7 +140,15 @@ public struct DemoFollowUpServices: FollowUpPublishing, FollowUpWorkspacePrepari
 
     public func changedFiles(in workspace: FollowUpWorkspace) async throws -> [String] { [".github/workflows/pr.yml"] }
 
-    public func diff(in workspace: FollowUpWorkspace) async throws -> String { DemoFollowUps.diff }
+    public func snapshot(in workspace: FollowUpWorkspace) async throws -> FollowUpSnapshot {
+        FollowUpSnapshot(tree: "demo", files: [".github/workflows/pr.yml"])
+    }
 
-    public func publish(_ workspace: FollowUpWorkspace, branch: String, message: String) async throws {}
+    public func diff(of snapshot: FollowUpSnapshot, in workspace: FollowUpWorkspace) async throws -> String {
+        DemoFollowUps.diff
+    }
+
+    public func publish(
+        _ snapshot: FollowUpSnapshot, in workspace: FollowUpWorkspace, branchPrefix: String, message: String
+    ) async throws -> String { "\(branchPrefix)-demo" }
 }

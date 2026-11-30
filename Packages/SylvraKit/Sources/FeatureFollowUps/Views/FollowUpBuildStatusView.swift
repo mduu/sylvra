@@ -7,6 +7,8 @@ struct FollowUpBuildActions {
     var reviewChanges: () -> Void = {}
     var openPullRequest: () -> Void = {}
     var discard: () -> Void = {}
+    /// Prepares the worktree again after it failed.
+    var tryAgain: () -> Void = {}
     /// Opens the new pull request in Sylvra.
     var showInSylvra: (FollowUpReference) -> Void = { _ in }
 }
@@ -39,12 +41,12 @@ struct FollowUpBuildStatusView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func step(_ name: String, index: Int) -> some View {
+    private func step(_ name: LocalizedStringResource, index: Int) -> some View {
         let isDone = index < build.step || build.isFinished
         let isCurrent = index == build.step && !build.isFinished
         return HStack(spacing: 3) {
             if isDone { Image(systemName: "checkmark").accessibilityHidden(true) }
-            Text(verbatim: name)
+            Text(name)
         }
         .aiFont(.caption2, weight: isCurrent ? .semibold : nil)
         .lineLimit(1)
@@ -77,8 +79,13 @@ struct FollowUpBuildStatusView: View {
         HStack(spacing: 6) {
             switch build.phase {
             case .preparing:
-                if build.error == nil { ProgressView().controlSize(.small) }
-                Button(build.error == nil ? "Cancel" : "Close", action: actions.discard)
+                if build.error == nil {
+                    ProgressView().controlSize(.small)
+                    Button("Cancel", action: actions.discard)
+                } else {
+                    Button("Try Again", action: actions.tryAgain)
+                    Button("Close", action: actions.discard)
+                }
             case .inSession:
                 if !build.changedFiles.isEmpty {
                     Button("Review Changes", action: actions.reviewChanges).buttonStyle(.borderedProminent)
