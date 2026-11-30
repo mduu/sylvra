@@ -13,7 +13,7 @@ public struct FollowUpsPanel: View {
     private let openLocation: (String, Int) -> Void
     private let chat: (String) -> Void
     private let showPullRequest: (PullRequestID) -> Void
-    private let showTerminal: () -> Void
+    private let showTerminal: (URL) -> Bool
     @State private var showsDismissed = false
 
     /// - Parameters:
@@ -22,11 +22,12 @@ public struct FollowUpsPanel: View {
     ///   - openLocation: shows a path and line in the diff.
     ///   - chat: sends a question to the review chat.
     ///   - showPullRequest: opens another pull request in Sylvra (the one a build opened).
-    ///   - showTerminal: brings the terminal panel with the agent session forward.
+    ///   - showTerminal: brings the terminal tab of the agent session in a folder forward; `false` when there is
+    ///     none (the session ran in the external terminal, or its tab was closed).
     public init(
         model: FollowUpsModel, pullRequestID: PullRequestID, hasReview: Bool, externalTerminal: String,
         openLocation: @escaping (String, Int) -> Void, chat: @escaping (String) -> Void,
-        showPullRequest: @escaping (PullRequestID) -> Void, showTerminal: @escaping () -> Void
+        showPullRequest: @escaping (PullRequestID) -> Void, showTerminal: @escaping (URL) -> Bool
     ) {
         self.model = model
         self.pullRequestID = pullRequestID
@@ -205,11 +206,15 @@ public struct FollowUpsPanel: View {
                 FollowUpBuildStatusView(
                     build: build,
                     actions: FollowUpBuildActions(
-                        showSession: showTerminal,
+                        showSession: {
+                            guard let directory = build.workspace?.directory, showTerminal(directory) else {
+                                return model.startAgain(followUp, in: id)
+                            }
+                        },
                         reviewChanges: { Task { await model.reviewChanges(of: followUp, in: id) } },
                         openPullRequest: { Task { await model.proposePullRequest(for: followUp, in: id) } },
                         discard: { Task { await model.discardBuild(of: followUp, in: id) } },
-                        tryAgain: { model.retryBuild(of: followUp, in: id) },
+                        tryAgain: { model.startAgain(followUp, in: id) },
                         showInSylvra: { reference in
                             showPullRequest(
                                 PullRequestID(owner: id.owner, repository: id.repository, number: reference.number))
@@ -248,7 +253,7 @@ public struct FollowUpsPanel: View {
     return ScrollView {
         FollowUpsPanel(
             model: model, pullRequestID: id, hasReview: true, externalTerminal: "Ghostty", openLocation: { _, _ in },
-            chat: { _ in }, showPullRequest: { _ in }, showTerminal: {}
+            chat: { _ in }, showPullRequest: { _ in }, showTerminal: { _ in true }
         )
         .padding()
     }

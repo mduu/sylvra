@@ -26,6 +26,22 @@ public struct GitRunner: Sendable {
         return result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Runs `git <arguments>` with extra environment variables (e.g. `GIT_INDEX_FILE`), started through
+    /// `/usr/bin/env`: still an argument array, never a shell.
+    @discardableResult
+    public func run(_ arguments: [String], in directory: URL?, environment: [String: String]) async throws -> String {
+        guard let git = ExecutableLocator.locate("git") else { throw GitError.notInstalled }
+        let variables = environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+        let result = try await runner.run(
+            URL(fileURLWithPath: "/usr/bin/env"), arguments: variables + [git.path] + arguments,
+            workingDirectory: directory)
+        guard result.exitCode == 0 else {
+            let message = result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
+            throw GitError.failed(command: "git " + arguments.joined(separator: " "), message: message)
+        }
+        return result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// `true` if the working tree has no uncommitted changes (untracked files count as changes).
     public func isClean(_ directory: URL) async throws -> Bool {
         try await run(["status", "--porcelain"], in: directory).isEmpty
