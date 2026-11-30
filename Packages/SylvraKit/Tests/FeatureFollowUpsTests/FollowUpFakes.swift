@@ -35,6 +35,7 @@ actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, FollowUpGitR
     var prepareFails = false
     var diffText = DemoFollowUps.diff
     var snapshotFails = false
+    var pullRequestFails = false
     /// The first preparation takes a while and doesn't stop when cancelled (like a `git worktree add` under way).
     var slowFirstPrepare = false
     /// Preparations and removals in the order they finished.
@@ -47,8 +48,10 @@ actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, FollowUpGitR
 
     func set(
         canPush: Bool? = nil, changed: [String]? = nil, pushFails: Bool? = nil, outcomes: [Int: Bool]? = nil,
-        prepareFails: Bool? = nil, diff: String? = nil, snapshotFails: Bool? = nil, slowFirstPrepare: Bool? = nil
+        prepareFails: Bool? = nil, diff: String? = nil, snapshotFails: Bool? = nil, slowFirstPrepare: Bool? = nil,
+        pullRequestFails: Bool? = nil
     ) {
+        if let pullRequestFails { self.pullRequestFails = pullRequestFails }
         if let slowFirstPrepare { self.slowFirstPrepare = slowFirstPrepare }
         if let snapshotFails { self.snapshotFails = snapshotFails }
         if let prepareFails { self.prepareFails = prepareFails }
@@ -66,6 +69,7 @@ actor FakeServices: FollowUpPublishing, FollowUpWorkspacePreparing, FollowUpGitR
     func openDraftPullRequest(
         in repository: RepositoryRef, draft: FollowUpText.Draft, head: String, base: String
     ) async throws -> FollowUpReference {
+        if pullRequestFails { throw GitError.failed(command: "POST /pulls", message: "validation failed") }
         pullRequests.append("\(repository.fullName) \(head) → \(base): \(draft.title)")
         return FollowUpReference(number: 77, url: URL(string: "https://github.com/acme/billing/pull/77"))
     }

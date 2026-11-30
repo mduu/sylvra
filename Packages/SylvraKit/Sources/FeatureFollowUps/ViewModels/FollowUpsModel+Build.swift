@@ -75,8 +75,9 @@ extension FollowUpsModel {
         }
     }
 
-    /// *Try Again* after the worktree could not be prepared: started the same way as before.
-    public func retryBuild(of followUp: FollowUp, in id: PullRequestID) {
+    /// Started the same way as before: *Try Again* after the worktree could not be prepared, or *Show Session*
+    /// when the session's terminal tab is gone (a new session in the same worktree).
+    public func startAgain(_ followUp: FollowUp, in id: PullRequestID) {
         let start = buildStarts[buildKey(followUp, in: id)] ?? (.build, false)
         startSession(for: followUp, in: id, mode: start.mode, external: start.external)
     }
@@ -153,16 +154,23 @@ extension FollowUpsModel {
         let key = buildKey(followUp, in: id)
         guard let workspace = builds[key]?.workspace else { return }
         do {
-            let snapshot = try await git.snapshot(in: workspace)
-            let diff = try await git.diff(of: snapshot, in: workspace)
-            guard builds[key]?.workspace == workspace else { return }
-            builds[key]?.changedFiles = snapshot.files
-            builds[key]?.reviewed = snapshot
-            builds[key]?.error = nil
-            reviewedChanges = FollowUpChanges(followUp: followUp, pullRequest: id, snapshot: snapshot, diff: diff)
+            try await showChanges(try await git.snapshot(in: workspace), of: followUp, in: id, notice: nil)
         } catch {
             builds[key]?.error = error.localizedDescription
         }
+    }
+
+    private func showChanges(
+        _ snapshot: FollowUpSnapshot, of followUp: FollowUp, in id: PullRequestID, notice: String?
+    ) async throws {
+        let key = buildKey(followUp, in: id)
+        guard let workspace = builds[key]?.workspace else { return }
+        let diff = try await git.diff(of: snapshot, in: workspace)
+        guard builds[key]?.workspace == workspace else { return }
+        builds[key]?.changedFiles = snapshot.files
+        builds[key]?.error = nil
+        reviewedChanges = FollowUpChanges(
+            followUp: followUp, pullRequest: id, snapshot: snapshot, diff: diff, notice: notice)
     }
 
     /// Stops a build and removes its worktree with whatever the session changed there.
@@ -240,13 +248,15 @@ extension FollowUpsModel {
         guard var build = builds[key], let workspace = build.workspace, build.phase == .inSession else {
             throw FollowUpBuildError.noChanges
         }
-        // The sheet keeps its own copy for the edited text; what it shows is the model's, updated below.
-        let shown = self.publication?.id == publication.id ? self.publication?.snapshot : publication.snapshot
-        // The session may have gone on after the sheet opened: never push what the user hasn't seen. Without a
-        // snapshot to compare with, nothing is pushed.
+        // The session may have gone on after the sheet opened: never push what the user hasn't seen. A file list
+        // can't show changed content, so the new changes open for review instead of a second confirmation.
+        // Without a snapshot to compare with, nothing is pushed.
         let current = try await git.snapshot(in: workspace)
-        guard let shown, current == shown else {
-            self.publication?.snapshot = current
+        guard let shown = publication.snapshot, current == shown else {
+            self.publication = nil
+            try await showChanges(
+                current, of: followUp, in: id,
+                notice: String(localized: "The session changed files after these were shown. Nothing was pushed."))
             throw FollowUpBuildError.changedSinceShown
         }
         guard !shown.files.isEmpty else { throw FollowUpBuildError.noChanges }
@@ -255,9 +265,16 @@ extension FollowUpsModel {
         build.error = nil
         builds[key] = build
         do {
-            // Exactly the confirmed snapshot is committed, whatever the session changes from now on.
-            let branch = try await git.publish(
-                shown, in: workspace, branchPrefix: "sylvra/\(followUp.buildName)", message: draft.title)
+            // Exactly the confirmed snapshot is committed, whatever the session changes from now on. Pushed
+            // already (the pull request failed afterwards): the same branch again, no second one.
+            let branch: String
+            if let pushed = build.pushed, pushed.tree == shown.tree {
+                branch = pushed.branch
+            } else {
+                branch = try await git.publish(
+                    shown, in: workspace, branchPrefix: "sylvra/\(followUp.buildName)", message: draft.title)
+                build.pushed = FollowUpBuild.PushedBranch(tree: shown.tree, branch: branch)
+            }
             let reference = try await publisher.openDraftPullRequest(
                 in: id.repositoryRef, draft: draft, head: branch, base: build.baseBranch)
             build.phase = .opened(reference)
@@ -287,8 +304,8 @@ public enum FollowUpBuildError: Error, LocalizedError, Equatable {
         case .changedSinceShown:
             String(
                 localized: """
-                    The session changed files since this sheet opened. Check the updated list (or Review Changes) \
-                    and confirm again.
+                    The session changed files after they were shown. Review them again before opening the pull \
+                    request.
                     """)
         }
     }

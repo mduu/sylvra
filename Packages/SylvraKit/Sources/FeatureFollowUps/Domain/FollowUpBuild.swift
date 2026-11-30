@@ -22,8 +22,13 @@ public struct FollowUpBuild: Codable, Hashable, Sendable {
     public var changedFiles: [String] = []
     /// What went wrong last (the build stays where it was).
     public var error: String?
-    /// What the user last read in *Review Changes*: the pull request is proposed with exactly this.
-    public var reviewed: FollowUpSnapshot?
+    /// The branch a snapshot was pushed to, when the pull request failed afterwards.
+    public var pushed: PushedBranch?
+
+    public struct PushedBranch: Codable, Hashable, Sendable {
+        public let tree: String
+        public let branch: String
+    }
 
     public init(phase: Phase, workspace: FollowUpWorkspace? = nil, baseBranch: String) {
         self.phase = phase
@@ -89,12 +94,18 @@ public struct FollowUpChanges: Identifiable, Hashable, Sendable {
     public let pullRequest: PullRequestID
     public let snapshot: FollowUpSnapshot
     public let diff: String
+    /// Why they are shown again (the session changed them after the confirmation).
+    public let notice: String?
 
-    public init(followUp: FollowUp, pullRequest: PullRequestID, snapshot: FollowUpSnapshot, diff: String) {
+    public init(
+        followUp: FollowUp, pullRequest: PullRequestID, snapshot: FollowUpSnapshot, diff: String,
+        notice: String? = nil
+    ) {
         self.followUp = followUp
         self.pullRequest = pullRequest
         self.snapshot = snapshot
         self.diff = diff
+        self.notice = notice
     }
 
     public var files: [String] { snapshot.files }

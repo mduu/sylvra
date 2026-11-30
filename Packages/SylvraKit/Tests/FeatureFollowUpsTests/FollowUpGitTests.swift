@@ -87,7 +87,7 @@ struct FollowUpGitTests {
         #expect(!lines.contains { $0.text == "--- a/q.sql" || $0.text.hasPrefix("index ") })
     }
 
-    @Test func whatTheSessionCommittedItselfIsPushedAsItIs() async throws {
+    @Test func whatTheSessionCommittedGoesOutAsOneCommit() async throws {
         let (root, origin, workspace) = try await makeWorkspace()
         defer { try? FileManager.default.removeItem(at: root) }
         try "x".write(to: workspace.directory.appending(path: "a.txt"), atomically: true, encoding: .utf8)
@@ -97,8 +97,27 @@ struct FollowUpGitTests {
         #expect(try await followUpGit.changedFiles(in: workspace) == ["a.txt"])
 
         let branch = try await followUpGit.publish(
-            try await followUpGit.snapshot(in: workspace), in: workspace, branchPrefix: "sylvra/a", message: "unused")
-        #expect(try await git.run(["log", "-1", "--format=%s", branch], in: origin) == "by the session")
+            try await followUpGit.snapshot(in: workspace), in: workspace, branchPrefix: "sylvra/a", message: "A")
+        // Regression: the session's own commits (and messages) went out; now one commit on the start.
+        #expect(try await git.run(["log", "--format=%s", "\(workspace.baseSHA)..\(branch)"], in: origin) == "A")
+        #expect(try await git.run(["show", "\(branch):a.txt"], in: origin) == "x")
+    }
+
+    /// Regression: the snapshot staged everything in the index the session works with.
+    @Test func aSnapshotLeavesTheSessionsIndexAlone() async throws {
+        let (root, _, workspace) = try await makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "staged".write(to: workspace.directory.appending(path: "s.txt"), atomically: true, encoding: .utf8)
+        try await git.run(["add", "s.txt"], in: workspace.directory)
+        try "new".write(to: workspace.directory.appending(path: "n.txt"), atomically: true, encoding: .utf8)
+        let before = try await git.run(["status", "--porcelain"], in: workspace.directory)
+
+        let snapshot = try await FollowUpGit(git: git).snapshot(in: workspace)
+        #expect(Set(snapshot.files) == ["s.txt", "n.txt"])
+        #expect(try await git.run(["status", "--porcelain"], in: workspace.directory) == before)
+        let gitDirectory = try await git.run(["rev-parse", "--absolute-git-dir"], in: workspace.directory)
+        let left = try FileManager.default.contentsOfDirectory(atPath: gitDirectory)
+        #expect(!left.contains { $0.hasPrefix("sylvra-snapshot-") })
     }
 
     /// Regression: the session kept writing after the confirmation, and that went out with the pull request.

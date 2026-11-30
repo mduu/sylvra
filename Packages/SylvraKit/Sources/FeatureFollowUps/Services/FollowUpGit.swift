@@ -24,8 +24,21 @@ public struct FollowUpGit: FollowUpGitRunning {
         let directory = workspace.directory
         // Everything in the worktree, new files included, as one tree: its id covers every byte (binary files
         // too), and what is shown and later pushed is read from it, never from files that may still change.
-        try await git.run(["add", "--all"], in: directory)
-        let tree = try await git.run(["write-tree"], in: directory)
+        // Staged in an index of Sylvra's own, a copy of the worktree's: the session's index (what it staged,
+        // its lock) stays untouched.
+        let index = URL(
+            fileURLWithPath: try await git.run(
+                ["rev-parse", "--path-format=absolute", "--git-path", "index"], in: directory))
+        let scratch = index.deletingLastPathComponent().appending(path: "sylvra-snapshot-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let environment = ["GIT_INDEX_FILE": scratch.path]
+        if FileManager.default.fileExists(atPath: index.path) {
+            try FileManager.default.copyItem(at: index, to: scratch)
+        } else {
+            try await git.run(["read-tree", "HEAD"], in: directory, environment: environment)
+        }
+        try await git.run(["add", "--all"], in: directory, environment: environment)
+        let tree = try await git.run(["write-tree"], in: directory, environment: environment)
         let files = try await git.run(
             ["diff-tree", "-r", "--name-only", "-z", workspace.baseSHA, tree], in: directory)
         return FollowUpSnapshot(tree: tree, files: Self.paths(files))
@@ -40,19 +53,13 @@ public struct FollowUpGit: FollowUpGitRunning {
         _ snapshot: FollowUpSnapshot, in workspace: FollowUpWorkspace, branchPrefix: String, message: String
     ) async throws -> String {
         let directory = workspace.directory
-        let head = try await git.run(["rev-parse", "HEAD"], in: directory)
-        let commit: String
-        if try await git.run(["rev-parse", "\(head)^{tree}"], in: directory) == snapshot.tree {
-            // The session committed everything itself: pushed as it is.
-            commit = head
-        } else {
-            // Exactly the tree the user confirmed, on top of what the session committed; the worktree and its
-            // head stay as they are.
-            let signs = (try? await git.run(["config", "--type=bool", "--get", "commit.gpgSign"], in: directory))
-            commit = try await git.run(
-                ["commit-tree"] + (signs == "true" ? ["-S"] : []) + [snapshot.tree, "-p", head, "-m", message],
-                in: directory)
-        }
+        // One commit with exactly the confirmed tree on the worktree's start, whatever the session committed on
+        // the way (its commits and messages were never shown). The worktree and its head stay as they are.
+        let signs = (try? await git.run(["config", "--type=bool", "--get", "commit.gpgSign"], in: directory))
+        let commit = try await git.run(
+            ["commit-tree"] + (signs == "true" ? ["-S"] : [])
+                + [snapshot.tree, "-p", workspace.baseSHA, "-m", message],
+            in: directory)
         // A branch of its own per commit, so building again after a closed pull request never meets the old
         // branch. Pushed from the commit straight to the remote branch: no local branch or upstream entry is
         // left in the clone the worktree belongs to (often the user's own).

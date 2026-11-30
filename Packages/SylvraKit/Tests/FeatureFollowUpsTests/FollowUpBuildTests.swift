@@ -36,9 +36,17 @@ extension FollowUpsModelTests {
         await services.set(changed: ["a.yml", ".env"], diff: DemoFollowUps.diff + "+SECRET=1\n")
         #expect(await model.publish(shown) == FollowUpBuildError.changedSinceShown.errorDescription)
         #expect(await services.published.isEmpty)
-        #expect(model.publication?.files == ["a.yml", ".env"])
-        // Confirmed again with the updated list: now it goes out.
-        #expect(await model.publish(shown) == nil)
+        // No second confirmation of a mere file list: the new changes open for review, with a note.
+        #expect(model.publication == nil)
+        #expect(model.reviewedChanges?.files == ["a.yml", ".env"])
+        #expect(model.reviewedChanges?.diff.contains("+SECRET=1") == true)
+        #expect(model.reviewedChanges?.notice != nil)
+        // The same sheet confirmed again still pushes nothing.
+        #expect(await model.publish(shown) != nil)
+        #expect(await services.published.isEmpty)
+        // Proposed from the review: now it goes out.
+        await model.proposePullRequest(for: followUp, in: id)
+        #expect(await model.publish(try #require(model.publication)) == nil)
         #expect(await services.published.count == 1)
     }
 
@@ -89,6 +97,22 @@ extension FollowUpsModelTests {
         #expect(await services.events == ["prepare \(name)", "remove \(name)", "prepare \(name)"])
     }
 
+    /// Regression: when the pull request failed after the push, every new attempt left another branch behind.
+    @Test func aPushedBranchIsUsedAgainWhenThePullRequestFailed() async throws {
+        let (model, followUp) = try await derived()
+        model.startSession(for: followUp, in: id, mode: .build)
+        await model.buildTasks[model.buildKey(followUp, in: id)]?.value
+        await services.set(changed: ["a.yml"], pullRequestFails: true)
+        await model.proposePullRequest(for: followUp, in: id)
+        let shown = try #require(model.publication)
+        #expect(await model.publish(shown) != nil)
+
+        await services.set(pullRequestFails: false)
+        #expect(await model.publish(shown) == nil)
+        #expect(await services.published.count == 1)
+        #expect(await services.pullRequests.count == 1)
+    }
+
     @Test func tryAgainStartsTheSameWayAsBefore() async throws {
         let (model, followUp) = try await derived()
         var sessions: [FollowUpsModel.SessionRequest] = []
@@ -97,7 +121,7 @@ extension FollowUpsModelTests {
         model.startSession(for: followUp, in: id, mode: .explore, external: true)
         await model.buildTasks[model.buildKey(followUp, in: id)]?.value
         await services.set(prepareFails: false)
-        model.retryBuild(of: followUp, in: id)
+        model.startAgain(followUp, in: id)
         await model.buildTasks[model.buildKey(followUp, in: id)]?.value
         #expect(sessions.count == 1 && sessions[0].external)
     }

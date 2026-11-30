@@ -3,12 +3,22 @@ import SwiftUI
 
 /// A unified diff as colored lines: enough to read a small change before it becomes a pull request (pure).
 struct FollowUpDiffView: View {
-    let diff: String
+    /// Parsed once, and capped: a generated file or lockfile must not make the sheet slow.
+    private let lines: [Line]
+    private let omitted: Int
+
+    static let lineLimit = 5_000
+
+    init(diff: String) {
+        let all = Self.lines(of: diff)
+        lines = Array(all.prefix(Self.lineLimit))
+        omitted = all.count - lines.count
+    }
 
     var body: some View {
         ScrollView([.vertical, .horizontal]) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(Self.lines(of: diff).enumerated()), id: \.offset) { _, line in
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(verbatim: line.text.isEmpty ? " " : line.text)
                         .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(line.kind.foreground)
@@ -20,6 +30,12 @@ struct FollowUpDiffView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .textSelection(.enabled)
+            if omitted > 0 {
+                Text("\(omitted) more lines are not shown here.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(10)
+            }
         }
         .background(SylvraColor.codeSurface)
     }
@@ -92,6 +108,11 @@ struct FollowUpChangesView: View {
                 Text("Written by an agent session in a Sylvra worktree")
                     .aiFont(.caption)
                     .foregroundStyle(.secondary)
+            }
+            if let notice = changes.notice {
+                Label(notice, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(SylvraColor.statusWarning)
             }
             Text(verbatim: changes.files.joined(separator: " · "))
                 .aiFont(.caption, design: .monospaced)
