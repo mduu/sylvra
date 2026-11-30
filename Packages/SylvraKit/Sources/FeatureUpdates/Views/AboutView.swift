@@ -177,11 +177,8 @@ public struct AboutView: View {
     /// The author as a footnote, then the copyright and Sylvra's license.
     private var footer: some View {
         VStack(spacing: 3) {
-            HStack(spacing: 0) {
-                Text("Made by ")
-                authorName
-            }
-            .foregroundStyle(ink.text(0.62))
+            madeBy
+                .foregroundStyle(ink.text(0.62))
             HStack(spacing: 6) {
                 Text(copyright)
                 Text("·")
@@ -199,17 +196,22 @@ public struct AboutView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// The author's name, a quiet link to their website: the footnote's color, underlined only on hover.
-    @ViewBuilder private var authorName: some View {
+    /// "Made by …" as one sentence (translatable as a whole), a quiet link to the author's website when there is
+    /// one: the footnote's color, underlined only on hover.
+    @ViewBuilder private var madeBy: some View {
         if let authorURL {
-            Button(author) { openURL(authorURL) }
-                .buttonStyle(.plain)
-                .underline(isHoveringAuthor)
-                .onHover { isHoveringAuthor = $0 }
-                .pointerStyle(.link)
-                .help(authorURL.absoluteString)
+            Button {
+                openURL(authorURL)
+            } label: {
+                Text("Made by \(author)")
+            }
+            .buttonStyle(.plain)
+            .underline(isHoveringAuthor)
+            .onHover { isHoveringAuthor = $0 }
+            .pointerStyle(.link)
+            .help(authorURL.absoluteString)
         } else {
-            Text(author)
+            Text("Made by \(author)")
         }
     }
 }
