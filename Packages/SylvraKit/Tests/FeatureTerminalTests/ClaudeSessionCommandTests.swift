@@ -12,6 +12,13 @@ struct ClaudeSessionCommandTests {
         )
     }
 
+    /// Regression: the panel's `zsh -l -c` reads no `.zshrc`, so `claude` in `~/.local/bin` was "command not found".
+    @Test func startsClaudeByItsPathWhenKnown() {
+        let command = ClaudeSessionCommand.command(
+            promptFile: URL(fileURLWithPath: "/tmp/sylvra-session-1.txt"), claude: "/Users/a b/.local/bin/claude")
+        #expect(command.hasSuffix(#"; '/Users/a b/.local/bin/claude' "$prompt""#))
+    }
+
     @Test func theExternalScriptDeletesItself() {
         let script = ClaudeSessionCommand.script(command: "claude", directory: URL(fileURLWithPath: "/w/it's"))
         #expect(script == "#!/bin/zsh -l\nrm -f \"$0\"\ncd '/w/it'\\''s' && claude\n")

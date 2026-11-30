@@ -42,7 +42,7 @@ struct ClaudeSessionRestoreTests {
         model.resume(restored.id)
         let session = try #require(model.sessions.first)
         #expect(model.sessions.count == 1)
-        #expect(session.command == "claude --continue")
+        #expect(session.command?.hasSuffix(" --continue") == true && session.command?.contains("claude") == true)
         #expect(session.directory == restored.directory)
         #expect(!session.isRestored)
         #expect(model.selectedID == session.id)

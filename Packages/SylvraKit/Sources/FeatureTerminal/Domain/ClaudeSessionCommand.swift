@@ -7,9 +7,17 @@ import Foundation
 /// external terminal deletes itself.
 public enum ClaudeSessionCommand {
     /// Reads the prompt, deletes its file, starts `claude` with it.
-    public static func command(promptFile: URL) -> String {
+    /// - Parameter claude: the `claude` executable's path. The shell is a login shell but not an interactive one:
+    ///   it reads no `.zshrc`, where installers usually add `~/.local/bin` to `PATH`.
+    public static func command(promptFile: URL, claude: String = "claude") -> String {
         let path = quoted(promptFile.path)
-        return "prompt=\"$(cat \(path))\"; rm -f \(path); claude \"$prompt\""
+        return "prompt=\"$(cat \(path))\"; rm -f \(path); \(executable(claude)) \"$prompt\""
+    }
+
+    /// `claude` for a command line: by its path when known (quoted), else by name.
+    public static func executable(_ path: String?) -> String {
+        guard let path, path != "claude" else { return "claude" }
+        return quoted(path)
     }
 
     /// A `.command` script for the external terminal: deletes itself, then runs `command` in `directory`.

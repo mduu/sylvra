@@ -1,5 +1,6 @@
 import FeatureTerminal
 import Foundation
+import Platform
 
 /// Opens interactive Claude Code sessions with an opening prompt, in Sylvra's terminal panel or the external
 /// terminal app. Whatever happens in the session, the user drives.
@@ -17,7 +18,9 @@ enum ClaudeSessions {
             let file = FileManager.default.temporaryDirectory.appending(
                 path: "sylvra-session-\(UUID().uuidString).txt")
             try prompt.write(to: file, atomically: true, encoding: .utf8)
-            let command = ClaudeSessionCommand.command(promptFile: file)
+            // Found where Sylvra's review agents find it: the session's shell may not have it on its `PATH`.
+            let command = ClaudeSessionCommand.command(
+                promptFile: file, claude: ExecutableLocator.locate("claude")?.path ?? "claude")
             let folder: URL
             do {
                 folder = try await directory()

@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import Platform
 
 /// Owns the terminal processes of the sessions (PTY views in the app, fakes in tests).
 @MainActor
@@ -179,8 +180,9 @@ public final class TerminalModel {
             errorMessage = String(localized: "The folder of this session is gone: \(old.directory.path)")
             return
         }
+        let claude = ClaudeSessionCommand.executable(ExecutableLocator.locate("claude")?.path)
         let session = TerminalSession(
-            title: old.title, directory: old.directory, command: "claude --continue", isClaude: true)
+            title: old.title, directory: old.directory, command: "\(claude) --continue", isClaude: true)
         sessions[index] = session
         selectedID = session.id
         isPresented = true
