@@ -60,20 +60,50 @@ public struct FollowUpsPanel: View {
             dismissedSection
         }
         .task(id: id) { await model.loadRepository(of: id) }
-        .sheet(item: $model.publication) { publication in
-            FollowUpPublicationSheet(
-                publication: publication,
-                baseBranch: model.build(of: publication.followUp, in: publication.pullRequest)?.baseBranch,
-                publish: { await model.publish($0) }, cancel: { model.publication = nil })
+        // One sheet whose content changes between the review and the confirmation: two sheets swapped in the
+        // same moment, SwiftUI may leave the second one out.
+        .sheet(item: sheet) { sheet in
+            switch sheet {
+            case .changes(let changes):
+                FollowUpChangesView(
+                    changes: changes, canOpenPullRequest: model.canPush(to: changes.pullRequest) != false,
+                    openPullRequest: {
+                        Task { await model.proposePullRequest(for: changes.followUp, in: changes.pullRequest) }
+                    },
+                    close: { model.reviewedChanges = nil })
+            case .publication(let publication):
+                FollowUpPublicationSheet(
+                    publication: publication,
+                    baseBranch: model.build(of: publication.followUp, in: publication.pullRequest)?.baseBranch,
+                    publish: { await model.publish($0) }, cancel: { model.publication = nil })
+            }
         }
-        .sheet(item: $model.reviewedChanges) { changes in
-            FollowUpChangesView(
-                changes: changes, canOpenPullRequest: model.canPush(to: changes.pullRequest) != false,
-                openPullRequest: {
-                    Task { await model.proposePullRequest(for: changes.followUp, in: changes.pullRequest) }
-                },
-                close: { model.reviewedChanges = nil })
+    }
+
+    private enum Sheet: Identifiable {
+        case changes(FollowUpChanges)
+        case publication(FollowUpPublication)
+
+        /// The same for both steps of one follow-up, so the sheet stays open while its content changes.
+        var id: String {
+            switch self {
+            case .changes(let changes): "\(changes.pullRequest)|\(changes.followUp.id)"
+            case .publication(let publication): "\(publication.pullRequest)|\(publication.followUp.id)"
+            }
         }
+    }
+
+    private var sheet: Binding<Sheet?> {
+        Binding(
+            get: {
+                if let publication = model.publication { return .publication(publication) }
+                return model.reviewedChanges.map(Sheet.changes)
+            },
+            set: { value in
+                guard value == nil else { return }
+                model.publication = nil
+                model.reviewedChanges = nil
+            })
     }
 
     private var repository: String { pullRequestID.repositoryName }

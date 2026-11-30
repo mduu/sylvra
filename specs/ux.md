@@ -307,7 +307,7 @@ The **Follow-ups** tab (between *Patterns* and *Chat*) lists what to improve in 
 - One line under the AI summary ("Follow-ups for the repository: 3") opens the tab. The tab has no badge before follow-ups were derived, and offers *Derive Follow-ups* then.
 - **Cards** like findings: a row per follow-up, the selected one expanded with the AI accent border. Each starts with a chip that says how it works — filled for a gate (*Gate · SwiftLint*, *Prose → gate*), gold for *Foundation*, dashed for *Context* — and what became of it (*PR #12 open*, *Seen in 3 changes*).
 - **Actions** on the expanded card: *Build PR* (prominent; only with push access), *AI Session* (menu: Sylvra's terminal or the external terminal app), *Chat*; below, *Copy or File* (copy as prompt, copy as issue, *Create Issue on GitHub…*) and *Dismiss*.
-- **A build** shows its four steps on the card (*Worktree · Agent session · Review · Pull request*) with the next step as buttons: *Review Changes* (a sheet with the diff), *Open Pull Request…* (a sheet with editable title and text; always a draft), then *Open on GitHub* and *Show in Sylvra*.
+- **A build** shows its four steps on the card (*Worktree · Agent session · Review · Pull request*) with the next step as buttons: *Review Changes* (a sheet with the diff; only there *Open Pull Request…* is offered, which turns the same sheet into the confirmation with editable title and text; always a draft), then *Open on GitHub* and *Show in Sylvra*.
 - The `…` menu: *Derive Again* and the repository's follow-up settings. Dismissed follow-ups are listed at the end with *Restore*.
 
 ## 10. Chat

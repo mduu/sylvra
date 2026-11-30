@@ -31,16 +31,23 @@ extension FollowUpsModel {
         builds.values.compactMap { $0.workspace?.directory }
     }
 
-    /// Loads what GitHub says about the repository (once per launch): whether the user may push, and what
-    /// became of the follow-up pull requests opened earlier.
-    public func loadRepository(of id: PullRequestID) async {
+    /// How long what became of the follow-up pull requests counts as current.
+    static let outcomesInterval: TimeInterval = 5 * 60
+
+    /// Loads what GitHub says about the repository when it is shown: whether the user may push (once per launch),
+    /// and what became of the follow-up pull requests opened earlier (again after `outcomesInterval`, so one
+    /// merged or closed while Sylvra runs is noticed).
+    public func loadRepository(of id: PullRequestID, now: Date = .now) async {
         let name = id.repositoryName
-        guard loadedRepositories.insert(name).inserted else { return }
-        do {
-            repositories[name] = try await publisher.repositoryInfo(id.repositoryRef)
-        } catch {
-            loadedRepositories.remove(name)
-            return
+        if let checked = outcomesCheckedAt[name], now.timeIntervalSince(checked) < Self.outcomesInterval { return }
+        outcomesCheckedAt[name] = now
+        if repositories[name] == nil {
+            do {
+                repositories[name] = try await publisher.repositoryInfo(id.repositoryRef)
+            } catch {
+                outcomesCheckedAt[name] = nil
+                return
+            }
         }
         for (followUpID, record) in memory(for: id).records where record.state == .pullRequest {
             guard let number = record.number,
@@ -130,8 +137,8 @@ extension FollowUpsModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: pollInterval)
                 guard !Task.isCancelled, let self, self.builds[key]?.phase == .inSession else { return }
-                // Switched off in the settings: no git runs in the background until it is on again.
-                guard self.isEnabled() else { continue }
+                // Switched off in the settings, or Sylvra is in the background: no git runs until that changes.
+                guard self.isEnabled(), self.isAppActive() else { continue }
                 await self.refreshChanges(key)
             }
         }
