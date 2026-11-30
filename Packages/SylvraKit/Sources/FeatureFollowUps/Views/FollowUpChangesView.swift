@@ -93,6 +93,27 @@ extension FollowUpDiffView.Line.Kind {
 
 /// The changes an agent session made for a follow-up, to read before opening the pull request (pure).
 struct FollowUpChangesView: View {
+    /// What the pull request contains but the sheet can't show: lines past the limit, binary content.
+    static func unseenWarning(for diff: String) -> String? {
+        var lineCount = 0
+        var binaryFiles = 0
+        for line in diff.split(separator: "\n", omittingEmptySubsequences: false) {
+            lineCount += 1
+            if line.hasPrefix("Binary files ") { binaryFiles += 1 }
+        }
+        var parts: [String] = []
+        if lineCount > FollowUpDiffView.lineLimit {
+            parts.append(
+                String(
+                    localized: "Only the first \(FollowUpDiffView.lineLimit) of \(lineCount) lines are shown here."))
+        }
+        if binaryFiles > 0 {
+            parts.append(String(localized: "Binary files can't be shown here: \(binaryFiles)."))
+        }
+        guard !parts.isEmpty else { return nil }
+        return (parts + [String(localized: "The pull request contains all of it.")]).joined(separator: " ")
+    }
+
     let changes: FollowUpChanges
     var canOpenPullRequest = true
     var openPullRequest: () -> Void = {}
@@ -125,6 +146,11 @@ struct FollowUpChangesView: View {
                 FollowUpDiffView(diff: changes.diff)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(AIAccent.border.opacity(0.5)) }
+            }
+            if let warning = Self.unseenWarning(for: changes.diff) {
+                Label(warning, systemImage: "eye.slash")
+                    .font(.callout)
+                    .foregroundStyle(SylvraColor.statusWarning)
             }
             HStack {
                 Text("Nothing is on GitHub yet.").aiFont(.caption).foregroundStyle(.secondary)

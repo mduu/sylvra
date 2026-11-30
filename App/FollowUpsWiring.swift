@@ -152,7 +152,9 @@ extension RootScreen {
         let model = environment.followUps
         for (id, state) in model.deriveStates where jobID == "follow-ups-\(id)" {
             if case .failed(let message) = state { return message }
-            return String(localized: "Follow-ups for the repository: \(model.count(for: id) ?? 0)")
+            // Cancelled: no result to report.
+            guard let count = model.count(for: id) else { return nil }
+            return String(localized: "Follow-ups for the repository: \(count)")
         }
         for (key, build) in model.builds where jobID == "follow-up-build-\(key)" {
             if let error = build.error { return error }

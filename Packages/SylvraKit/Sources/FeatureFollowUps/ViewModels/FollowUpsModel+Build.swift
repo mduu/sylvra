@@ -186,24 +186,14 @@ extension FollowUpsModel {
 
     // MARK: Publishing (always confirmed in a sheet)
 
-    /// Opens the confirmation for the pull request, with the files that will be committed: what the sheet shows
-    /// is exactly what gets pushed (see `openPullRequest`). Proposed from *Review Changes*, it is what the user
-    /// just read there.
+    /// Opens the confirmation for the pull request with the changes the user just read in *Review Changes*:
+    /// what gets pushed is exactly that (see `openPullRequest`). Without such a review, the review opens first —
+    /// a file list alone never leads to a push.
     public func proposePullRequest(for followUp: FollowUp, in id: PullRequestID) async {
-        let key = buildKey(followUp, in: id)
-        let snapshot: FollowUpSnapshot?
-        if let reviewed = reviewedChanges, reviewed.id == followUp.id, reviewed.pullRequest == id {
-            snapshot = reviewed.snapshot
-        } else if let workspace = builds[key]?.workspace {
-            do {
-                snapshot = try await git.snapshot(in: workspace)
-            } catch {
-                builds[key]?.error = error.localizedDescription
-                return
-            }
-        } else {
-            snapshot = nil
+        guard let reviewed = reviewedChanges, reviewed.id == followUp.id, reviewed.pullRequest == id else {
+            return await reviewChanges(of: followUp, in: id)
         }
+        let snapshot = reviewed.snapshot
         reviewedChanges = nil
         publication = FollowUpPublication(
             kind: .pullRequest, followUp: followUp, pullRequest: id,
@@ -268,12 +258,12 @@ extension FollowUpsModel {
             // Exactly the confirmed snapshot is committed, whatever the session changes from now on. Pushed
             // already (the pull request failed afterwards): the same branch again, no second one.
             let branch: String
-            if let pushed = build.pushed, pushed.tree == shown.tree {
+            if let pushed = build.pushed, pushed.tree == shown.tree, pushed.message == draft.title {
                 branch = pushed.branch
             } else {
                 branch = try await git.publish(
                     shown, in: workspace, branchPrefix: "sylvra/\(followUp.buildName)", message: draft.title)
-                build.pushed = FollowUpBuild.PushedBranch(tree: shown.tree, branch: branch)
+                build.pushed = FollowUpBuild.PushedBranch(tree: shown.tree, message: draft.title, branch: branch)
             }
             let reference = try await publisher.openDraftPullRequest(
                 in: id.repositoryRef, draft: draft, head: branch, base: build.baseBranch)

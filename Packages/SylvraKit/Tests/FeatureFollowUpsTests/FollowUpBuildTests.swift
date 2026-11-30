@@ -7,6 +7,47 @@ import Testing
 
 /// Building a follow-up: failures, what is pushed, names.
 extension FollowUpsModelTests {
+    /// *Open Pull Request…* as the review sheet offers it: after *Review Changes*.
+    func propose(_ followUp: FollowUp, in model: FollowUpsModel) async {
+        if model.reviewedChanges == nil { await model.reviewChanges(of: followUp, in: id) }
+        await model.proposePullRequest(for: followUp, in: id)
+    }
+
+    /// Regression: proposed from the card, the sheet showed only file names and pushed content never read.
+    @Test func aPullRequestIsOnlyProposedAfterReadingTheDiff() async throws {
+        let (model, followUp) = try await derived()
+        model.startSession(for: followUp, in: id, mode: .build)
+        await model.buildTasks[model.buildKey(followUp, in: id)]?.value
+        await services.set(changed: ["a.yml"])
+        await model.proposePullRequest(for: followUp, in: id)
+        #expect(model.publication == nil)
+        #expect(model.reviewedChanges?.files == ["a.yml"])
+    }
+
+    @Test func whatTheReviewCantShowIsNamed() {
+        #expect(FollowUpChangesView.unseenWarning(for: DemoFollowUps.diff) == nil)
+        let long = Array(repeating: "+x", count: FollowUpDiffView.lineLimit + 1).joined(separator: "\n")
+        #expect(FollowUpChangesView.unseenWarning(for: long)?.contains("contains all of it") == true)
+        #expect(FollowUpChangesView.unseenWarning(for: "Binary files a/x.png and b/x.png differ") != nil)
+    }
+
+    /// A new title after a failed pull request is a new commit: the commit message is never a stale title.
+    @Test func aNewTitleAfterAFailedPullRequestIsANewCommit() async throws {
+        let (model, followUp) = try await derived()
+        model.startSession(for: followUp, in: id, mode: .build)
+        await model.buildTasks[model.buildKey(followUp, in: id)]?.value
+        await services.set(changed: ["a.yml"], pullRequestFails: true)
+        await propose(followUp, in: model)
+        var shown = try #require(model.publication)
+        #expect(await model.publish(shown) != nil)
+
+        await services.set(pullRequestFails: false)
+        shown.draft.title = "Better title"
+        #expect(await model.publish(shown) == nil)
+        #expect(await services.published.count == 2)
+        #expect(await services.published.last?.contains("Better title") == true)
+    }
+
     /// Regression: a failed preparation stayed "busy" in the activity indicator and a new click did nothing.
     @Test func aFailedPreparationIsNotBusyAndCanBeTriedAgain() async throws {
         let (model, followUp) = try await derived()
@@ -30,7 +71,7 @@ extension FollowUpsModelTests {
         model.startSession(for: followUp, in: id, mode: .build)
         await model.buildTasks[model.buildKey(followUp, in: id)]?.value
         await services.set(changed: ["a.yml"])
-        await model.proposePullRequest(for: followUp, in: id)
+        await propose(followUp, in: model)
         let shown = try #require(model.publication)
 
         await services.set(changed: ["a.yml", ".env"], diff: DemoFollowUps.diff + "+SECRET=1\n")
@@ -45,7 +86,7 @@ extension FollowUpsModelTests {
         #expect(await model.publish(shown) != nil)
         #expect(await services.published.isEmpty)
         // Proposed from the review: now it goes out.
-        await model.proposePullRequest(for: followUp, in: id)
+        await propose(followUp, in: model)
         #expect(await model.publish(try #require(model.publication)) == nil)
         #expect(await services.published.count == 1)
     }
@@ -56,7 +97,7 @@ extension FollowUpsModelTests {
         model.startSession(for: followUp, in: id, mode: .build)
         await model.buildTasks[model.buildKey(followUp, in: id)]?.value
         await services.set(changed: ["a.yml"])
-        await model.proposePullRequest(for: followUp, in: id)
+        await propose(followUp, in: model)
         let shown = try #require(model.publication)
 
         await services.set(snapshotFails: true)
@@ -74,7 +115,7 @@ extension FollowUpsModelTests {
         await model.reviewChanges(of: followUp, in: id)
         // Same file, new content, while the user read the diff.
         await services.set(diff: DemoFollowUps.diff + "+more\n")
-        await model.proposePullRequest(for: followUp, in: id)
+        await propose(followUp, in: model)
         let shown = try #require(model.publication)
 
         #expect(await model.publish(shown) == FollowUpBuildError.changedSinceShown.errorDescription)
@@ -103,7 +144,7 @@ extension FollowUpsModelTests {
         model.startSession(for: followUp, in: id, mode: .build)
         await model.buildTasks[model.buildKey(followUp, in: id)]?.value
         await services.set(changed: ["a.yml"], pullRequestFails: true)
-        await model.proposePullRequest(for: followUp, in: id)
+        await propose(followUp, in: model)
         let shown = try #require(model.publication)
         #expect(await model.publish(shown) != nil)
 

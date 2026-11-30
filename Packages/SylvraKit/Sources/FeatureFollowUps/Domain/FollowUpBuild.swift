@@ -22,11 +22,12 @@ public struct FollowUpBuild: Codable, Hashable, Sendable {
     public var changedFiles: [String] = []
     /// What went wrong last (the build stays where it was).
     public var error: String?
-    /// The branch a snapshot was pushed to, when the pull request failed afterwards.
+    /// The branch a snapshot was pushed to (with this commit message), when the pull request failed afterwards.
     public var pushed: PushedBranch?
 
     public struct PushedBranch: Codable, Hashable, Sendable {
         public let tree: String
+        public let message: String
         public let branch: String
     }
 

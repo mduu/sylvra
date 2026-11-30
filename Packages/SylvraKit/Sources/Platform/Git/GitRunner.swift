@@ -17,13 +17,7 @@ public struct GitRunner: Sendable {
     /// Runs `git <arguments>` in `directory` and returns the trimmed standard output.
     @discardableResult
     public func run(_ arguments: [String], in directory: URL? = nil) async throws -> String {
-        guard let git = ExecutableLocator.locate("git") else { throw GitError.notInstalled }
-        let result = try await runner.run(git, arguments: arguments, workingDirectory: directory)
-        guard result.exitCode == 0 else {
-            let message = result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw GitError.failed(command: "git " + arguments.joined(separator: " "), message: message)
-        }
-        return result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await run(arguments, in: directory, environment: [:])
     }
 
     /// Runs `git <arguments>` with extra environment variables (e.g. `GIT_INDEX_FILE`), started through
@@ -32,9 +26,12 @@ public struct GitRunner: Sendable {
     public func run(_ arguments: [String], in directory: URL?, environment: [String: String]) async throws -> String {
         guard let git = ExecutableLocator.locate("git") else { throw GitError.notInstalled }
         let variables = environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
-        let result = try await runner.run(
-            URL(fileURLWithPath: "/usr/bin/env"), arguments: variables + [git.path] + arguments,
-            workingDirectory: directory)
+        let result =
+            variables.isEmpty
+            ? try await runner.run(git, arguments: arguments, workingDirectory: directory)
+            : try await runner.run(
+                URL(fileURLWithPath: "/usr/bin/env"), arguments: variables + [git.path] + arguments,
+                workingDirectory: directory)
         guard result.exitCode == 0 else {
             let message = result.standardError.trimmingCharacters(in: .whitespacesAndNewlines)
             throw GitError.failed(command: "git " + arguments.joined(separator: " "), message: message)
