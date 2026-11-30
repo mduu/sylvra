@@ -6,9 +6,10 @@ import Testing
 
 /// The subscription's limits come from the `rate_limit_event` in Claude Code's stream-json output.
 struct ClaudeUsageTests {
+    /// Resets in 2100: a window whose reset has passed is dropped, so a near date made the tests fail once it passed.
     static let output = """
         {"type":"system","subtype":"init","session_id":"s"}
-        {"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1795518000,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.41,"resetsAt":1795518000,"status":"allowed"},"seven_day":{"utilization":0.18,"resetsAt":1796029200,"status":"allowed"},"seven_day_overage_included":{"utilization":0.24,"resetsAt":1796029200,"status":"allowed"}}},"session_id":"s"}
+        {"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":4102444800,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":0.41,"resetsAt":4102444800,"status":"allowed"},"seven_day":{"utilization":0.18,"resetsAt":4102963200,"status":"allowed"},"seven_day_overage_included":{"utilization":0.24,"resetsAt":4102963200,"status":"allowed"}}},"session_id":"s"}
         {"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}
         {"type":"result","subtype":"success","result":"ok","session_id":"s"}
         """
@@ -17,7 +18,7 @@ struct ClaudeUsageTests {
         let now = Date(timeIntervalSince1970: 1_795_510_000)
         let usage = try #require(ClaudeUsage.parse(streamJSON: Self.output, at: now))
         #expect(usage.fiveHour?.utilization == 0.41)
-        #expect(usage.fiveHour?.resetsAt == Date(timeIntervalSince1970: 1_795_518_000))
+        #expect(usage.fiveHour?.resetsAt == Date(timeIntervalSince1970: 4_102_444_800))
         #expect(usage.week?.utilization == 0.18)
         #expect(usage.fable?.utilization == 0.24)
         #expect(abs((usage.fiveHour?.remaining(at: now) ?? 0) - 0.59) < 0.0001)
