@@ -104,9 +104,17 @@ extension RootScreen {
                                 showPullRequest(opened)
                             }
                         },
-                        showTerminal: {
+                        showTerminal: { directory in
+                            let terminal = environment.terminal
+                            guard
+                                let session = terminal.sessions.first(where: {
+                                    $0.directory.standardizedFileURL == directory.standardizedFileURL
+                                })
+                            else { return false }
                             environment.bottomPanel.showsCommands = false
-                            environment.terminal.show()
+                            terminal.selectedID = session.id
+                            terminal.show()
+                            return true
                         }))
             })
     }
@@ -137,5 +145,21 @@ extension RootScreen {
                 title: String(localized: "Building a follow-up · \(model.repositoryName(ofBuild: key))"))
         }
         return deriving + building
+    }
+
+    /// How a follow-up job ended, for the activity list and the notification (`nil`: nothing to say).
+    func followUpJobMessage(_ jobID: String) -> String? {
+        let model = environment.followUps
+        for (id, state) in model.deriveStates where jobID == "follow-ups-\(id)" {
+            if case .failed(let message) = state { return message }
+            return String(localized: "Follow-ups for the repository: \(model.count(for: id) ?? 0)")
+        }
+        for (key, build) in model.builds where jobID == "follow-up-build-\(key)" {
+            if let error = build.error { return error }
+            if case .opened(let reference) = build.phase {
+                return String(localized: "Draft pull request #\(reference.number) opened.")
+            }
+        }
+        return nil
     }
 }

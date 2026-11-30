@@ -231,7 +231,8 @@ final class AppEnvironment {
             if aiReview.runState == .running, let running = aiReview.runningPullRequest {
                 pullRequests.insert(running)
             }
-            // Follow-up builds own their worktrees until the pull request opens or the build is discarded.
+            // Deriving follow-ups reads the pull request's worktree.
+            pullRequests.formUnion(followUps.derivingPullRequests)
             return WorktreesModel.Usage(
                 pullRequests: pullRequests,
                 directories: terminal.sessions.map(\.directory) + followUps.buildDirectories)
