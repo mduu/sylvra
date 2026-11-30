@@ -39,7 +39,11 @@ public final class PullRequestScreenModel {
     /// What the open merge sheet is about to do.
     public internal(set) var pendingMergeAction: MergeOptions.Action?
     /// The method chosen in the sheet.
-    public var mergeMethod: MergeMethod = .merge
+    public var mergeMethod: MergeMethod = .merge {
+        didSet { adoptMergeMessage(from: oldValue) }
+    }
+    /// The commit message in the sheet: GitHub's default for the method until the user changes it.
+    public var mergeMessage = MergeCommitMessage(headline: "", body: "")
 
     /// Called after a merge through Sylvra went through (wired by the app: follows the delivery).
     @ObservationIgnored public var onMerged: ((PullRequestID) -> Void)?

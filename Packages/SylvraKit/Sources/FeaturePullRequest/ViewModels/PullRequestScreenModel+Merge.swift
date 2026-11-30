@@ -23,6 +23,7 @@ extension PullRequestScreenModel {
         let remembered = defaults?.string(forKey: Self.methodKey(detail.summary.id))
             .flatMap(MergeMethod.init(rawValue:))
         mergeMethod = remembered.flatMap { options.methods.contains($0) ? $0 : nil } ?? options.methods.first ?? .merge
+        mergeMessage = detail.defaultMergeMessage(for: mergeMethod) ?? MergeCommitMessage(headline: "", body: "")
         mergeError = nil
         isMergeSheetPresented = true
     }
@@ -36,11 +37,12 @@ extension PullRequestScreenModel {
         mergeError = nil
         defer { isMerging = false }
         let method = mergeMethod
+        let message = MergeMessageChoice(edited: mergeMessage, suggested: detail.defaultMergeMessage(for: method))
         do {
             switch action {
             case .merge, .bypassRules:
-                try await merger.merge(options, method: method, expectedHeadSHA: detail.headSHA)
-            case .enableAutoMerge: try await merger.enableAutoMerge(options, method: method)
+                try await merger.merge(options, method: method, message: message, expectedHeadSHA: detail.headSHA)
+            case .enableAutoMerge: try await merger.enableAutoMerge(options, method: method, message: message)
             case .disableAutoMerge: try await merger.disableAutoMerge(options)
             }
         } catch {
@@ -51,6 +53,14 @@ extension PullRequestScreenModel {
         isMergeSheetPresented = false
         await refresh()
         if action == .merge || action == .bypassRules { onMerged?(detail.summary.id) }
+    }
+
+    /// Another method in the sheet: its default message, but what the user wrote stays.
+    func adoptMergeMessage(from old: MergeMethod) {
+        guard old != mergeMethod, let detail, let next = detail.defaultMergeMessage(for: mergeMethod) else { return }
+        let previous = detail.defaultMergeMessage(for: old)
+        if previous == nil || mergeMessage.headline == previous?.headline { mergeMessage.headline = next.headline }
+        if previous == nil || mergeMessage.body == previous?.body { mergeMessage.body = next.body }
     }
 
     static func methodKey(_ id: PullRequestID) -> String { "merge.method.\(id.owner)/\(id.repository)" }

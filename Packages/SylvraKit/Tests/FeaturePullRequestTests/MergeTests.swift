@@ -8,6 +8,7 @@ import Testing
 /// Records what was sent to GitHub; refuses while `refusal` is set.
 private final class RecordingMerger: PullRequestMerging, @unchecked Sendable {
     var calls: [String] = []
+    var messages: [MergeMessageChoice] = []
     var refusal: String?
 
     private func record(_ call: String) throws {
@@ -15,11 +16,15 @@ private final class RecordingMerger: PullRequestMerging, @unchecked Sendable {
         calls.append(call)
     }
 
-    func merge(_ options: MergeOptions, method: MergeMethod, expectedHeadSHA: String) async throws {
+    func merge(
+        _ options: MergeOptions, method: MergeMethod, message: MergeMessageChoice, expectedHeadSHA: String
+    ) async throws {
         try record("merge \(method.rawValue) \(expectedHeadSHA)")
+        messages.append(message)
     }
-    func enableAutoMerge(_ options: MergeOptions, method: MergeMethod) async throws {
+    func enableAutoMerge(_ options: MergeOptions, method: MergeMethod, message: MergeMessageChoice) async throws {
         try record("auto \(method.rawValue)")
+        messages.append(message)
     }
     func disableAutoMerge(_ options: MergeOptions) async throws { try record("auto off") }
 }
@@ -68,7 +73,8 @@ struct MergeOptionsTests {
                 with: #"""
                     "repository": {"name": "r", "owner": {"login": "o"}, "viewerPermission": "WRITE",
                       "viewerDefaultMergeMethod": "SQUASH", "mergeCommitAllowed": true, "squashMergeAllowed": true,
-                      "rebaseMergeAllowed": false}
+                      "rebaseMergeAllowed": false, "squashMergeCommitTitle": "PR_TITLE",
+                      "squashMergeCommitMessage": "PR_BODY"}
                     """#)
         let node = try #require(
             try GitHubJSON.decoder.decode(DetailResponse.self, from: Data(json.utf8)).repository?.pullRequest)
@@ -76,6 +82,7 @@ struct MergeOptionsTests {
         #expect(options.methods == [.squash, .merge])
         #expect(options.viewerCanMerge && options.viewerCanEnableAutoMerge && options.autoMerge == nil)
         #expect(options.pullRequestNodeID == "PR_5")
+        #expect(options.messageSettings == MergeMessageSettings(squashTitle: "PR_TITLE", squashMessage: "PR_BODY"))
     }
 }
 
@@ -166,9 +173,96 @@ struct MergeModelTests {
         #expect(!loader.options.canBypassRules(for: MergeStatus(kind: .conflicts)))
     }
 
+    /// The sheet shows the commit message to change; only what was changed is sent, the rest GitHub writes.
+    @Test func sendsOnlyTheChangedPartsOfTheCommitMessage() async throws {
+        let merger = RecordingMerger()
+        let model = PullRequestScreenModel(loader: MergeableLoader(), merger: merger)
+        await model.load(id)
+        let detail = try #require(model.detail)
+        model.startMerge()
+        model.mergeMethod = .squash
+        #expect(model.mergeMessage == detail.defaultMergeMessage(for: .squash))
+        await model.confirmMerge()
+        #expect(merger.messages == [MergeMessageChoice()])
+
+        model.startMerge()
+        model.mergeMessage.headline = "Retry webhooks (#1234)"
+        await model.confirmMerge()
+        #expect(merger.messages.last == MergeMessageChoice(headline: "Retry webhooks (#1234)"))
+    }
+
+    @Test func anotherMethodKeepsWhatTheUserWrote() async throws {
+        let model = PullRequestScreenModel(loader: MergeableLoader(), merger: RecordingMerger())
+        await model.load(id)
+        let detail = try #require(model.detail)
+        model.startMerge()
+        model.mergeMethod = .merge
+        model.mergeMessage.headline = "Mine"
+        model.mergeMethod = .squash
+        #expect(model.mergeMessage.headline == "Mine")
+        #expect(model.mergeMessage.body == detail.defaultMergeMessage(for: .squash)?.body)
+    }
+
     @Test func noButtonWithoutAMerger() async {
         let model = PullRequestScreenModel(loader: MergeableLoader())
         await model.load(id)
         #expect(model.mergeAction == nil)
+    }
+}
+
+struct MergeCommitMessageTests {
+    private func detail(_ settings: MergeMessageSettings, commits: Int = 2) -> PullRequestDetail {
+        var detail = DemoPullRequestDetailLoader.detail(for: .init(owner: "acme", repository: "billing", number: 7))
+        detail.body = "Why and how."
+        detail.headOwner = "fork"
+        detail.commits = (1...commits).map {
+            Commit(
+                sha: "s\($0)", subject: "Step \($0)", body: $0 == 1 ? "Details" : "", author: UserRef(login: "a"),
+                authoredAt: .now)
+        }
+        detail.mergeOptions = MergeOptions(pullRequestNodeID: "PR", methods: [.squash], viewerCanMerge: true)
+        detail.mergeOptions?.messageSettings = settings
+        return detail
+    }
+
+    @Test func squashLikeGitHub() {
+        let title = detail(MergeMessageSettings()).summary.title
+        #expect(
+            detail(MergeMessageSettings()).defaultMergeMessage(for: .squash)
+                == MergeCommitMessage(headline: "\(title) (#7)", body: "* Step 1\n\nDetails\n\n* Step 2"))
+        // One commit: its subject and body.
+        #expect(
+            detail(MergeMessageSettings(), commits: 1).defaultMergeMessage(for: .squash)
+                == MergeCommitMessage(headline: "Step 1 (#7)", body: "Details"))
+        #expect(
+            detail(MergeMessageSettings(squashTitle: "PR_TITLE", squashMessage: "PR_BODY"), commits: 1)
+                .defaultMergeMessage(for: .squash)
+                == MergeCommitMessage(headline: "\(title) (#7)", body: "Why and how."))
+        #expect(detail(MergeMessageSettings(squashMessage: "BLANK")).defaultMergeMessage(for: .squash)?.body == "")
+    }
+
+    @Test func mergeCommitLikeGitHub() {
+        let pullRequest = detail(MergeMessageSettings())
+        let branch = pullRequest.summary.headRefName
+        #expect(
+            pullRequest.defaultMergeMessage(for: .merge)
+                == MergeCommitMessage(
+                    headline: "Merge pull request #7 from fork/\(branch)", body: pullRequest.summary.title))
+        #expect(
+            detail(MergeMessageSettings(mergeTitle: "PR_TITLE", mergeMessage: "PR_BODY")).defaultMergeMessage(
+                for: .merge)
+                == MergeCommitMessage(headline: "\(pullRequest.summary.title) (#7)", body: "Why and how."))
+        #expect(pullRequest.defaultMergeMessage(for: .rebase) == nil)
+    }
+
+    @Test func unchangedPartsAreLeftToGitHub() {
+        let suggested = MergeCommitMessage(headline: "T (#1)", body: "B")
+        #expect(MergeMessageChoice(edited: suggested, suggested: suggested) == MergeMessageChoice())
+        #expect(
+            MergeMessageChoice(edited: .init(headline: "  ", body: ""), suggested: suggested)
+                == MergeMessageChoice(headline: nil, body: ""))
+        #expect(
+            MergeMessageChoice(edited: .init(headline: "New", body: "B"), suggested: suggested)
+                == MergeMessageChoice(headline: "New"))
     }
 }

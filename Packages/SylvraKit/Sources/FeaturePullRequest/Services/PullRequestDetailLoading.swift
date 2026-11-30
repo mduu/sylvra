@@ -18,8 +18,10 @@ extension PullRequestDetailLoading {
 /// Merges a pull request on GitHub — only ever on the user's click.
 public protocol PullRequestMerging: Sendable {
     /// Merges now. `expectedHeadSHA`: the head the user saw; GitHub refuses when it moved.
-    func merge(_ options: MergeOptions, method: MergeMethod, expectedHeadSHA: String) async throws
+    func merge(
+        _ options: MergeOptions, method: MergeMethod, message: MergeMessageChoice, expectedHeadSHA: String
+    ) async throws
     /// Lets GitHub merge once reviews and checks are through.
-    func enableAutoMerge(_ options: MergeOptions, method: MergeMethod) async throws
+    func enableAutoMerge(_ options: MergeOptions, method: MergeMethod, message: MergeMessageChoice) async throws
     func disableAutoMerge(_ options: MergeOptions) async throws
 }

@@ -12,7 +12,8 @@ struct MergeSheet: View {
 
     var body: some View {
         MergeSheetView(
-            detail: detail, action: action, method: $model.mergeMethod, isWorking: model.isMerging,
+            detail: detail, action: action, method: $model.mergeMethod, message: $model.mergeMessage,
+            isWorking: model.isMerging,
             error: model.mergeError, confirm: { Task { await model.confirmMerge() } }, cancel: { dismiss() })
     }
 }
@@ -22,6 +23,7 @@ struct MergeSheetView: View {
     let detail: PullRequestDetail
     let action: MergeOptions.Action
     @Binding var method: MergeMethod
+    @Binding var message: MergeCommitMessage
     var isWorking = false
     var error: String?
     let confirm: () -> Void
@@ -43,6 +45,7 @@ struct MergeSheetView: View {
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 methodPicker
+                if method != .rebase { commitMessage }
                 if action == .enableAutoMerge { waitingFor }
                 if action == .bypassRules { bypassWarning }
             }
@@ -62,7 +65,7 @@ struct MergeSheetView: View {
             }
         }
         .padding(20)
-        .frame(width: 440)
+        .frame(width: 520)
     }
 
     private var methods: [MergeMethod] { detail.mergeOptions?.methods ?? [] }
@@ -82,6 +85,19 @@ struct MergeSheetView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The commit's title and message, prefilled like on GitHub; what stays unchanged GitHub writes itself.
+    private var commitMessage: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Commit message").font(.callout.weight(.medium))
+            TextField("Title", text: $message.headline, prompt: Text("GitHub's default title"))
+                .textFieldStyle(.roundedBorder)
+            TextEditor(text: $message.body)
+                .font(.body.monospaced())
+                .frame(height: 140)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
         }
     }
 
@@ -130,10 +146,13 @@ struct MergeSheetView: View {
 
 #Preview {
     @Previewable @State var method = MergeMethod.squash
+    @Previewable @State var message = MergeCommitMessage(
+        headline: "Retry failed webhooks (#1234)", body: "* Add retry queue\n\n* Back off exponentially")
     var detail = DemoPullRequestDetailLoader.detail(for: .init(owner: "acme", repository: "billing", number: 1234))
     detail.mergeOptions = MergeOptions(
         pullRequestNodeID: "PR_1", methods: [.squash, .merge], viewerCanMerge: true, viewerCanEnableAutoMerge: true)
     return MergeSheetView(
-        detail: detail, action: .enableAutoMerge, method: $method, error: "Pull request is in clean status",
+        detail: detail, action: .enableAutoMerge, method: $method, message: $message,
+        error: "Pull request is in clean status",
         confirm: {}, cancel: {})
 }

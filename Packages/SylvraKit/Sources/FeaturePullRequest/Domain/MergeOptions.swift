@@ -40,6 +40,8 @@ public struct MergeOptions: Sendable, Equatable {
     public var viewerCanBypassRules: Bool
     /// Auto-merge is on, with this method.
     public var autoMerge: MergeMethod?
+    /// How GitHub writes the commit message by default.
+    public var messageSettings = MergeMessageSettings()
 
     public init(
         pullRequestNodeID: String, methods: [MergeMethod], viewerCanMerge: Bool,

@@ -40,7 +40,7 @@ public struct GitHubPullRequestDetailLoader: PullRequestDetailLoading {
               viewerCanEnableAutoMerge viewerCanMergeAsAdmin autoMergeRequest { mergeMethod }
               headRefName baseRefName headRefOid baseRefOid reviewDecision mergeable mergeStateStatus state
               body
-              repository { name owner { login } viewerPermission viewerDefaultMergeMethod mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed }
+              repository { name owner { login } viewerPermission viewerDefaultMergeMethod mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed mergeCommitTitle mergeCommitMessage squashMergeCommitTitle squashMergeCommitMessage }
               headRepositoryOwner { login }
               author { login avatarUrl ... on User { name } }
               labels(first: 20) { nodes { name color } }
@@ -180,16 +180,6 @@ struct DetailNode: Decodable, Sendable {
     struct Nodes<Element: Decodable & Sendable>: Decodable, Sendable {
         let nodes: [Element?]
         var values: [Element] { nodes.compactMap { $0 } }
-    }
-
-    struct RepositoryNode: Decodable, Sendable {
-        let name: String
-        let owner: LoginNode
-        let viewerPermission: String?
-        let viewerDefaultMergeMethod: String?
-        let mergeCommitAllowed: Bool?
-        let squashMergeAllowed: Bool?
-        let rebaseMergeAllowed: Bool?
     }
 
     struct LoginNode: Decodable, Sendable { let login: String }
