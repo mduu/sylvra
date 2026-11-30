@@ -35,8 +35,11 @@ public struct WorktreeCleaner: Sendable {
     /// The automatic rule: `isOpen` is the pull request's state on GitHub (`nil`: unknown, e.g. offline).
     public nonisolated static func reason(for record: WorktreeRecord, isOpen: Bool?, now: Date = .now) -> Reason? {
         // A follow-up's worktree belongs to its build: removed when the pull request is open or the build is
-        // discarded, never by age (a session may have committed there, which `git status` doesn't show).
-        if record.purpose == .followUp { return nil }
+        // discarded. The builds' worktrees are in use (see `cleanUp`); one no build knows any more (e.g. after a
+        // crash while publishing) goes by age, unless it has changes (`hasChanges`).
+        if record.purpose == .followUp {
+            return now.timeIntervalSince(record.lastUsedAt) > retention ? .unused : nil
+        }
         if isOpen == false { return .pullRequestClosed }
         if now.timeIntervalSince(record.lastUsedAt) > retention { return .unused }
         return nil
@@ -55,10 +58,14 @@ public struct WorktreeCleaner: Sendable {
         return await registry.records().sorted { $0.lastUsedAt > $1.lastUsedAt }
     }
 
-    /// Whether files in the worktree were changed (unknown counts as changed, to stay on the safe side).
+    /// Whether files in the worktree were changed (unknown counts as changed, to stay on the safe side). In a
+    /// follow-up's worktree, commits that are on no remote branch count as well: a session may have committed.
     public func hasChanges(_ record: WorktreeRecord) async -> Bool {
         guard FileManager.default.fileExists(atPath: record.path) else { return false }
-        return (try? await git.isClean(record.url)) != true
+        guard (try? await git.isClean(record.url)) == true else { return true }
+        guard record.purpose == .followUp else { return false }
+        let unpushed = try? await git.run(["rev-list", "--count", "HEAD", "--not", "--remotes"], in: record.url)
+        return unpushed != "0"
     }
 
     /// Removes a worktree: `git worktree remove` in its clone, then the folder if anything is left.

@@ -21,8 +21,10 @@ extension CheckoutService {
         return try await RepositoryLocks.shared.withLock("\(owner)/\(repository)") {
             let clone = try await cloneForWorktrees(PullRequestID(owner: owner, repository: repository, number: 0))
             let worktree = followUpWorktreePath(owner: owner, repository: repository, name: name)
-            try await git.run(["fetch", "--quiet", "origin", baseBranch], in: clone)
-            let head = try await git.run(["rev-parse", "FETCH_HEAD"], in: clone)
+            // An explicit refspec, not `FETCH_HEAD`: that file is shared by everything fetching in the clone.
+            let tracking = "refs/remotes/origin/\(baseBranch)"
+            try await git.run(["fetch", "--quiet", "origin", "+refs/heads/\(baseBranch):\(tracking)"], in: clone)
+            let head = try await git.run(["rev-parse", "--verify", "\(tracking)^{commit}"], in: clone)
             let base: String
             if FileManager.default.fileExists(atPath: worktree.appending(path: ".git").path) {
                 base = (try? await git.run(["merge-base", "HEAD", head], in: worktree)) ?? head

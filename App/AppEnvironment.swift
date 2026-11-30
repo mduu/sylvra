@@ -192,7 +192,8 @@ final class AppEnvironment {
         }
         updates = Self.makeUpdates(isDemo: isDemo, arguments: arguments)
         worktrees = Self.makeWorktrees(
-            gitHub: gitHub, isDemo: isDemo, window: window, aiReview: aiReview, terminal: terminal)
+            gitHub: gitHub, isDemo: isDemo,
+            usage: Self.worktreeUsage(window: window, aiReview: aiReview, terminal: terminal, followUps: followUps))
         if !isDemo {
             let worktrees = worktrees
             Task { await worktrees.keepCleaning() }
@@ -220,26 +221,33 @@ final class AppEnvironment {
         return model
     }
 
-    /// Worktrees in use (shown, reviewed, open in a terminal tab) are never removed automatically.
+    /// Worktrees in use (shown, reviewed, open in a terminal tab, a follow-up's build) are never removed
+    /// automatically.
+    private static func worktreeUsage(
+        window: WindowState, aiReview: AIReviewModel, terminal: TerminalModel, followUps: FollowUpsModel
+    ) -> @MainActor () -> WorktreesModel.Usage {
+        {
+            var pullRequests = Set([window.selectedID].compactMap { $0 })
+            if aiReview.runState == .running, let running = aiReview.runningPullRequest {
+                pullRequests.insert(running)
+            }
+            // Follow-up builds own their worktrees until the pull request opens or the build is discarded.
+            return WorktreesModel.Usage(
+                pullRequests: pullRequests,
+                directories: terminal.sessions.map(\.directory) + followUps.buildDirectories)
+        }
+    }
+
     /// Demo launches use an empty folder, so screenshots never list or touch real worktrees.
     private static func makeWorktrees(
-        gitHub: GitHubClient, isDemo: Bool, window: WindowState, aiReview: AIReviewModel, terminal: TerminalModel
+        gitHub: GitHubClient, isDemo: Bool, usage: @escaping @MainActor () -> WorktreesModel.Usage
     ) -> WorktreesModel {
         let cleaner =
             isDemo
             ? WorktreeCleaner(storageRoot: FileManager.default.temporaryDirectory.appending(path: "SylvraDemo"))
             : WorktreeCleaner()
         return WorktreesModel(
-            cleaner: cleaner,
-            isOpen: { id in isDemo ? nil : try? await gitHub.isPullRequestOpen(id) },
-            usage: {
-                var pullRequests = Set([window.selectedID].compactMap { $0 })
-                if aiReview.runState == .running, let running = aiReview.runningPullRequest {
-                    pullRequests.insert(running)
-                }
-                return WorktreesModel.Usage(
-                    pullRequests: pullRequests, directories: terminal.sessions.map(\.directory))
-            })
+            cleaner: cleaner, isOpen: { id in isDemo ? nil : try? await gitHub.isPullRequestOpen(id) }, usage: usage)
     }
 
     private static func makeInbox(

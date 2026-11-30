@@ -59,6 +59,23 @@ struct FollowUpWorktreeTests {
         #expect(await WorktreeRegistry(storageRoot: root.appending(path: "Support")).records().isEmpty)
     }
 
+    /// What a session committed in a follow-up worktree no build knows any more is not lost to the cleanup.
+    @Test func aCommitInAFollowUpWorktreeCountsAsAChange() async throws {
+        let (root, _, service) = try await makeFixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let prepared = try await service.prepareFollowUpWorktree(
+            owner: "acme", repository: "billing", name: "run-tests-in-ci", baseBranch: "main")
+        let cleaner = WorktreeCleaner(git: git, storageRoot: root.appending(path: "Support"))
+        let record = try #require(await cleaner.registry.records().first)
+        #expect(await !cleaner.hasChanges(record))
+
+        try await git.run(
+            ["-c", "user.name=T", "-c", "user.email=t@e", "commit", "--quiet", "--allow-empty", "-m", "session"],
+            in: prepared.worktree)
+        #expect(try await git.isClean(prepared.worktree))
+        #expect(await cleaner.hasChanges(record))
+    }
+
     @Test func refusesNamesGitCouldMisreadAndPathsOutsideItsFolder() async throws {
         let (root, clone, service) = try await makeFixture()
         defer { try? FileManager.default.removeItem(at: root) }
