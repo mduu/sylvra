@@ -60,6 +60,8 @@ extension AppEnvironment {
         }
         model.checkout = { id in try await checkout?.prepareWorktree(for: id, purpose: .agent) }
         model.openSession = { request in
+            // Demo: the worktree is pretend, so no agent session opens.
+            guard checkout != nil else { return }
             Task {
                 await ClaudeSessions.open(
                     prompt: request.prompt, title: request.title, external: request.external, terminal: terminal
@@ -131,7 +133,7 @@ extension RootScreen {
         }
         let building = model.busyBuilds.map { key in
             ActivityJob(
-                id: "follow-up-build-\(key)", kind: .checkout,
+                id: "follow-up-build-\(key)", kind: .followUpBuild,
                 title: String(localized: "Building a follow-up · \(model.repositoryName(ofBuild: key))"))
         }
         return deriving + building

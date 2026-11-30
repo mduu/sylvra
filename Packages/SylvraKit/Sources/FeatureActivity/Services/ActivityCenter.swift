@@ -12,6 +12,8 @@ public struct ActivityJob: Identifiable, Hashable, Sendable {
         case ownFeedback, ownChecks
         /// A merged pull request on its way to production.
         case delivery
+        /// Preparing a follow-up's worktree or opening its draft pull request.
+        case followUpBuild
         /// A terminal tab rang the bell while Sylvra was in the background (Claude Code waiting for input).
         case terminal
 
@@ -25,6 +27,7 @@ public struct ActivityJob: Identifiable, Hashable, Sendable {
             case .ownChecks: String(localized: "Checks finished on your pull requests")
             case .delivery: String(localized: "Deployments of merged pull requests")
             case .terminal: String(localized: "Terminal tabs waiting for you")
+            case .followUpBuild: String(localized: "Follow-up pull requests being built")
             }
         }
     }
@@ -94,7 +97,7 @@ public final class ActivityCenter {
     public func finish(_ id: String, message: String?, at now: Date = .now) {
         guard let job = running.first(where: { $0.id == id }) else { return }
         running.removeAll { $0.id == id }
-        if job.kind == .aiReview || job.kind == .checkout {
+        if [.aiReview, .checkout, .followUpBuild].contains(job.kind) {
             finished.insert(FinishedActivity(job: job, endedAt: now, message: message), at: 0)
             finished = Array(finished.prefix(Self.finishedLimit))
         }
