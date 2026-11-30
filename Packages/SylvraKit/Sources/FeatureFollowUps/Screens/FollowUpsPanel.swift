@@ -63,7 +63,6 @@ public struct FollowUpsPanel: View {
         .sheet(item: $model.publication) { publication in
             FollowUpPublicationSheet(
                 publication: publication,
-                files: model.publication?.files ?? publication.files,
                 baseBranch: model.build(of: publication.followUp, in: publication.pullRequest)?.baseBranch,
                 publish: { await model.publish($0) }, cancel: { model.publication = nil })
         }
@@ -212,7 +211,6 @@ public struct FollowUpsPanel: View {
                             }
                         },
                         reviewChanges: { Task { await model.reviewChanges(of: followUp, in: id) } },
-                        openPullRequest: { Task { await model.proposePullRequest(for: followUp, in: id) } },
                         discard: { Task { await model.discardBuild(of: followUp, in: id) } },
                         tryAgain: { model.startAgain(followUp, in: id) },
                         showInSylvra: { reference in

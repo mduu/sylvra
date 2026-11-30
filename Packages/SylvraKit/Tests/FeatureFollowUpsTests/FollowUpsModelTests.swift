@@ -196,7 +196,7 @@ struct FollowUpsModelTests {
         #expect(await services.pullRequests.isEmpty)
 
         // No changes yet: no pull request.
-        await model.proposePullRequest(for: followUp, in: id)
+        await propose(followUp, in: model)
         let publication = try #require(model.publication)
         #expect(await model.publish(publication) == "The session has not changed any files yet.")
         #expect(model.build(of: followUp, in: id)?.phase == .inSession)
@@ -210,7 +210,7 @@ struct FollowUpsModelTests {
         #expect(model.reviewedChanges?.files == [".github/workflows/pr.yml"])
 
         // Click 2 and 3: Open Pull Request… and the confirmation, with an edited title.
-        await model.proposePullRequest(for: followUp, in: id)
+        await propose(followUp, in: model)
         #expect(model.reviewedChanges == nil)
         var edited = try #require(model.publication)
         // The sheet lists exactly what will be committed.
@@ -239,7 +239,7 @@ struct FollowUpsModelTests {
         model.startSession(for: followUp, in: id, mode: .build)
         await model.buildTasks[model.buildKey(followUp, in: id)]?.value
         await services.set(changed: ["a"], pushFails: true)
-        await model.proposePullRequest(for: followUp, in: id)
+        await propose(followUp, in: model)
         let error = await model.publish(try #require(model.publication))
         #expect(error != nil)
         #expect(model.publication != nil)

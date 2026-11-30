@@ -10,17 +10,14 @@ struct FollowUpPublicationSheet: View {
     private let cancel: () -> Void
     /// The branch the pull request goes into.
     private let baseBranch: String?
-    /// Pull request: the files that will be committed and pushed.
-    private let files: [String]
     @State private var isSending = false
     @State private var error: String?
 
     init(
-        publication: FollowUpPublication, files: [String] = [], baseBranch: String? = nil,
+        publication: FollowUpPublication, baseBranch: String? = nil,
         publish: @escaping (FollowUpPublication) async -> String?, cancel: @escaping () -> Void
     ) {
         _publication = State(initialValue: publication)
-        self.files = files
         self.baseBranch = baseBranch
         self.publish = publish
         self.cancel = cancel
@@ -74,6 +71,9 @@ struct FollowUpPublicationSheet: View {
         .frame(width: 560)
     }
 
+    /// Pull request: the files that will be committed and pushed.
+    private var files: [String] { publication.files }
+
     /// Everything that will be committed: a session may leave files behind the user never looked at.
     private var fileList: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -83,7 +83,7 @@ struct FollowUpPublicationSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(files, id: \.self) { file in
-                        Text(file)
+                        Text(verbatim: file)
                             .font(.system(.caption, design: .monospaced))
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -134,6 +134,7 @@ struct FollowUpPublicationSheet: View {
             kind: .pullRequest, followUp: DemoFollowUps.followUps[0],
             pullRequest: .init(owner: "acme", repository: "billing", number: 1234),
             draft: FollowUpText.pullRequest(
-                for: DemoFollowUps.followUps[0], reviewedChange: DemoFollowUps.evidence.change)),
-        files: [".github/workflows/pr.yml", "scripts/test.sh"], baseBranch: "main", publish: { _ in nil }, cancel: {})
+                for: DemoFollowUps.followUps[0], reviewedChange: DemoFollowUps.evidence.change),
+            snapshot: FollowUpSnapshot(tree: "demo", files: [".github/workflows/pr.yml", "scripts/test.sh"])),
+        baseBranch: "main", publish: { _ in nil }, cancel: {})
 }

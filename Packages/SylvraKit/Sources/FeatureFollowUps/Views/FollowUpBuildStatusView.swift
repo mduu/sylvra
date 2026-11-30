@@ -5,7 +5,6 @@ import SwiftUI
 struct FollowUpBuildActions {
     var showSession: () -> Void = {}
     var reviewChanges: () -> Void = {}
-    var openPullRequest: () -> Void = {}
     var discard: () -> Void = {}
     /// Prepares the worktree again after it failed.
     var tryAgain: () -> Void = {}
@@ -90,7 +89,6 @@ struct FollowUpBuildStatusView: View {
                 if !build.changedFiles.isEmpty {
                     Button("Review Changes", action: actions.reviewChanges).buttonStyle(.borderedProminent)
                         .tint(SylvraColor.brandPrimary)
-                    Button("Open Pull Request…", action: actions.openPullRequest)
                 }
                 Button("Show Session", action: actions.showSession)
                 Spacer(minLength: 0)
