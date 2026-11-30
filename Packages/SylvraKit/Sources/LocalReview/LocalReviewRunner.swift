@@ -13,17 +13,24 @@ public struct LocalReviewRunner: Sendable {
     private let engine: ReviewEngine
     private let provider: any AgentProvider
     private let defaults: @Sendable () -> ReviewSettings
+    private let followUpsEnabled: @Sendable () -> Bool
     private let runner: any ProcessRunning
     private let heartbeat: Duration
 
     /// - Parameters:
     ///   - defaults: Sylvra's AI review settings (the app's, unless a test passes others).
     ///   - heartbeat: how often a progress line says the agents are still running.
+    ///   - followUpsEnabled: the app's switch *Settings › AI › Follow-ups* (off: no follow-ups, no agent call).
     public init(
         provider: any AgentProvider = ClaudeCodeProvider(), runner: any ProcessRunning = SystemProcessRunner(),
         heartbeat: Duration = .seconds(30),
-        defaults: @escaping @Sendable () -> ReviewSettings = { LocalReviewRunner.appSettings() }
+        defaults: @escaping @Sendable () -> ReviewSettings = { LocalReviewRunner.appSettings() },
+        followUpsEnabled: @escaping @Sendable () -> Bool = {
+            UserDefaults(suiteName: LocalReviewRunner.appDefaultsDomain).map { FollowUpPreferences.isEnabled(in: $0) }
+                ?? true
+        }
     ) {
+        self.followUpsEnabled = followUpsEnabled
         engine = ReviewEngine(provider: provider)
         self.provider = provider
         self.defaults = defaults
@@ -91,7 +98,7 @@ public struct LocalReviewRunner: Sendable {
         let failures = progress.failures
         if progress.allFailed { throw RunError.allAgentsFailed(failures) }
         let followUps =
-            options.derivesFollowUps
+            options.derivesFollowUps && followUpsEnabled()
             ? await followUps(for: result, changes: changes, settings: settings, report: report) : []
         progress.finish(result)
         return LocalReviewReport(

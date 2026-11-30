@@ -150,9 +150,11 @@ struct LocalChangesTests {
 struct LocalReviewRunnerTests {
     @Test func reviewsTheBranchWithEveryModelAndRendersTheResult() async throws {
         let repository = try await ScratchRepository.make()
-        let runner = LocalReviewRunner(provider: DemoAgentProvider(delay: .zero), heartbeat: .seconds(60)) {
-            ReviewSettings(models: ["opus", "fable"], effort: "high", maxParallelAgents: 1)
-        }
+        let runner = LocalReviewRunner(
+            provider: DemoAgentProvider(delay: .zero), heartbeat: .seconds(60),
+            defaults: { ReviewSettings(models: ["opus", "fable"], effort: "high", maxParallelAgents: 1) },
+            // Not the settings of the app on this Mac.
+            followUpsEnabled: { true })
         var lines: [String] = []
         // The base is explicit: finding it is tested above, this test is about the run.
         var options = LocalReviewOptions(directory: repository.root)
@@ -188,9 +190,10 @@ struct LocalReviewRunnerTests {
     @Test func aReviewThatFoundSomethingSevereAlsoSaysWhatToImproveInTheRepository() async throws {
         let repository = try await ScratchRepository.make()
         try repository.write("AGENTS.md", "# Rules\n")
-        let runner = LocalReviewRunner(provider: FollowUpDemoProvider(), heartbeat: .seconds(60)) {
-            ReviewSettings(models: ["opus"], effort: "low", maxParallelAgents: 1)
-        }
+        let settings = ReviewSettings(models: ["opus"], effort: "low", maxParallelAgents: 1)
+        let runner = LocalReviewRunner(
+            provider: FollowUpDemoProvider(), heartbeat: .seconds(60), defaults: { settings },
+            followUpsEnabled: { true })
         var lines: [String] = []
         var options = LocalReviewOptions(directory: repository.root)
         options.base = "main"
@@ -211,6 +214,13 @@ struct LocalReviewRunnerTests {
         let plain = try await runner.run(options) { lines.append($0) }
         #expect(plain.followUps.isEmpty && !lines.contains { $0.contains("follow-ups") })
         #expect(!LocalReviewOutput.markdown(plain).contains("Follow-ups for the repository"))
+
+        // Switched off in the app's settings: the same, without the option.
+        options.derivesFollowUps = true
+        let switchedOff = LocalReviewRunner(
+            provider: FollowUpDemoProvider(), heartbeat: .seconds(60), defaults: { settings },
+            followUpsEnabled: { false })
+        #expect(try await switchedOff.run(options) { _ in }.followUps.isEmpty)
     }
 
     @Test func nothingToReviewIsNoError() async throws {
