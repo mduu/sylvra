@@ -34,8 +34,20 @@ public enum FollowUpKind: String, Codable, Sendable {
     case tooling, agentSetup
 }
 
-public enum FollowUpEffort: String, Codable, Sendable, CaseIterable {
-    case small, medium, large
+/// How complex a follow-up is to build for a coding agent, not how long a person would take: *low*, one focused
+/// change in one pass; *medium*, several files or a new check to wire in, or existing code the new check flags;
+/// *high*, a new tool, many existing violations, or decisions the team must make first.
+public enum FollowUpComplexity: String, Codable, Sendable, CaseIterable {
+    case low, medium, high
+
+    /// Also reads the sizes of earlier versions (`small`, `medium`, `large`).
+    public init(from decoder: any Decoder) throws {
+        switch try decoder.singleValueContainer().decode(String.self) {
+        case "low", "small": self = .low
+        case "high", "large": self = .high
+        default: self = .medium
+        }
+    }
 }
 
 /// What a follow-up rests on: a point of the review, or a fact about the repository.
@@ -83,12 +95,12 @@ public struct FollowUp: Identifiable, Codable, Hashable, Sendable {
     public var tool: String?
     /// Files to change or add, relative to the repository.
     public var files: [String]
-    public var effort: FollowUpEffort
+    public var complexity: FollowUpComplexity
     public var evidence: [FollowUpEvidence]
 
     public init(
         id: String, priority: FollowUpPriority, title: String, rationale: String, change: String,
-        tool: String? = nil, files: [String] = [], effort: FollowUpEffort = .small,
+        tool: String? = nil, files: [String] = [], complexity: FollowUpComplexity = .low,
         evidence: [FollowUpEvidence] = []
     ) {
         self.id = id
@@ -98,8 +110,31 @@ public struct FollowUp: Identifiable, Codable, Hashable, Sendable {
         self.change = change
         self.tool = tool
         self.files = files
-        self.effort = effort
+        self.complexity = complexity
         self.evidence = evidence
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, priority, title, rationale, change, tool, files, complexity, evidence
+    }
+
+    /// Earlier versions stored the size as `effort`.
+    private enum LegacyKeys: String, CodingKey { case effort }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        priority = try container.decode(FollowUpPriority.self, forKey: .priority)
+        title = try container.decode(String.self, forKey: .title)
+        rationale = try container.decode(String.self, forKey: .rationale)
+        change = try container.decode(String.self, forKey: .change)
+        tool = try container.decodeIfPresent(String.self, forKey: .tool)
+        files = try container.decode([String].self, forKey: .files)
+        complexity =
+            try container.decodeIfPresent(FollowUpComplexity.self, forKey: .complexity)
+            ?? decoder.container(keyedBy: LegacyKeys.self).decodeIfPresent(FollowUpComplexity.self, forKey: .effort)
+            ?? .medium
+        evidence = try container.decode([FollowUpEvidence].self, forKey: .evidence)
     }
 
     public var kind: FollowUpKind { priority.kind }

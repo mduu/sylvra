@@ -40,7 +40,7 @@ public enum DemoFollowUps {
             rationale: "The pull request workflow builds but never runs the tests, so the missing rounding test "
                 + "and a broken test target only show up in review.",
             change: "Add a step `swift test --parallel` after the build step in `.github/workflows/pr.yml`.",
-            tool: "GitHub Actions", files: [".github/workflows/pr.yml"], effort: .small,
+            tool: "GitHub Actions", files: [".github/workflows/pr.yml"], complexity: .low,
             evidence: [evidence.numbered[2], FollowUpEvidence(source: .repository, title: "pr.yml has no test step")]),
         FollowUp(
             id: FollowUp.fingerprint(kind: .tooling, key: "csv-escaping-test"), priority: .gate,
@@ -48,7 +48,7 @@ public enum DemoFollowUps {
             rationale: "Unescaped CSV values break imports and allow formula injection; a round-trip test with "
                 + "commas, quotes and newlines fails before a reviewer has to notice.",
             change: "Add `ExportFormatTests` with one parameterized round-trip test over `ExportFormat.allCases`.",
-            tool: "Swift Testing", files: ["Tests/ExportTests/ExportFormatTests.swift"], effort: .medium,
+            tool: "Swift Testing", files: ["Tests/ExportTests/ExportFormatTests.swift"], complexity: .medium,
             evidence: [evidence.numbered[1]]),
         FollowUp(
             id: FollowUp.fingerprint(kind: .tooling, key: "single-rounding-point"), priority: .proseToGate,
@@ -57,7 +57,7 @@ public enum DemoFollowUps {
                 + "anyway, so check it instead of restating it.",
             change: "Add a SwiftLint custom rule that flags `.rounded(` in `Sources/Billing` outside "
                 + "`InvoiceTotal.swift`.",
-            tool: "SwiftLint", files: [".swiftlint.yml"], effort: .small,
+            tool: "SwiftLint", files: [".swiftlint.yml"], complexity: .low,
             evidence: [evidence.numbered[3], evidence.numbered[0]]),
         FollowUp(
             id: FollowUp.fingerprint(kind: .agentSetup, key: "export-formats-spec"), priority: .context,
@@ -66,7 +66,7 @@ public enum DemoFollowUps {
                 + "the same way.",
             change: "Add a section “Export formats” to `specs/architecture.md` (one case of `ExportFormat`, one "
                 + "encoder, one round-trip test) and one line with a pointer in AGENTS.md.",
-            files: ["specs/architecture.md", "AGENTS.md"], effort: .medium,
+            files: ["specs/architecture.md", "AGENTS.md"], complexity: .medium,
             evidence: [evidence.numbered[4], evidence.numbered[0]]),
     ]
 
@@ -99,7 +99,7 @@ public struct DemoFollowUpAgent: FollowUpAnswering {
                 "key": followUp.id.split(separator: ":").last.map(String.init) ?? followUp.id,
                 "priority": followUp.priority.rawValue, "title": followUp.title, "rationale": followUp.rationale,
                 "change": followUp.change, "tool": followUp.tool ?? "", "files": followUp.files,
-                "effort": followUp.effort.rawValue,
+                "complexity": followUp.complexity.rawValue,
                 "evidence": followUp.evidence.compactMap { points.firstIndex(of: $0).map { $0 + 1 } },
             ]
         }

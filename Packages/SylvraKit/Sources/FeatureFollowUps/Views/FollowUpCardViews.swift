@@ -82,7 +82,7 @@ struct FollowUpDetailView<Status: View>: View {
                     .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
             }
             Text(
-                verbatim: (followUp.files + [String(localized: "Effort: \(followUp.effort.title)")]).joined(
+                verbatim: (followUp.files + [String(localized: "Complexity: \(followUp.complexity.title)")]).joined(
                     separator: " · ")
             )
             .aiFont(.caption, design: .monospaced)
@@ -164,12 +164,12 @@ struct FollowUpDetailView<Status: View>: View {
     }
 }
 
-extension FollowUpEffort {
+extension FollowUpComplexity {
     var title: String {
         switch self {
-        case .small: String(localized: "small")
+        case .low: String(localized: "low")
         case .medium: String(localized: "medium")
-        case .large: String(localized: "large")
+        case .high: String(localized: "high")
         }
     }
 }

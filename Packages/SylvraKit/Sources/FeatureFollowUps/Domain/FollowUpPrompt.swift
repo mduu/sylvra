@@ -60,7 +60,11 @@ public enum FollowUpPrompt {
             imperative sentence. `rationale`: one or two sentences on which weakness it prevents. `change`: what \
             exactly to change, precise enough for a coding agent (rule names, the step to add, the section to \
             write). `tool`: the tool that checks (empty for context). `files`: paths relative to the repository. \
-            `evidence`: the numbers of the points above it rests on (e.g. [1, 3]).
+            `evidence`: the numbers of the points above it rests on (e.g. [1, 3]). `complexity`: how complex it \
+            is for a coding agent to build, not how long a person would take — `low`: one focused change done in \
+            one pass (a rule, a config line, a short section); `medium`: several files or a new check to wire in \
+            (a CI step, a script), or existing code the new check flags must be fixed; `high`: a new tool, many \
+            existing violations, or decisions the team must make first.
             """
     }
 
@@ -71,7 +75,7 @@ public enum FollowUpPrompt {
         "priority":{"type":"string","enum":["gate","foundation","proseToGate","context"]},
         "title":{"type":"string"},"rationale":{"type":"string"},"change":{"type":"string"},
         "tool":{"type":"string"},"files":{"type":"array","items":{"type":"string"},"maxItems":6},
-        "effort":{"type":"string","enum":["small","medium","large"]},
+        "complexity":{"type":"string","enum":["low","medium","high"]},
         "evidence":{"type":"array","items":{"type":"integer"}}}}}}}
         """
 
@@ -84,7 +88,7 @@ public enum FollowUpPrompt {
             let change: String?
             let tool: String?
             let files: [String]?
-            let effort: String?
+            let complexity: String?
             let evidence: [Int]?
         }
         let followUps: [Item]
@@ -117,7 +121,7 @@ public enum FollowUpPrompt {
                 rationale: (item.rationale ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                 change: (item.change ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                 tool: tool?.isEmpty == false ? tool : nil, files: (item.files ?? []).compactMap(safePath),
-                effort: item.effort.flatMap(FollowUpEffort.init(rawValue:)) ?? .small, evidence: cited)
+                complexity: item.complexity.flatMap(FollowUpComplexity.init(rawValue:)) ?? .medium, evidence: cited)
         }
     }
 

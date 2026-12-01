@@ -52,7 +52,7 @@ public struct ClaudeSkillInstaller: Sendable {
         name: \(skillName)
         description: Review the current branch's local changes (commits, uncommitted and new files) with \
         Sylvra's multi-model AI review — summary, merge verdict and risk, findings rated by impact and likelihood, \
-        patterns. \
+        patterns, and follow-ups that improve the repository itself. \
         Use when the user asks for a Sylvra review, a multi-model review or a second opinion on their changes \
         before pushing or opening a pull request.
         ---
@@ -126,6 +126,31 @@ public struct ClaudeSkillInstaller: Sendable {
         and say which you agree with and which not, and why.
         3. Don't change code because of the review unless the user asks. When asked to fix, fix only the findings \
         you verified, then offer to review again.
+
+        ## Follow-ups
+
+        The section *Follow-ups for the repository* (in JSON: `followUps`) is not about this change: each \
+        follow-up improves the repository itself so the same weakness doesn't come back (a lint rule, a check in \
+        CI, a test helper, a note in the agent guidelines). Keep them apart from the findings: never fold one into \
+        the current change on your own.
+
+        After the findings, list the follow-ups — title, kind (*Gate*, *Foundation*, …) and complexity, one line \
+        each — and offer the user what can be done with each, matching what you have here. The complexity is how \
+        complex the follow-up is for a coding agent to build (*low*: one focused change in one pass; *medium*: \
+        several files, a new check to wire in, or code the check flags; *high*: a new tool, many existing \
+        violations, or decisions the team must make first) — never present it as a person's working time.
+
+        - **Build it as its own pull request**: a new branch in a separate git worktree off the default branch \
+        (`git worktree add`), never in the current working copy; make the small change, run what it adds, and \
+        open the pull request (`gh pr create`) only when the user says so.
+        - **GitHub issue**: `gh issue create` with the follow-up's title and its section as the body.
+        - **Jira ticket**, or a ticket in another tracker, if you have a tool for it (an MCP server, a CLI).
+        - **Keep it for later**: as a prompt for a coding agent, or a note.
+        - **Skip it.**
+
+        Ask which follow-ups to act on and how — one question for all of them, with your recommendation. Create \
+        nothing (no worktree, issue, ticket or pull request) without the user's answer, and show the title and \
+        text of an issue or ticket before you send it.
         """
     }
     // swiftlint:enable function_body_length

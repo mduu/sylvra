@@ -40,4 +40,15 @@ struct ClaudeSkillInstallerTests {
         #expect(skill.contains("run_in_background"))
         #expect(skill.contains("Check each one against the code before you act on it"))
     }
+
+    /// Follow-ups are recognised as such and turned into actions the user picks: nothing is created unasked.
+    @Test func theSkillOffersActionsForFollowUps() {
+        let skill = ClaudeSkillInstaller.skill(commandLineTool: "/usr/local/bin/sylvra")
+        #expect(skill.contains("## Follow-ups"))
+        #expect(skill.contains("*Follow-ups for the repository*"))
+        for action in ["git worktree add", "gh issue create", "Jira ticket", "Skip it"] {
+            #expect(skill.contains(action))
+        }
+        #expect(skill.contains("Create nothing (no worktree, issue, ticket or pull request) without the user's answer"))
+    }
 }

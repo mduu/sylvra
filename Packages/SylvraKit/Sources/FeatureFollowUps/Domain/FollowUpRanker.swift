@@ -76,7 +76,7 @@ public enum FollowUpRanker {
             change: "Add a short AGENTS.md (what the project is, how the code is organized, the conventions that "
                 + "matter) and a CLAUDE.md that only points to it (`@AGENTS.md`). Keep it short and crisp; point "
                 + "to existing docs instead of repeating them.",
-            files: files.isEmpty ? ["AGENTS.md", "CLAUDE.md"] : files, effort: .medium,
+            files: files.isEmpty ? ["AGENTS.md", "CLAUDE.md"] : files, complexity: .medium,
             evidence: [FollowUpEvidence(source: .repository, title: "No agent configuration found")])
         return withGates(base, inventory: inventory)
     }

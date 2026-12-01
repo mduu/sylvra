@@ -36,7 +36,8 @@ Within a priority, more evidence comes first: severe findings count most, and ev
 
 - **Follow-ups tab** in the AI inspector, between *Patterns* and *Chat*, with a count badge. The tab's content comes from `FeatureFollowUps` and is placed by the app (`InspectorExtraTab`).
 - **One line in the AI summary** ("Follow-ups for the repository: 3") opens the tab.
-- A card shows: priority and tool (a filled chip for gates, a dashed one for context), what became of it (*PR #12 open*, *Issue #7*, *Seen in 3 changes*), title, why, the evidence (findings and patterns jump into the diff), what to change, files and effort. All of it is AI content and carries the AI accent.
+- **Complexity** (`low` / `medium` / `high`) is how complex the follow-up is for a coding agent to build, never a person's working time: *low*, one focused change done in one pass (a rule, a config line, a short section); *medium*, several files or a new check to wire in (a CI step, a script), or existing code the new check flags must be fixed; *high*, a new tool, many existing violations, or decisions the team must make first. Follow-ups stored with the earlier sizes (`small` / `medium` / `large`) are read as low / medium / high.
+- A card shows: priority and tool (a filled chip for gates, a dashed one for context), what became of it (*PR #12 open*, *Issue #7*, *Seen in 3 changes*), title, why, the evidence (findings and patterns jump into the diff), what to change, files and complexity. All of it is AI content and carries the AI accent.
 - The `…` menu holds the repository's follow-up settings and *Derive Again*. Dismissed follow-ups are listed below with *Restore*.
 - A repository view over all reviews ("Health") is not built (see `backlog.md`).
 

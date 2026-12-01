@@ -80,7 +80,7 @@ public enum FollowUpText {
     }
 
     private static func section(_ followUp: FollowUp) -> String {
-        "### \(followUp.title)\n\n**\(label(for: followUp))** · effort \(followUp.effort.rawValue)\n\n"
+        "### \(followUp.title)\n\n**\(label(for: followUp))** · complexity \(followUp.complexity.rawValue)\n\n"
             + body(of: followUp)
     }
 

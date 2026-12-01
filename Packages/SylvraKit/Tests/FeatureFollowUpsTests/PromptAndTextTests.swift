@@ -41,7 +41,7 @@ struct PromptTests {
             """
             {"key":"SwiftLint force_unwrapping","priority":"gate","title":" Make force unwraps a lint error ",
              "rationale":"Crashes.","change":"Enable the rule.","tool":"SwiftLint","files":["./.swiftlint.yml"],
-             "effort":"small","evidence":[2,2,1]}
+             "complexity":"low","evidence":[2,2,1]}
             """)
         let followUp = try #require(followUps.first)
         #expect(followUp.id == "tooling:swiftlint-force-unwrapping")
@@ -94,7 +94,7 @@ struct TextTests {
         let text = FollowUpText.prompt(for: followUp, repository: "acme/billing")
         #expect(text.hasPrefix("Improve the repository acme/billing"))
         #expect(text.contains("### Run the tests on every pull request"))
-        #expect(text.contains("**Gate · GitHub Actions** · effort small"))
+        #expect(text.contains("**Gate · GitHub Actions** · complexity low"))
         #expect(
             text.contains(
                 "- MINOR · No test for rounding of many small items (Tests/BillingTests/InvoiceServiceTests.swift:16)"))
@@ -169,5 +169,19 @@ struct MemoryTests {
         memory.setState(.issue, for: followUp, number: 7)
         let data = try JSONEncoder().encode(["acme/billing": memory])
         #expect(try JSONDecoder().decode([String: FollowUpMemory].self, from: data) == ["acme/billing": memory])
+    }
+}
+
+/// Follow-ups saved by earlier versions (with `effort`) still load, their size read as complexity.
+struct FollowUpComplexityTests {
+    @Test func readsTheEarlierEffort() throws {
+        let json = #"""
+            {"id":"tooling:x","priority":"gate","title":"T","rationale":"R","change":"C","files":[],
+             "effort":"large","evidence":[]}
+            """#
+        let followUp = try JSONDecoder().decode(FollowUp.self, from: Data(json.utf8))
+        #expect(followUp.complexity == .high)
+        let encoded = String(decoding: try JSONEncoder().encode(followUp), as: UTF8.self)
+        #expect(encoded.contains(#""complexity":"high""#) && !encoded.contains("effort"))
     }
 }
