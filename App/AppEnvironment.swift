@@ -169,6 +169,7 @@ final class AppEnvironment {
         let pullRequestModel = pullRequest
         pullRequest.resolveThread = { id, resolved in await reviewModel.setResolved(resolved, threadID: id) }
         review.onResolvedChange = { id, resolved in pullRequestModel.markResolved(id, resolved) }
+        Self.checkOffCommentedFindings(review: review, aiReview: reviews)
         conversation.rewriter = review.rewriter
         conversation.defaultCommentLanguage = review.defaultCommentLanguage
         review.isSubmitSheetPresented = arguments.contains("--submit-review")
@@ -295,5 +296,14 @@ final class AppEnvironment {
                 try await DemoCommentRewriter.rewrite(text, language: language, style: style)
             }
             : { @Sendable text, language, style in try await rewriter.rewrite(text, language: language, style: style) }
+    }
+}
+
+extension AppEnvironment {
+    /// A comment made from a finding (*Turn into comment*) checks the finding off once it is on GitHub.
+    fileprivate static func checkOffCommentedFindings(review: ReviewScreenModel, aiReview: AIReviewModel) {
+        review.onDraftPosted = { draft in
+            if let finding = draft.source.flatMap(UUID.init(uuidString:)) { aiReview.markDone(findingID: finding) }
+        }
     }
 }

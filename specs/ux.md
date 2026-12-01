@@ -247,7 +247,7 @@ The diff must feel like the best diff one has ever used: fast, beautiful and ins
 - **Slop**: signs of unreviewed, low-effort code (*Slop: None / Some / Many* badge), whoever or whatever wrote it — Sylvra never guesses whether an AI wrote the code. Each sign names its places (clickable). It answers how much careful human review is worth: with *Many* the card advises sending the findings back first, and with any signs (or *Not mergeable*) it offers *Copy findings to send back* (all findings as Markdown for the author or their coding agent). Highest level wins; similar signs from several agents are merged.
 - **Worth remembering**: whether the change is worth knowing for the people who work on the system, independent of its risk. Only two kinds of knowledge count: *domain* knowledge (business rules, domain logic, calculations, processes, terms) and fundamental *technical* changes (architecture, new patterns or building blocks, data model and migrations, interfaces to other systems, security model, operations and deployment). Badge *Knowledge: Notable* (such a change), *Knowledge: Minor* (a small detail of either kind: a default, a limit, an edge case) or *Knowledge: None* (anything else, however risky: cleanups, bug fixes without a new rule, upkeep). Expanded, *What to remember*: one to three short sentences (about 20 words at most) for someone who did not review it, grouped under the headings *Domain* and *Technical*, with a copy button (notes, changelog, commit message); the tooltip lists them too. The highest rating of all shards and models wins; takeaways said twice in other words appear once. Reviews from before the tags show their takeaways untagged.
 - **Clicking a highlighted line** (code area or the gutter ✦; the line numbers keep their comment action; dragging still selects text) selects that finding: its inline card opens below the lines and the inspector switches to it.
-- **Inline finding card**: title, severity, category, models that found it, rationale, suggested code as mini-diff; actions *Turn into comment*, *Dismiss*, *Ask in chat*, *Open in IDE*.
+- **Inline finding card**: title, severity, category, models that found it, rationale, suggested code as mini-diff; actions *Turn into comment*, *Ask in chat*, *Open in IDE* on the left; on the right the two ways to check it off: *Dismiss* (bordered: not worth acting on) and *Done* (prominent: handled — looked at, commented on, fixed).
 - **Pattern evidence**: a subtle dotted underline in the AI accent; hover shows the pattern name and verdict.
 - Setting: *Background*, *Border*, or *Both*.
 
@@ -288,6 +288,7 @@ Existing threads inline (collapsible) with reply, resolve / unresolve, reactions
 - The tabs **Findings · Patterns · Chat** are always shown for a selected pull request: the chat works without a review; findings and patterns say "No AI review yet" until there is one (no count badge then).
 - Findings and patterns appear **live** as shards complete.
 - **Findings list**: grouped by severity or file; filter by category or model; `J`/`K` next/previous, `↩` jump, `D` dismiss, `C` turn into comment.
+- **Findings are a to-do list**: each row has *Dismiss* (✕) and *Done* (✓), the expanded card both as buttons. A done finding stays where it is, folded to one quiet line (✓, severity dot, title; translucent) in the list and below its last line in the diff (its lines barely tinted); a click opens the full card again, with *Ask in chat*, *Turn into comment* and *Reopen* instead of *Done*. *Turn into comment* checks the finding off by itself once the comment is on GitHub (added to the pending review or posted); cancelling the draft leaves it open. A dismissed finding leaves the list and the diff: *Dismissed (n)* (collapsed) below the list shows them struck through, each with *Reopen*. Once the first finding is checked off, *3 of 8 findings handled* with a bar sits above the list; the tab's badge counts the open findings. Statuses are kept across launches until a new review replaces the findings.
 - **Whole pull request**: above the findings, a card with points about the change as a whole (*Could be simpler*, *Too much code*, *Too scattered*), when the agents found any.
 - **Patterns list**: followed / violated / introduced, with evidence links. Clicking a pattern selects it and jumps to its first evidence; the selected pattern's evidence is marked in the diff like a selected finding, violated patterns are always marked lightly. Clicking such a mark in the diff selects the pattern in the Patterns tab.
 - **History**: references to earlier commits / PRs the AI related the change to (clickable, open on GitHub).
@@ -298,8 +299,11 @@ Existing threads inline (collapsible) with reply, resolve / unresolve, reactions
 stateDiagram-v2
     [*] --> New: review run
     New --> Commented: turn into comment
+    New --> Done: done
     New --> Dismissed: dismiss
-    Dismissed --> New: restore
+    Commented --> Done: done
+    Done --> New: reopen
+    Dismissed --> New: reopen
     New --> Outdated: new push changes lines
     Commented --> Outdated: new push changes lines
     Outdated --> New: re-run review

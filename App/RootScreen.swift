@@ -140,7 +140,8 @@ struct RootScreen: View {
         let lineText = environment.diff.text(at: location)
         let body = SuggestionBlock.commentBody(
             rationale: finding.rationale, code: finding.suggestion, replacing: lineText)
-        environment.review.draft = CommentDraft(location: location, lineText: lineText, body: body)
+        environment.review.draft = CommentDraft(
+            location: location, lineText: lineText, body: body, source: finding.id.uuidString)
         if reveal { environment.diff.focus(path: finding.path, line: finding.endLine) }
         // Start from a personal draft in the language last used for this repository; the reviewer edits it.
         Task { await environment.review.rewriteDraft() }
@@ -160,55 +161,10 @@ struct RootScreen: View {
         LineAccessoryView(root: self, location: location)
     }
 
-    /// Review threads, and the selected AI finding as an inline card at its last line.
-    @ViewBuilder
-    func lineAccessoryContent(at location: CodeLocation) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ReviewThreadsPanel(model: environment.review, location: location)
-            if environment.chat.isDiscussed(location, in: selectedID) {
-                DiscussionMarkerView(open: openChat)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-            }
-            if location.side == .right, let finding = selectedFinding, location.path == finding.path,
-                location.line == finding.endLine
-            {
-                InlineFindingCard(
-                    finding: finding,
-                    originalLines: environment.diff.text(
-                        at: CodeLocation(
-                            path: finding.path, line: finding.endLine, side: .right, startLine: finding.startLine)),
-                    ideName: selection.map { environment.openInIDE.preferredIDE(for: $0.id).name },
-                    actions: FindingActions(
-                        turnIntoComment: { startComment(from: finding, reveal: false) },
-                        askInChat: {
-                            if let id = selection?.id { environment.chat.ask(aboutFinding: finding.title, for: id) }
-                            environment.aiReview.tab = .chat
-                            isInspectorPresented = true
-                        },
-                        openInIDE: {
-                            guard let id = selection?.id else { return }
-                            Task { await environment.openInIDE.open(id, file: finding.path, line: finding.startLine) }
-                        },
-                        dismiss: { withAnimation(.snappy) { environment.aiReview.dismiss(finding) } }
-                    )
-                )
-                .padding(.vertical, 10)
-                .padding(.horizontal, 12)
-                .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
-            }
-        }
-        .animation(.snappy, value: environment.aiReview.selectedFindingID)
-    }
-
     var aiReadingOrder: [ReadingStep] {
         selection.flatMap { environment.aiReview.results[$0.id]?.readingOrder } ?? []
     }
 
-    private var selectedFinding: ReviewFinding? {
-        guard let id = environment.aiReview.selectedFindingID else { return nil }
-        return environment.aiReview.findings(for: selectedID).first { $0.id == id }
-    }
 }
 
 // MARK: - AI discussion
@@ -250,7 +206,7 @@ extension RootScreen {
     }
 
     /// Shows the chat with the cursor in its input, ready for the reviewer's (next) question.
-    private func openChat() {
+    func openChat() {
         environment.aiReview.tab = .chat
         isInspectorPresented = true
         environment.chat.requestInputFocus()
@@ -315,7 +271,9 @@ extension RootScreen {
                 case .nit: 0.25
                 }
             return LineHighlight(
-                path: finding.path, lines: finding.startLine...finding.endLine, intensity: intensity,
+                path: finding.path, lines: finding.startLine...finding.endLine,
+                // A done finding stays findable, barely tinted.
+                intensity: environment.aiReview.isDone(finding) ? 0.12 : intensity,
                 isSelected: finding.id == environment.aiReview.selectedFindingID, findingID: finding.id.uuidString)
         }
     }

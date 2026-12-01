@@ -152,6 +152,45 @@ public struct FindingsInspectorScreen: View {
         }
     }
 
+    /// One finding of the list: open as a row, done as one quiet line, the selected one expanded.
+    @ViewBuilder private func findingItem(_ finding: ReviewFinding) -> some View {
+        if model.selectedFindingID == finding.id {
+            FindingDetailView(
+                finding: finding,
+                actions: FindingActions(
+                    // Unanchored findings have no diff line a GitHub comment could attach to.
+                    turnIntoComment: finding.isAnchored
+                        ? turnIntoComment.map { action in { action(finding) } } : nil,
+                    done: { withAnimation(.snappy) { model.markDone(finding) } },
+                    dismiss: { withAnimation(.snappy) { model.dismiss(finding) } },
+                    isDone: model.isDone(finding),
+                    reopen: { withAnimation(.snappy) { model.reopen(finding) } }),
+                pullRequest: pullRequestLine
+            )
+            .onTapGesture { model.selectedFindingID = nil }
+            .id(finding.id)
+        } else if model.isDone(finding) {
+            // Done: one quiet line, still there to jump back to it.
+            DoneFindingLine(finding: finding) {
+                model.selectedFindingID = finding.id
+                jump(finding)
+            }
+            .id(finding.id)
+        } else {
+            FindingRowView(
+                finding: finding, isSelected: false, pullRequest: pullRequestLine,
+                done: { withAnimation(.snappy) { model.markDone(finding) } },
+                dismiss: { withAnimation(.snappy) { model.dismiss(finding) } }
+            )
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.selectedFindingID = finding.id
+                jump(finding)
+            }
+            .id(finding.id)
+        }
+    }
+
     @ViewBuilder private func findingsContent(for id: PullRequestID) -> some View {
         if model.results[id] == nil {
             noReviewYet(id, String(localized: "Findings appear here after an AI review."))
@@ -165,29 +204,9 @@ public struct FindingsInspectorScreen: View {
         if let overall = model.results[id]?.overall, !overall.isEmpty {
             OverallFindingsView(points: overall, pullRequest: pullRequestLine)
         }
-        ForEach(model.visibleFindings(for: id)) { finding in
-            if model.selectedFindingID == finding.id {
-                FindingDetailView(
-                    finding: finding,
-                    actions: FindingActions(
-                        // Unanchored findings have no diff line a GitHub comment could attach to.
-                        turnIntoComment: finding.isAnchored
-                            ? turnIntoComment.map { action in { action(finding) } } : nil,
-                        dismiss: { model.dismiss(finding) }),
-                    pullRequest: pullRequestLine
-                )
-                .onTapGesture { model.selectedFindingID = nil }
-                .id(finding.id)
-            } else {
-                FindingRowView(finding: finding, isSelected: false, pullRequest: pullRequestLine)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        model.selectedFindingID = finding.id
-                        jump(finding)
-                    }
-                    .id(finding.id)
-            }
-        }
+        findingProgress(for: id)
+        ForEach(model.listedFindings(for: id)) { finding in findingItem(finding) }
+        settledFindings(for: id)
         if let history = model.results[id]?.history, !history.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("History").aiFont(.caption, weight: .semibold).foregroundStyle(.secondary)

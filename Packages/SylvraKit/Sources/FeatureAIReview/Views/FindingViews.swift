@@ -7,6 +7,9 @@ struct FindingRowView: View {
     let isSelected: Bool
     /// Which pull request, for the copied text.
     var pullRequest: String?
+    /// Checks the finding off / dismisses it right from the list (`nil`: no buttons).
+    var done: (() -> Void)?
+    var dismiss: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -15,6 +18,20 @@ struct FindingRowView: View {
                 Text(finding.title).aiFont(.callout, weight: .semibold).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 CopyButton("Copy for an agent") { AIReviewClipboard.finding(finding, pullRequest: pullRequest) }
+                if let dismiss {
+                    Button(action: dismiss) { Image(systemName: "xmark.circle") }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                        .help("Dismiss: not worth acting on")
+                        .accessibilityLabel("Dismiss")
+                }
+                if let done {
+                    Button(action: done) { Image(systemName: "checkmark.circle") }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(SylvraColor.userAccentStart)
+                        .help("Done: handled, check it off")
+                        .accessibilityLabel("Done")
+                }
             }
             HStack(spacing: 4) {
                 Text(finding.location.description)
@@ -76,12 +93,10 @@ public struct FindingDetailView: View {
                     .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
             }
             HStack {
-                if let comment = actions.turnIntoComment {
-                    Button("Turn into comment", action: comment).buttonStyle(.borderedProminent)
-                }
+                if let comment = actions.turnIntoComment { Button("Turn into comment", action: comment) }
                 if let open = actions.openInIDE { Button("Open in IDE", action: open) }
                 Spacer()
-                Button("Dismiss", action: actions.dismiss).buttonStyle(.borderless)
+                FindingSettleButtons(actions: actions)
             }
             .controlSize(.small)
         }
@@ -97,16 +112,25 @@ public struct FindingActions {
     public var turnIntoComment: (() -> Void)?
     public var askInChat: (() -> Void)?
     public var openInIDE: (() -> Void)?
+    /// Checks the finding off: handled (looked at, commented on, fixed).
+    public var done: () -> Void
+    /// Not worth acting on.
     public var dismiss: () -> Void
+    /// The finding is done: the buttons offer *Reopen* instead of *Done*.
+    public var isDone: Bool
+    public var reopen: (() -> Void)?
 
     public init(
         turnIntoComment: (() -> Void)? = nil, askInChat: (() -> Void)? = nil, openInIDE: (() -> Void)? = nil,
-        dismiss: @escaping () -> Void
+        done: @escaping () -> Void, dismiss: @escaping () -> Void, isDone: Bool = false, reopen: (() -> Void)? = nil
     ) {
         self.turnIntoComment = turnIntoComment
         self.askInChat = askInChat
         self.openInIDE = openInIDE
+        self.done = done
         self.dismiss = dismiss
+        self.isDone = isDone
+        self.reopen = reopen
     }
 }
 

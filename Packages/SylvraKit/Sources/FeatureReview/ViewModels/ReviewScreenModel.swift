@@ -10,11 +10,14 @@ public struct CommentDraft: Equatable, Sendable {
     /// Text of the commented lines, used for *Insert suggestion*.
     public var lineText: String
     public var body: String = ""
+    /// Where the draft came from (e.g. an AI finding's ID), handed back once it is posted.
+    public var source: String?
 
-    public init(location: CodeLocation, lineText: String, body: String = "") {
+    public init(location: CodeLocation, lineText: String, body: String = "", source: String? = nil) {
         self.location = location
         self.lineText = lineText
         self.body = body
+        self.source = source
     }
 }
 
@@ -124,6 +127,9 @@ public final class ReviewScreenModel {
     public var rewriter: Rewriter?
     /// Hands the draft's lines and text to a private AI discussion (wired by the app).
     public var discussHandler: ((_ location: CodeLocation, _ code: String, _ question: String) -> Void)?
+    /// A draft went to GitHub — as part of the pending review or posted right away (wired by the app: a comment
+    /// made from an AI finding checks that finding off).
+    public var onDraftPosted: ((CommentDraft) -> Void)?
     /// A thread was resolved or reopened (wired by the app, so the Comments tab follows).
     public var onResolvedChange: ((_ threadID: String, _ isResolved: Bool) -> Void)?
     /// Asks the AI agent about a review thread (wired by the app; `nil` hides "Ask AI").
@@ -193,6 +199,7 @@ public final class ReviewScreenModel {
             guard self.pullRequestID == started else { return }
             self.snapshot?.threads.append(thread)
             self.draft = nil
+            self.onDraftPosted?(draft)
         }
     }
 
@@ -206,6 +213,7 @@ public final class ReviewScreenModel {
             try await self.service.postComment(pullRequestNodeID: nodeID, location: draft.location, body: draft.body)
             guard self.pullRequestID == started else { return }
             self.draft = nil
+            self.onDraftPosted?(draft)
             try await self.reload()
         }
     }

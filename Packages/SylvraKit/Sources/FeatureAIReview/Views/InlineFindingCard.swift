@@ -42,17 +42,13 @@ public struct InlineFindingCard: View {
                 SuggestionMiniDiff(original: originalLines, suggestion: suggestion)
             }
             HStack(spacing: 8) {
-                if let comment = actions.turnIntoComment {
-                    Button("Turn into comment", action: comment)
-                        .buttonStyle(.borderedProminent)
-                        .tint(SylvraColor.brandPrimary)
-                }
+                if let comment = actions.turnIntoComment { Button("Turn into comment", action: comment) }
                 if let ask = actions.askInChat { Button("Ask in chat", action: ask) }
                 if let open = actions.openInIDE {
                     Button(ideName.map { "Open in \($0)" } ?? "Open in IDE", action: open)
                 }
                 Spacer(minLength: 0)
-                Button("Dismiss", action: actions.dismiss).buttonStyle(.borderless).foregroundStyle(.secondary)
+                FindingSettleButtons(actions: actions)
             }
             .controlSize(.small)
         }

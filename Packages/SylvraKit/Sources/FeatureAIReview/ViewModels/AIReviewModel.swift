@@ -67,7 +67,10 @@ public final class AIReviewModel {
         tab = .patterns
         findingRequest = UUID()
     }
-    public private(set) var dismissed: Set<UUID> = []
+    /// Findings the reviewer handled (done or dismissed); the rest are still to do. Persisted.
+    public internal(set) var findingStatuses: [UUID: FindingStatus] = [:] {
+        didSet { saveFindingStatuses() }
+    }
     /// Called when a review finished with a result (wired by the app, e.g. to derive follow-ups).
     public var onFinished: (@MainActor (PullRequestID) -> Void)?
     /// The pull request's head commit right now (wired by the app), to tell whether a review is outdated.
@@ -104,6 +107,7 @@ public final class AIReviewModel {
         defaultSettings =
             Self.load(ReviewSettings.self, key: Self.defaultSettingsKey, from: defaults) ?? ReviewSettings()
         overrides = Self.load([String: ReviewSettings].self, key: "aiReview.overrides", from: defaults) ?? [:]
+        findingStatuses = Self.loadFindingStatuses(from: defaults, keeping: results)
     }
 
     public var providerName: String { engine.providerName }
@@ -247,9 +251,10 @@ public final class AIReviewModel {
 
     // MARK: Findings
 
+    /// The findings still to do (neither done nor dismissed).
     public func visibleFindings(for id: PullRequestID?) -> [ReviewFinding] {
         guard let id else { return [] }
-        return (results[id]?.findings ?? []).filter { !dismissed.contains($0.id) }
+        return (results[id]?.findings ?? []).filter { findingStatuses[$0.id] == nil }
     }
 
     /// Selects the next / previous finding (`J` / `K`) and returns it.
@@ -263,18 +268,13 @@ public final class AIReviewModel {
         return finding
     }
 
-    public func dismiss(_ finding: ReviewFinding) {
-        dismissed.insert(finding.id)
-        if selectedFindingID == finding.id { selectedFindingID = nil }
-    }
-
-    /// Anchored, not dismissed findings (for diff highlights).
+    /// Anchored, not dismissed findings — done ones included (for the diff).
     public func findings(for id: PullRequestID?) -> [ReviewFinding] {
-        visibleFindings(for: id).filter(\.isAnchored)
+        listedFindings(for: id).filter(\.isAnchored)
     }
 
     public func findings(in path: String, for id: PullRequestID?) -> [ReviewFinding] {
-        visibleFindings(for: id).filter { $0.path == path && $0.isAnchored }
+        listedFindings(for: id).filter { $0.path == path && $0.isAnchored }
     }
 
     /// Puts a result in place (tests).
@@ -282,11 +282,11 @@ public final class AIReviewModel {
 
     // MARK: Persistence helpers
 
-    private func save(_ value: some Encodable, key: String) {
+    func save(_ value: some Encodable, key: String) {
         defaults.set(try? JSONEncoder().encode(value), forKey: key)
     }
 
-    private static func load<Value: Decodable>(_ type: Value.Type, key: String, from defaults: UserDefaults) -> Value? {
+    static func load<Value: Decodable>(_ type: Value.Type, key: String, from defaults: UserDefaults) -> Value? {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 

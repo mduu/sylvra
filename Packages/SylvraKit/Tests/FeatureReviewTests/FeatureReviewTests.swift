@@ -116,10 +116,13 @@ struct ReviewScreenModelTests {
         model.startComment(at: location, lineText: "    func export() {")
         #expect(model.isDraftAnchored(at: location))
         model.draft?.body = "Nit"
+        model.draft?.source = "finding-1"
+        var posted: [String?] = []
+        model.onDraftPosted = { posted.append($0.source) }
         model.insertSuggestion()
         #expect(model.draft?.body == "Nit\n\n```suggestion\n    func export() {\n```\n")
         await model.addDraftToReview()
-        #expect(model.draft == nil)
+        #expect(model.draft == nil && posted == ["finding-1"])
         #expect(model.pendingCount == 2)
         #expect(model.threads(at: location).first?.comments.first?.isPending == true)
     }
