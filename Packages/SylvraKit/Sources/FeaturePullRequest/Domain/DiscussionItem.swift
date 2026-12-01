@@ -91,6 +91,23 @@ public enum DiscussionFilter: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    public var symbol: String {
+        switch self {
+        case .conversation: "bubble.left.and.bubble.right"
+        case .code: "chevron.left.forwardslash.chevron.right"
+        case .open: "circle.dashed"
+        }
+    }
+
+    /// The section's badge: comments, replies included, so Conversation and Code add up to the Comments tab's
+    /// count; for Unresolved the threads still to settle.
+    public func count(in items: [DiscussionItem]) -> Int {
+        switch self {
+        case .conversation, .code: apply(items).reduce(0) { $0 + $1.commentCount }
+        case .open: apply(items).count
+        }
+    }
+
     /// Matching items in the section's order.
     public func apply(_ items: [DiscussionItem]) -> [DiscussionItem] {
         switch self {

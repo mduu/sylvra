@@ -119,12 +119,13 @@ public struct PullRequestScreen<Files: View, OverviewTop: View, Summary: View, C
         case .commits:
             commitList(detail)
         case .comments:
-            Picker("Show", selection: $model.discussionFilter) {
-                ForEach(DiscussionFilter.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
+            SectionTabBar(
+                items: DiscussionFilter.allCases.map { filter in
+                    SectionTabItem(
+                        tab: filter, title: filter.title, symbol: filter.symbol,
+                        count: filter.count(in: detail.discussion))
+                },
+                selection: $model.discussionFilter)
             if model.discussionFilter == .conversation, Conversation.self != EmptyView.self {
                 conversation
             } else {

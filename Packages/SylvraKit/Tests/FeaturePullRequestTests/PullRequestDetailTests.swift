@@ -168,3 +168,26 @@ struct PullRequestScreenModelTests {
         #expect(model.detail?.discussion.first { $0.id == "t1" }?.isResolved == false)
     }
 }
+
+struct DiscussionFilterCountTests {
+    @Test func countsCommentsPerSectionAndUnresolvedThreads() {
+        let author = UserRef(login: "octocat")
+        let reply = DiscussionItem.Reply(author: author, body: "Done", date: .now)
+        let items = [
+            DiscussionItem(id: "1", place: .conversation, author: author, body: "LGTM", date: .now),
+            DiscussionItem(id: "2", place: .review, author: author, body: "Some notes", date: .now),
+            DiscussionItem(
+                id: "3", place: .code(path: "A.swift", line: 1, isResolved: false), author: author, body: "Why?",
+                date: .now, replies: [reply, reply]),
+            DiscussionItem(
+                id: "4", place: .code(path: "B.swift", line: 2, isResolved: true), author: author, body: "Typo",
+                date: .now, replies: [reply]),
+        ]
+        #expect(DiscussionFilter.conversation.count(in: items) == 2)
+        #expect(DiscussionFilter.code.count(in: items) == 5)
+        #expect(DiscussionFilter.open.count(in: items) == 1)
+        let sections =
+            DiscussionFilter.conversation.count(in: items) + DiscussionFilter.code.count(in: items)
+        #expect(sections == items.reduce(0) { $0 + $1.commentCount })
+    }
+}
