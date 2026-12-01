@@ -86,3 +86,39 @@ struct DismissedFindingRow: View {
         .padding(.vertical, 4)
     }
 }
+
+/// The review says another round would hardly find more than small points (pure): good or excellent, and no
+/// critical or major finding left to do. Marked with the AI accent — it is the AI's verdict.
+struct ReadyToMergeView: View {
+    /// Findings still to do (minor points and nits).
+    let openFindings: Int
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "checkmark.seal.fill").foregroundStyle(AIAccent.border)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Ready to merge").aiFont(.callout, weight: .semibold)
+                Text(
+                    openFindings == 0
+                        ? "Nothing left to do. Another AI review would mostly find more small points."
+                        : "Only small points left. Another AI review would mostly find more of them."
+                )
+                .aiFont(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .aiOutline(cornerRadius: 10)
+    }
+}
+
+#Preview("Ready to merge") {
+    VStack(spacing: 12) {
+        ReadyToMergeView(openFindings: 0)
+        ReadyToMergeView(openFindings: 3)
+    }
+    .padding()
+    .frame(width: 340)
+}

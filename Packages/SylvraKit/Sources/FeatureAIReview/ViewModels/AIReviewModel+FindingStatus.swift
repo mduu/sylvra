@@ -52,10 +52,31 @@ extension AIReviewModel {
         findingStatuses[finding.id] = nil
     }
 
-    /// How many of the review's findings are handled, of all.
+    /// How many of the review's findings are handled, of all (late small finds count once handled).
     public func findingProgress(for id: PullRequestID?) -> (settled: Int, total: Int) {
         guard let id, let findings = results[id]?.findings else { return (0, 0) }
-        return (findings.filter { findingStatuses[$0.id] != nil }.count, findings.count)
+        let counted = findings.filter { !isQuiet($0) }
+        return (counted.filter { findingStatuses[$0.id] != nil }.count, counted.count)
+    }
+
+    /// A late small find still to do: listed collapsed and only tinted in the diff (see `PreviousRound`).
+    public func isQuiet(_ finding: ReviewFinding) -> Bool {
+        finding.isLateSmallFind && findingStatuses[finding.id] == nil
+    }
+
+    /// The late small finds still to do, in the review's order.
+    public func quietFindings(for id: PullRequestID?) -> [ReviewFinding] {
+        guard let id else { return [] }
+        return (results[id]?.findings ?? []).filter(isQuiet)
+    }
+
+    /// Another round would hardly find more than small points: the review calls it good or excellent, all its
+    /// agents answered, it is about the current commit, and no critical or major finding is still to do.
+    public func isReadyToMerge(_ id: PullRequestID?) -> Bool {
+        guard let id, let result = results[id], let level = result.mergeability?.level,
+            level == .excellent || level == .good, result.isIncomplete != true, !isOutdated(id)
+        else { return false }
+        return !visibleFindings(for: id).contains { $0.severity <= .major }
     }
 
     func saveFindingStatuses() {

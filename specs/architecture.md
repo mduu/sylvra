@@ -256,6 +256,20 @@ A `ReviewRequest` contains:
 - the pull request's **other files** (path and size) when it is sharded, so each agent can judge the change as a whole,
 - review rules beyond correctness: **code comments** only where the intent is not evident from the code, and then as short as possible (restating or wordy comments are `style` findings); the **whole pull request** — could it be much more compact or simpler, is it too much code, is it scattered over more places than needed (`overall`); every **pattern** cites one to three evidence locations,
 - selected model and effort, the **agent language** (see §8.6) and the required output schema.
+- the **previous review round**, when the pull request was reviewed before (`PreviousRound`): the earlier findings of the shard's files with what the reviewer made of them, and the lines changed since (from the diff between the two reviewed head commits; added lines and the lines around removed ones). The `sylvra` command line tool has no previous round. The rules in the prompt:
+  - `dismissed`: not to be reported again, also not reworded;
+  - `done`: only if the problem is still there;
+  - `open`: again if it still applies, with the same title;
+  - new findings on code unchanged since then need severity `major` or higher; real bugs are never held back.
+
+  Each finding of the new round is then marked deterministically whether its lines changed since (`isOnUnchangedCode`); minor points and nits on unchanged code are *late small finds* (see `specs/ux.md`). Edge cases:
+  - a finding the previous round already had, open or done, is reported again on purpose and never a late find — same file and title, or overlapping lines of the same category while the file is unchanged (only then do line numbers compare); a late small find still open stays one;
+  - what reviewers settled (done, dismissed) is carried from round to round with the result (`settledEarlier`, at most 200), so a point dismissed in round 1 doesn't come back in round 3;
+  - running again on the same commit (another model, more effort) is a deliberate second look: no higher bar, nothing marked; likewise when the changes are unknown (the old commit is gone after a force push, logged) or the previous round was incomplete (files a failed agent never reviewed aren't "unchanged"), where only the status rules apply;
+  - the previous findings carry the earlier version's line numbers; the prompt says so and to match by title;
+  - at most 60 previous findings per shard, the dismissed and done ones first (they are what must not come back);
+  - a review whose agents partly failed is marked `isIncomplete`; it never says *Ready to merge*;
+  - in the demo (`--demo`) the changes between commits are unknown: its fixed diff would mark the demo findings at random.
 
 ### 8.4 Structured output
 

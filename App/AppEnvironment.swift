@@ -125,6 +125,7 @@ final class AppEnvironment {
             engine: ReviewEngine(provider: agent),
             files: { id in ReviewableFiles.make(from: try await diffLoader.loadDiff(for: id).files) },
             workspace: { id in try await checkout?.prepareWorktree(for: id, purpose: .agent) },
+            changes: isDemo ? nil : Self.reviewChanges(diffLoader),
             cache: isDemo ? nil : JSONCache()
         )
         let reviews = aiReview
@@ -305,5 +306,13 @@ extension AppEnvironment {
         review.onDraftPosted = { draft in
             if let finding = draft.source.flatMap(UUID.init(uuidString:)) { aiReview.markDone(findingID: finding) }
         }
+    }
+}
+
+extension AppEnvironment {
+    /// What changed between two reviewed commits, for the AI review's next round. Not in the demo: its diff
+    /// between commits is fixed and would mark the demo findings at random.
+    fileprivate static func reviewChanges(_ loader: any DiffLoading) -> AIReviewModel.ChangesProvider {
+        { id, base, head in ReviewableFiles.make(from: try await loader.loadDiff(for: id, from: base, to: head)) }
     }
 }

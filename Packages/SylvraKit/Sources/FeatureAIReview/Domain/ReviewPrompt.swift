@@ -16,6 +16,8 @@ public struct ReviewRequest: Sendable {
     public var otherFiles: [String] = []
     /// Points the author asks the reviewers to pay particular attention to (on top of the usual review).
     public var hints: [String] = []
+    /// The review before this one, so this round doesn't repeat it.
+    public var previousRound: PreviousRound?
 
     public init(
         pullRequestTitle: String, pullRequestBody: String, shard: ShardPlanner.Shard,
@@ -110,6 +112,7 @@ public struct ReviewRequest: Sendable {
             """)
         parts.append("## Pull request\n\nTitle: \(pullRequestTitle)\n\n\(pullRequestBody.prefix(4000))")
         if !hints.isEmpty { parts.append(Self.hintsSection(hints)) }
+        if let section = previousRound?.promptSection(for: shard.files.map(\.path)) { parts.append(section) }
         if !repositoryContext.isEmpty {
             let documents = repositoryContext.map { "### \($0.path)\n\n\($0.content)" }.joined(separator: "\n\n")
             parts.append("## Repository guidelines (AGENTS.md, CLAUDE.md, specs, …)\n\n\(documents)")

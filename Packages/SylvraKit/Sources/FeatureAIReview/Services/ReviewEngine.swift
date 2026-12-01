@@ -55,6 +55,8 @@ public struct ReviewEngine: Sendable {
         public var workingDirectory: URL?
         /// Points the author asks the reviewers to pay particular attention to.
         public var hints: [String]
+        /// The review before this one of the same pull request (`nil`: the first).
+        public var previousRound: PreviousRound?
 
         public init(
             files: [ReviewableFile], title: String, body: String, context: [ContextDocument] = [],
@@ -106,6 +108,7 @@ public struct ReviewEngine: Sendable {
                         workingDirectory: workingDirectory)
                     request.otherFiles = Self.otherFiles(files, outside: job.shard)
                     request.hints = input.hints
+                    request.previousRound = input.previousRound
                     do {
                         let output = try await provider.review(request)
                         await progress(Progress(id: job.id, title: label, state: .done, tokens: output.tokens))
@@ -124,7 +127,8 @@ public struct ReviewEngine: Sendable {
         }
         var merged = ReviewMerger.merge(outputs, files: files)
         merged.hints = ReviewMerger.hintAnswers(input.hints, outputs: outputs)
-        return await consolidate(merged, outputs: outputs, models: models, settings: settings, progress: progress)
+        let result = await consolidate(merged, outputs: outputs, models: models, settings: settings, progress: progress)
+        return input.previousRound?.marking(result) ?? result
     }
 
     /// Several models phrase the same problem differently: one more call groups what the merger missed.

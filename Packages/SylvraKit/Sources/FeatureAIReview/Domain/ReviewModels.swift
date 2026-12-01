@@ -59,6 +59,8 @@ public struct ReviewFinding: Identifiable, Hashable, Sendable, Codable {
     public var sources: [AgentSource]
     /// `false` when the location could not be matched to the diff.
     public var isAnchored: Bool
+    /// Whether its lines are unchanged since the previous review round (`nil`: first round, or unknown).
+    public var isOnUnchangedCode: Bool?
 
     public init(
         id: UUID = UUID(), path: String, startLine: Int, endLine: Int, severity: FindingSeverity, category: String,
@@ -170,6 +172,12 @@ public struct ReviewResult: Hashable, Sendable, Codable {
     public var duration: TimeInterval?
     /// Tokens its agents used (`nil`: unknown).
     public var tokens: TokenUsage?
+    /// Which review of the pull request this is: 2 and up knew the previous round (`nil`: the first).
+    public var round: Int?
+    /// Some of its agents failed: files may not have been reviewed (`nil` for older reviews).
+    public var isIncomplete: Bool?
+    /// What earlier rounds' reviewers settled, passed on to the next round (see `PreviousRound`).
+    public var settledEarlier: [SettledFinding] = []
 
     public init(
         summary: String = "", findings: [ReviewFinding] = [], patterns: [PatternFinding] = [], history: [String] = [],
@@ -185,7 +193,7 @@ public struct ReviewResult: Hashable, Sendable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case summary, findings, patterns, overall, history, readingOrder, headSHA, reviewedAt, risk, hints
-        case duration, tokens, mergeability, slop, knowledge
+        case duration, tokens, mergeability, slop, knowledge, round, isIncomplete, settledEarlier
     }
 
     // Results cached before reading orders (or head commits) were recorded decode without them.
@@ -206,6 +214,9 @@ public struct ReviewResult: Hashable, Sendable, Codable {
         hints = try container.decodeIfPresent([HintAnswer].self, forKey: .hints) ?? []
         duration = try container.decodeIfPresent(TimeInterval.self, forKey: .duration)
         tokens = try container.decodeIfPresent(TokenUsage.self, forKey: .tokens)
+        round = try container.decodeIfPresent(Int.self, forKey: .round)
+        isIncomplete = try container.decodeIfPresent(Bool.self, forKey: .isIncomplete)
+        settledEarlier = try container.decodeIfPresent([SettledFinding].self, forKey: .settledEarlier) ?? []
     }
 }
 

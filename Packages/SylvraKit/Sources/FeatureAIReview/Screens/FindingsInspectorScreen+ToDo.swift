@@ -23,6 +23,38 @@ extension FindingsInspectorScreen {
         }
     }
 
+    /// Small points a later round found on code that hasn't changed since the previous one: collapsed, so they
+    /// don't keep the list from getting done; opened when one of them is selected (e.g. clicked in the diff).
+    @ViewBuilder func quietFindings(for id: PullRequestID) -> some View {
+        let quiet = model.quietFindings(for: id)
+        if !quiet.isEmpty {
+            DisclosureGroup(
+                isExpanded: Binding(
+                    get: { showsQuietFindings || quiet.contains { $0.id == model.selectedFindingID } },
+                    set: { isExpanded in
+                        showsQuietFindings = isExpanded
+                        // Folding it up also lets go of a selected finding inside, which would keep it open.
+                        if !isExpanded, quiet.contains(where: { $0.id == model.selectedFindingID }) {
+                            model.selectedFindingID = nil
+                        }
+                    })
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(quiet) { finding in findingItem(finding) }
+                }
+                .padding(.top, 6)
+            } label: {
+                Text("^[\(quiet.count) small point](inflect: true) on unchanged code")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .help(
+                        "Minor points and nits this round found on code that hasn't changed since the previous "
+                            + "review — they could have been reported back then.")
+            }
+            .padding(.horizontal, 2)
+        }
+    }
+
     /// Dismissed findings, collapsed below the list; each can be reopened.
     @ViewBuilder func settledFindings(for id: PullRequestID) -> some View {
         let dismissed = model.dismissedFindings(for: id)

@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import Observation
 import Platform
 import SylvraCore
@@ -23,6 +24,9 @@ public final class AIReviewModel {
     public typealias FilesProvider = @Sendable (PullRequestID) async throws -> [ReviewableFile]
     /// Prepares a checkout the agent may read — provided by the app; `nil` = no checkout.
     public typealias WorkspaceProvider = @Sendable (PullRequestID) async throws -> URL?
+    /// The files changed between two commits of a PR (from, to) — provided by the app; tells a new round which
+    /// lines changed since the previous one.
+    public typealias ChangesProvider = @Sendable (PullRequestID, String, String) async throws -> [ReviewableFile]
 
     public private(set) var results: [PullRequestID: ReviewResult] = [:]
     public private(set) var progress: [ReviewEngine.Progress] = []
@@ -87,14 +91,17 @@ public final class AIReviewModel {
     private let engine: ReviewEngine
     private let files: FilesProvider
     private let workspace: WorkspaceProvider
+    private let changes: ChangesProvider?
     private let defaults: UserDefaults
     private var overrides: [String: ReviewSettings]
     private let cache: JSONCache?
+    private static let logger = SylvraLog.logger("ai-review")
 
     public init(
         engine: ReviewEngine, files: @escaping FilesProvider, workspace: @escaping WorkspaceProvider,
-        defaults: UserDefaults = .standard, cache: JSONCache? = nil
+        changes: ChangesProvider? = nil, defaults: UserDefaults = .standard, cache: JSONCache? = nil
     ) {
+        self.changes = changes
         self.cache = cache
         if let saved = cache?.load([String: ReviewResult].self, key: "ai-review-results") {
             results = Dictionary(
@@ -150,7 +157,9 @@ public final class AIReviewModel {
         // only come back if the run fails or is cancelled.
         let previous = results.removeValue(forKey: id)
         selectedFindingID = nil
-        let task = Task { await perform(id, title: title, body: body) }
+        // What the reviewer made of the previous round's findings, so the new round doesn't repeat them.
+        let prior = previous.map { ($0, PreviousRound.items(of: $0, statuses: findingStatuses)) }
+        let task = Task { await perform(id, title: title, body: body, previous: prior) }
         runTask = task
         await task.value
         // A replacing run may have started meanwhile (see `replaceRunningReview`).
@@ -181,7 +190,9 @@ public final class AIReviewModel {
         agentProgress.count { $0.state != .queued && $0.state != .running }
     }
 
-    private func perform(_ id: PullRequestID, title: String, body: String) async {
+    private func perform(
+        _ id: PullRequestID, title: String, body: String, previous: (ReviewResult, [PreviousRound.Item])?
+    ) async {
         let headSHA = currentHeadSHA(id)
         defer { preparation = nil }
         do {
@@ -200,9 +211,10 @@ public final class AIReviewModel {
             preparation = String(localized: "Reading the project's guidelines…")
             let root = directory
             let context = await Task.detached { root.map { RepoContextDiscovery().documents(in: $0) } ?? [] }.value
-            let input = ReviewEngine.Input(
+            var input = ReviewEngine.Input(
                 files: reviewable, title: title, body: body, context: context, history: [], settings: settings(for: id),
                 workingDirectory: directory)
+            input.previousRound = await previousRound(id, previous, head: headSHA)
             preparation = nil
             let result = await engine.run(input) { [weak self] update in
                 self?.apply(update)
@@ -216,16 +228,42 @@ public final class AIReviewModel {
             reviewed.reviewedAt = .now
             reviewed.duration = runStartedAt.map { Date.now.timeIntervalSince($0) }
             reviewed.tokens = TokenUsage.sum(progress.map(\.tokens))
+            let agents = agentProgress
+            let failures = agents.filter { if case .failed = $0.state { true } else { false } }
+            reviewed.isIncomplete = !failures.isEmpty
             results[id] = reviewed
             cache?.saveInBackground(
                 Dictionary(uniqueKeysWithValues: results.map { ($0.key.description, $0.value) }),
                 key: "ai-review-results")
-            let agents = agentProgress
-            let failures = agents.filter { if case .failed = $0.state { true } else { false } }
             runState = failures.count == agents.count && !agents.isEmpty ? .failed(Self.failureText(failures)) : .done
             if runState == .done { onFinished?(id) }
         } catch {
             runState = .failed(error.localizedDescription)
+        }
+    }
+
+    /// What the new round learns from the previous one (`nil`: the first review).
+    private func previousRound(
+        _ id: PullRequestID, _ previous: (ReviewResult, [PreviousRound.Item])?, head: String?
+    ) async -> PreviousRound? {
+        guard let (result, items) = previous else { return nil }
+        // Files a failed agent never reviewed aren't "unchanged since the review": no higher bar then.
+        let changed = result.isIncomplete == true ? nil : await changedLines(id, from: result.headSHA, to: head)
+        return PreviousRound(number: result.round ?? 1, items: items, changedLines: changed)
+    }
+
+    /// Lines changed since the previous round's commit, by path (`nil`: unknown, e.g. after a force push). On the
+    /// same commit also `nil`: running again there (another model, more effort) is a deliberate second look.
+    private func changedLines(_ id: PullRequestID, from base: String?, to head: String?) async -> [String: Set<Int>]? {
+        guard let base, let head, base != head, let changes else { return nil }
+        do {
+            let files = try await changes(id, base, head)
+            return Dictionary(
+                files.map { ($0.path, PreviousRound.touchedLines($0)) }, uniquingKeysWith: { $0.union($1) })
+        } catch {
+            Self.logger.notice(
+                "Changes since the previous review unknown: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 
@@ -251,10 +289,10 @@ public final class AIReviewModel {
 
     // MARK: Findings
 
-    /// The findings still to do (neither done nor dismissed).
+    /// The findings still to do (neither done nor dismissed), without the late small finds shown collapsed.
     public func visibleFindings(for id: PullRequestID?) -> [ReviewFinding] {
         guard let id else { return [] }
-        return (results[id]?.findings ?? []).filter { findingStatuses[$0.id] == nil }
+        return (results[id]?.findings ?? []).filter { findingStatuses[$0.id] == nil && !$0.isLateSmallFind }
     }
 
     /// Selects the next / previous finding (`J` / `K`) and returns it.

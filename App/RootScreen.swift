@@ -272,8 +272,9 @@ extension RootScreen {
                 }
             return LineHighlight(
                 path: finding.path, lines: finding.startLine...finding.endLine,
-                // A done finding stays findable, barely tinted.
-                intensity: environment.aiReview.isDone(finding) ? 0.12 : intensity,
+                // A done finding, or a late small find, stays findable, barely tinted.
+                intensity: environment.aiReview.isDone(finding) || environment.aiReview.isQuiet(finding)
+                    ? 0.12 : intensity,
                 isSelected: finding.id == environment.aiReview.selectedFindingID, findingID: finding.id.uuidString)
         }
     }

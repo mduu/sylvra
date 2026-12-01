@@ -18,6 +18,8 @@ public struct FindingsInspectorScreen: View {
     private let followUps: InspectorExtraTab?
     /// The scroll view shows its end (chat: the "scroll to bottom" button hides).
     @State var isScrolledToBottom = true
+    /// The late small finds of a later round are expanded.
+    @State var showsQuietFindings = false
 
     /// - Parameters:
     ///   - jump: shows the finding's location in the diff (wired by the app).
@@ -153,7 +155,7 @@ public struct FindingsInspectorScreen: View {
     }
 
     /// One finding of the list: open as a row, done as one quiet line, the selected one expanded.
-    @ViewBuilder private func findingItem(_ finding: ReviewFinding) -> some View {
+    @ViewBuilder func findingItem(_ finding: ReviewFinding) -> some View {
         if model.selectedFindingID == finding.id {
             FindingDetailView(
                 finding: finding,
@@ -204,8 +206,13 @@ public struct FindingsInspectorScreen: View {
         if let overall = model.results[id]?.overall, !overall.isEmpty {
             OverallFindingsView(points: overall, pullRequest: pullRequestLine)
         }
+        if model.isReadyToMerge(id) {
+            ReadyToMergeView(
+                openFindings: model.visibleFindings(for: id).count + model.quietFindings(for: id).count)
+        }
         findingProgress(for: id)
-        ForEach(model.listedFindings(for: id)) { finding in findingItem(finding) }
+        ForEach(model.listedFindings(for: id).filter { !model.isQuiet($0) }) { finding in findingItem(finding) }
+        quietFindings(for: id)
         settledFindings(for: id)
         if let history = model.results[id]?.history, !history.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
@@ -221,15 +228,6 @@ public struct FindingsInspectorScreen: View {
     /// The pull request in copied text.
     private var pullRequestLine: String? {
         AIReviewClipboard.pullRequestLine(pullRequest?.id, title: pullRequest?.title)
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "sparkles").aiFont(.largeTitle).foregroundStyle(AIAccent.border)
-            Text("Select a pull request").aiFont(.headline)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 40)
     }
 
     /// Findings and patterns before the first review (the run control is in the header).
@@ -273,8 +271,19 @@ public struct FindingsInspectorScreen: View {
     private func run(_ pullRequest: PullRequestSummary) {
         Task { await model.run(pullRequest.id, title: pullRequest.title, body: prBody) }
     }
+}
 
-    private func chip(_ text: String) -> some View {
+extension FindingsInspectorScreen {
+    fileprivate var emptyState: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "sparkles").aiFont(.largeTitle).foregroundStyle(AIAccent.border)
+            Text("Select a pull request").aiFont(.headline)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 40)
+    }
+
+    fileprivate func chip(_ text: String) -> some View {
         Text(text)
             .aiFont(.caption)
             .padding(.horizontal, 7)
@@ -282,9 +291,7 @@ public struct FindingsInspectorScreen: View {
             .background(SylvraColor.brandPrimary.opacity(0.14), in: Capsule())
             .foregroundStyle(SylvraColor.brandPrimary)
     }
-}
 
-extension FindingsInspectorScreen {
     /// Same look as the pull request column's tabs: symbols, counts, narrowing to symbols.
     private func tabItems(for id: PullRequestID) -> [SectionTabItem<AIReviewModel.Tab>] {
         var items = [
