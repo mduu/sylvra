@@ -144,8 +144,7 @@ struct ConversationComposerView: View {
                         }
                 }
             }
-            .background(.background, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+            .userInputField(isFocused: isFocused)
             .disabled(rewritingStyle != nil)
             .overlay {
                 if let rewritingStyle {

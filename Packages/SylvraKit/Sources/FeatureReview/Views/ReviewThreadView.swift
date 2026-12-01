@@ -94,8 +94,11 @@ struct ReviewThreadView: View {
         VStack(alignment: .leading, spacing: 8) {
             if thread.viewerCanReply {
                 TextField("Reply…", text: $replyText, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
                     .lineLimit(1...8)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .userInputField()
                     .onSubmit(actions.reply)
             }
             HStack {
@@ -196,8 +199,7 @@ struct ReviewCommentView: View {
                 .frame(minHeight: 60, maxHeight: 200)
                 .scrollContentBackground(.hidden)
                 .padding(4)
-                .background(.background, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                .userInputField()
             HStack {
                 Button("Cancel") { actions.cancelEditing(comment) }
                 Button("Save") { actions.saveEdit(comment) }

@@ -56,6 +56,11 @@ public enum SylvraColor {
     /// Removed lines (soft coral).
     public static let diffRemoved = dynamic(light: 0xD8435E, dark: 0xF2738A)
 
+    /// What the user writes (questions, comments, inputs): start of the user accent (green), see `UserAccent`.
+    public static let userAccentStart = dynamic(light: 0x2BB673, dark: 0x5ED89A)
+    /// End of the user accent (turquoise).
+    public static let userAccentEnd = dynamic(light: 0x17A2B8, dark: 0x4CC9D9)
+
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(
             nsColor: NSColor(name: nil) { appearance in

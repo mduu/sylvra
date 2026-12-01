@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 /// The user's notes on a repository's monitoring, passed to the agent with every check (container: saves on
@@ -23,8 +24,10 @@ struct MonitoringNotesSheet: View {
             .fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $notes)
                 .font(.body.monospaced())
+                .scrollContentBackground(.hidden)
+                .padding(4)
                 .frame(minHeight: 140)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                .userInputField()
             Text(verbatim: "Datadog: service:billing-api, env:dev | env:test | env:prod. Errors: status:error.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)

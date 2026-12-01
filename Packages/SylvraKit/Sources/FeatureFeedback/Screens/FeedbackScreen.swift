@@ -76,13 +76,18 @@ struct FeedbackFormView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             TextField("Title", text: $draft.title, prompt: Text("In one sentence"))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .userInputField()
             VStack(alignment: .leading, spacing: 4) {
                 Text(detailsHint).font(.caption).foregroundStyle(.secondary)
                 TextEditor(text: $draft.details)
                     .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .padding(4)
                     .frame(height: 130)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                    .userInputField()
             }
             attachments
             if let failure {

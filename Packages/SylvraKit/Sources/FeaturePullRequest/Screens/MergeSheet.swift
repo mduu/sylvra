@@ -93,11 +93,16 @@ struct MergeSheetView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Commit message").font(.callout.weight(.medium))
             TextField("Title", text: $message.headline, prompt: Text("GitHub's default title"))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .userInputField()
             TextEditor(text: $message.body)
                 .font(.body.monospaced())
+                .scrollContentBackground(.hidden)
+                .padding(4)
                 .frame(height: 140)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                .userInputField()
         }
     }
 

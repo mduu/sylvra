@@ -91,8 +91,7 @@ struct CommentComposerView: View {
                 }
             }
             .frame(minHeight: 80, maxHeight: 220)
-            .background(.background, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+            .userInputField(isFocused: isFocused)
             .disabled(isRewriting)
             .overlay {
                 if let rewritingStyle {

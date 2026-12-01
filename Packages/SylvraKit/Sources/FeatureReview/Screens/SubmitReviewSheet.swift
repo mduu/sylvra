@@ -22,8 +22,7 @@ public struct SubmitReviewSheet: View {
                     .scrollContentBackground(.hidden)
                     .padding(4)
                     .frame(height: 110)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                    .userInputField()
             }
 
             Picker("Event", selection: $model.submitEvent) {

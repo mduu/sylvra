@@ -249,9 +249,11 @@ extension RootScreen {
         Task { await environment.chat.send(question, for: id) }
     }
 
+    /// Shows the chat with the cursor in its input, ready for the reviewer's (next) question.
     private func openChat() {
         environment.aiReview.tab = .chat
         isInspectorPresented = true
+        environment.chat.requestInputFocus()
     }
 
     /// Composer → private AI discussion about the selected lines.

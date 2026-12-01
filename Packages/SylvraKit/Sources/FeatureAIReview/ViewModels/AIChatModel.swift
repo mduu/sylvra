@@ -160,6 +160,7 @@ public final class AIChatModel {
     public func ask(aboutFinding title: String, for id: PullRequestID) {
         context.finding = title
         if activeChat(for: id)?.finding != title { newChat(for: id, finding: title) }
+        requestInputFocus()
     }
 
     private func update(_ chat: Chat, in id: PullRequestID) {
@@ -257,6 +258,11 @@ public final class AIChatModel {
 
     /// Bumped to put the cursor into the chat's input (e.g. after *Ask AI* on selected code).
     public private(set) var inputFocusRequest = 0
+
+    /// Puts the cursor into the chat's input, ready for the reviewer's (next) question.
+    public func requestInputFocus() {
+        inputFocusRequest += 1
+    }
 
     /// *Ask AI* on code selected in the diff: the code becomes the chat's context and the reviewer writes the
     /// question; nothing is sent yet. Other code than the current chat's gets a new chat.

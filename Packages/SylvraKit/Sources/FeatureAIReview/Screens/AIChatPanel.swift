@@ -46,9 +46,12 @@ public struct AIChatPanel: View {
             contextChips
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("Ask about this pull request…", text: $model.draft, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
                     .lineLimit(1...5)
                     .focused($isInputFocused)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .userInputField(cornerRadius: 10, isFocused: isInputFocused)
                     .onSubmit(send)
                     // ⇧↩ (like ⌥↩) starts a new line; ↩ sends.
                     .onKeyPress(.return, phases: .down) { press in
@@ -59,7 +62,7 @@ public struct AIChatPanel: View {
                     }
                     .onChange(of: model.inputFocusRequest, initial: true) { old, new in
                         // Also when the panel appears for the request (the inspector was closed).
-                        if new > 0, old != new || !isInputFocused { isInputFocused = true }
+                        if new > 0, old != new || !isInputFocused { focusInput() }
                     }
                 if model.isSending {
                     StopButton(stop: model.cancel)
@@ -118,6 +121,16 @@ public struct AIChatPanel: View {
             let location = model.location(answering: message, in: pullRequestID)
         else { return nil }
         return { useAsComment(message.text, location) }
+    }
+
+    /// Puts the cursor into the input — again once laid out: the inspector may still be opening, and the diff's
+    /// text view may take the keyboard back after its click.
+    private func focusInput() {
+        isInputFocused = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            isInputFocused = true
+        }
     }
 
     private func send() {
@@ -194,7 +207,8 @@ struct ChatMessageView: View {
                     .textSelection(.enabled)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(SylvraColor.brandPrimary.opacity(0.32), in: RoundedRectangle(cornerRadius: 14))
+                    .background(UserAccent.bubbleBackground, in: RoundedRectangle(cornerRadius: 14))
+                    .userOutline(cornerRadius: 14)
                     .padding(.leading, 36)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             } else {
@@ -213,7 +227,7 @@ struct ChatMessageView: View {
                 .background(background, in: RoundedRectangle(cornerRadius: 12))
                 .overlay {
                     if message.role == .assistant {
-                        RoundedRectangle(cornerRadius: 12).strokeBorder(AIAccent.border.opacity(0.35))
+                        RoundedRectangle(cornerRadius: 12).strokeBorder(AIAccent.outline.opacity(0.75))
                     }
                 }
                 .foregroundStyle(message.role == .error ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
@@ -236,7 +250,7 @@ struct ChatMessageView: View {
 
     private var background: AnyShapeStyle {
         switch message.role {
-        case .user: AnyShapeStyle(SylvraColor.brandPrimary.opacity(0.32))
+        case .user: AnyShapeStyle(UserAccent.bubbleBackground)
         case .assistant: AnyShapeStyle(AIAccent.cardBackground)
         case .error: AnyShapeStyle(Color.red.opacity(0.08))
         }
