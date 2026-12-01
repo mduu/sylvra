@@ -109,7 +109,16 @@ public struct CheckoutService: Sendable {
             try FileManager.default.createDirectory(
                 at: worktree.deletingLastPathComponent(), withIntermediateDirectories: true)
             try await git.run(["worktree", "prune"], in: clone)
-            try await git.run(["worktree", "add", "--quiet", "--detach", worktree.path, head], in: clone)
+            let leftovers = try setAsideLeftovers(in: worktree)
+            do {
+                try await git.run(["worktree", "add", "--quiet", "--detach", worktree.path, head], in: clone)
+            } catch {
+                if let leftovers, !FileManager.default.fileExists(atPath: worktree.path) {
+                    try? FileManager.default.moveItem(at: leftovers, to: worktree)
+                }
+                throw error
+            }
+            if let leftovers { Self.putBack(leftovers, into: worktree) }
         }
         // Remembered so the worktree can be listed and cleaned up later (`WorktreeCleaner`).
         await WorktreeRegistry(storageRoot: storageRoot).recordUse(
@@ -154,6 +163,56 @@ public struct CheckoutService: Sendable {
         if FileManager.default.fileExists(atPath: worktree.path) { try FileManager.default.removeItem(at: worktree) }
         _ = try? await git.run(["worktree", "prune"], in: currentURL)
         return preferred
+    }
+
+    /// A folder at the worktree's path that is no worktree (an IDE that kept the project open writes its
+    /// settings, Rider's `.idea`, again after the worktree was removed): git can't check out into it, so it is set
+    /// aside next to the worktrees. `nil` when there is no such folder.
+    private func setAsideLeftovers(in worktree: URL) throws -> URL? {
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: worktree.path) else { return nil }
+        let aside = storageRoot.appending(path: "leftovers/\(UUID().uuidString)")
+        try manager.createDirectory(at: aside.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try manager.moveItem(at: worktree, to: aside)
+        return aside
+    }
+
+    /// Puts the set-aside files back wherever the checkout has nothing at their place, also inside folders both
+    /// have (Rider keeps its `.idea` next to the solution, often in a subfolder); what the checkout replaced goes
+    /// to the Trash, not lost.
+    nonisolated static func putBack(
+        _ leftovers: URL, into worktree: URL,
+        discard: (URL) -> Void = { try? FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    ) {
+        merge(leftovers, into: worktree)
+        let manager = FileManager.default
+        if (try? manager.subpathsOfDirectory(atPath: leftovers.path))?.contains(where: { path in
+            var isDirectory: ObjCBool = false
+            return manager.fileExists(atPath: leftovers.appending(path: path).path, isDirectory: &isDirectory)
+                && !isDirectory.boolValue
+        }) == true {
+            discard(leftovers)
+        } else {
+            try? manager.removeItem(at: leftovers)
+        }
+    }
+
+    /// Moves what `source` has and `destination` lacks into it, descending into folders both have.
+    private nonisolated static func merge(_ source: URL, into destination: URL) {
+        let manager = FileManager.default
+        for item in (try? manager.contentsOfDirectory(atPath: source.path)) ?? [] {
+            let from = source.appending(path: item)
+            let to = destination.appending(path: item)
+            var isDirectory: ObjCBool = false
+            if !manager.fileExists(atPath: to.path, isDirectory: &isDirectory) {
+                try? manager.moveItem(at: from, to: to)
+            } else if isDirectory.boolValue {
+                var sourceIsDirectory: ObjCBool = false
+                if manager.fileExists(atPath: from.path, isDirectory: &sourceIsDirectory), sourceIsDirectory.boolValue {
+                    merge(from, into: to)
+                }
+            }
+        }
     }
 
     /// Paths compared without symlinks (`/var` vs `/private/var`).

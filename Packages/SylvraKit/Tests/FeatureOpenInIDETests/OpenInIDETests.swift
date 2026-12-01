@@ -87,6 +87,51 @@ struct CheckoutServiceTests {
         #expect(try await service.prepareWorktree(for: id, branch: nil) == worktree)
     }
 
+    /// Regression: Rider, keeping the review project open, wrote `.idea` into the folder again after the worktree
+    /// was removed, and `git worktree add` refused: "already exists". Its settings are kept.
+    @Test func checksOutIntoAFolderAnIDELeftBehind() async throws {
+        let (root, _, service) = try await makeFixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = service.worktreePath(for: id)
+        try FileManager.default.createDirectory(at: folder.appending(path: ".idea"), withIntermediateDirectories: true)
+        try "<project/>".write(to: folder.appending(path: ".idea/workspace.xml"), atomically: true, encoding: .utf8)
+
+        let worktree = try await service.prepareWorktree(for: id, branch: nil)
+        #expect(try await git.run(["log", "-1", "--format=%s"], in: worktree) == "pr")
+        #expect(
+            try String(contentsOf: worktree.appending(path: ".idea/workspace.xml"), encoding: .utf8) == "<project/>")
+    }
+
+    /// Rider's settings next to a solution in a subfolder the checkout has too are put back inside it; what the
+    /// checkout replaced is discarded (to the Trash in the app), empty folders just go.
+    @Test func putsLeftoversBackInsideFoldersTheCheckoutHasToo() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "sylvra-leftovers-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let leftovers = root.appending(path: "aside")
+        let worktree = root.appending(path: "worktree")
+        for folder in [leftovers.appending(path: "App/.idea/.idea.App.slnx"), worktree.appending(path: "App")] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try "settings".write(
+            to: leftovers.appending(path: "App/.idea/.idea.App.slnx/workspace.xml"), atomically: true, encoding: .utf8)
+        try "old".write(to: leftovers.appending(path: "App/Program.cs"), atomically: true, encoding: .utf8)
+        try "new".write(to: worktree.appending(path: "App/Program.cs"), atomically: true, encoding: .utf8)
+
+        var discarded: [URL] = []
+        CheckoutService.putBack(leftovers, into: worktree) { discarded.append($0) }
+        #expect(
+            try String(contentsOf: worktree.appending(path: "App/.idea/.idea.App.slnx/workspace.xml"), encoding: .utf8)
+                == "settings")
+        #expect(try String(contentsOf: worktree.appending(path: "App/Program.cs"), encoding: .utf8) == "new")
+        #expect(discarded == [leftovers])
+
+        // Nothing replaced: the empty folders left behind go without a trip to the Trash.
+        let empty = root.appending(path: "empty")
+        try FileManager.default.createDirectory(at: empty.appending(path: "App"), withIntermediateDirectories: true)
+        CheckoutService.putBack(empty, into: worktree) { discarded.append($0) }
+        #expect(discarded.count == 1 && !FileManager.default.fileExists(atPath: empty.path))
+    }
+
     @Test func opensTheUsersOwnCheckoutOfTheBranchInstead() async throws {
         let (root, clone, service) = try await makeFixture()
         defer { try? FileManager.default.removeItem(at: root) }
