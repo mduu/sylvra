@@ -32,18 +32,10 @@ public struct AIReviewToolbarPanel: View {
             Rectangle()
                 .fill(.white.opacity(0.45))
                 .frame(width: 1, height: 16)
-            Menu {
-                settingsMenu
-            } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(width: 32, height: 34)
-                    .contentShape(Rectangle())
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .accessibilityLabel("AI review settings")
+            // Its own view: an open menu that is rebuilt loses its highlighted item, and the window redraws often
+            // (another review's progress, a pull request refreshing).
+            AIReviewSettingsMenu(model: model, pullRequestID: pullRequest?.id)
+                .equatable()
         }
         .foregroundStyle(.white)
         .background(AIAccent.prominentFill, in: Capsule())
@@ -57,9 +49,40 @@ public struct AIReviewToolbarPanel: View {
         )
     }
 
+    private var isEnabled: Bool { pullRequest != nil && !isRunning }
+
+    private func run() {
+        guard let pullRequest else { return }
+        Task { await model.run(pullRequest.id, title: pullRequest.title, body: pullRequestBody) }
+    }
+
+    private var isRunning: Bool { model.runState == .running }
+}
+
+/// The "▾" menu: models, effort and parallel agents for a pull request. Rebuilt only when its own settings change,
+/// so it stays usable while the window updates around it.
+struct AIReviewSettingsMenu: View, @MainActor Equatable {
+    let model: AIReviewModel
+    let pullRequestID: PullRequestID?
+
+    var body: some View {
+        Menu {
+            items
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 11, weight: .bold))
+                .frame(width: 32, height: 34)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel("AI review settings")
+    }
+
     /// Models, effort and parallel agents for this pull request.
-    @ViewBuilder private var settingsMenu: some View {
-        if let id = pullRequest?.id {
+    @ViewBuilder private var items: some View {
+        if let id = pullRequestID {
             let settings = model.settings(for: id)
             Section("Models") {
                 ForEach(AIReviewModel.availableModels, id: \.self) { name in
@@ -99,12 +122,7 @@ public struct AIReviewToolbarPanel: View {
         }
     }
 
-    private var isEnabled: Bool { pullRequest != nil && !isRunning }
-
-    private func run() {
-        guard let pullRequest else { return }
-        Task { await model.run(pullRequest.id, title: pullRequest.title, body: pullRequestBody) }
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.model === rhs.model && lhs.pullRequestID == rhs.pullRequestID
     }
-
-    private var isRunning: Bool { model.runState == .running }
 }
