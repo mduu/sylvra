@@ -24,7 +24,7 @@ final class LocalReviewProgress {
     /// All steps' tokens, combining the findings included.
     var totalTokens: TokenUsage? { TokenUsage.sum(Array(tokens.values)) }
 
-    /// The step that combines several models' findings: not an agent of its own in the counts.
+    /// The step after the agents (combining the models' findings, ordering the files): not an agent in the counts.
     static let consolidationID = ReviewEngine.consolidationID
 
     init(report: @escaping @MainActor @Sendable (String) -> Void, now: @escaping @MainActor () -> Date = { .now }) {

@@ -152,7 +152,7 @@ public struct ReviewResult: Hashable, Sendable, Codable {
     /// Points about the pull request as a whole (empty for reviews from before they were asked for).
     public var overall: [OverallFinding] = []
     public var history: [String]
-    /// Suggested reading order (core and risky files first).
+    /// Suggested reading order, along the change's program or data flow (tests and configuration last).
     public var readingOrder: [ReadingStep]
     /// The pull request's head commit the review saw (`nil` for reviews cached before this was recorded).
     public var headSHA: String?

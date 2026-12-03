@@ -23,9 +23,13 @@ public struct ReviewEngine: Sendable {
         }
     }
 
-    /// The step after the agents that combines several models' findings (not an agent itself).
+    /// The step after the agents that combines several models' findings and puts the agents' reading orders
+    /// into one (not an agent itself).
     public static let consolidationID = "consolidate"
-    static var consolidationTitle: String { String(localized: "Combining the models' findings") }
+
+    static func consolidationTitle(models: Int) -> String {
+        models > 1 ? String(localized: "Combining the models' findings") : String(localized: "Ordering the files")
+    }
 
     private let provider: any AgentProvider
 
@@ -90,8 +94,10 @@ public struct ReviewEngine: Sendable {
             await progress(Progress(id: job.id, title: Self.title(job.shard.name, job.model, models), state: .queued))
         }
         // Shown up front, so the reviewer sees what still comes after the agents.
-        if models.count > 1 {
-            await progress(Progress(id: Self.consolidationID, title: Self.consolidationTitle, state: .queued))
+        if jobs.count > 1 {
+            await progress(
+                Progress(id: Self.consolidationID, title: Self.consolidationTitle(models: models.count), state: .queued)
+            )
         }
 
         var outputs: [(AgentReviewOutput, AgentSource)] = []
@@ -127,28 +133,32 @@ public struct ReviewEngine: Sendable {
         }
         var merged = ReviewMerger.merge(outputs, files: files)
         merged.hints = ReviewMerger.hintAnswers(input.hints, outputs: outputs)
-        let result = await consolidate(merged, outputs: outputs, models: models, settings: settings, progress: progress)
+        let result = await consolidate(
+            merged, outputs: outputs, jobs: jobs, settings: settings, progress: progress)
         return input.previousRound?.marking(result) ?? result
     }
 
-    /// Several models phrase the same problem differently: one more call groups what the merger missed.
+    /// Several models phrase the same problem differently: one more call groups what the merger missed. The
+    /// same call puts several agents' reading orders into one along the change's flow.
     private func consolidate(
-        _ merged: ReviewResult, outputs: [(AgentReviewOutput, AgentSource)], models: [String],
+        _ merged: ReviewResult, outputs: [(AgentReviewOutput, AgentSource)], jobs: [Job],
         settings: ReviewSettings, progress: @escaping @MainActor @Sendable (Progress) -> Void
     ) async -> ReviewResult {
         let summaries = outputs.map(\.0.summary)
-        guard Set(outputs.map(\.1.model)).count > 1,
-            FindingConsolidator.isWorthwhile(merged) || FindingConsolidator.distinct(summaries).count > 1
-        else {
-            if models.count > 1 {
-                await progress(Progress(id: Self.consolidationID, title: Self.consolidationTitle, state: .skipped))
-            }
+        let title = Self.consolidationTitle(models: Set(jobs.map(\.model)).count)
+        let groupsFindings =
+            Set(outputs.map(\.1.model)).count > 1
+            && (FindingConsolidator.isWorthwhile(merged) || FindingConsolidator.distinct(summaries).count > 1)
+        let ordersReading = FindingConsolidator.needsReadingOrder(merged, outputs: outputs.map(\.0))
+        guard groupsFindings || ordersReading else {
+            if jobs.count > 1 { await progress(Progress(id: Self.consolidationID, title: title, state: .skipped)) }
             return merged
         }
-        let step = Progress(id: Self.consolidationID, title: Self.consolidationTitle, state: .running)
+        let step = Progress(id: Self.consolidationID, title: title, state: .running)
         await progress(step)
         var result = await FindingConsolidator(provider: provider).consolidate(
-            merged, summaries: summaries, language: settings.agentLanguage)
+            merged, summaries: summaries, language: settings.agentLanguage, groupsFindings: groupsFindings,
+            ordersReading: ordersReading)
         await progress(Progress(id: step.id, title: step.title, state: .done, tokens: result.tokens))
         // The review's total is summed from the steps by whoever runs it.
         result.tokens = nil

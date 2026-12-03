@@ -139,7 +139,7 @@ Everything GitHub shows about a PR, in a calmer layout:
 
 ## 6. Smart features (post-MVP ideas)
 
-- **Review order suggestion**: the agent proposes the best reading order (entry points → core logic → tests → config).
+- **Review order suggestion**: the agent proposes the reading order along the change's flow: the program flow (from where the change is triggered to what it calls) or, where data is at the heart of it, the data flow (in → transformed → stored or sent); new types before their use, tests and config last.
 - **Intent check**: compare the PR against the linked issue / description — does the implementation do what was asked? Anything extra?
 - **AI-authored detection**: highlight PRs or commits likely produced by an agent (co-author trailers, bot accounts) and adjust review depth.
 - **Risk score**: combine size, touched areas (auth, persistence, concurrency, public API), test coverage delta and CI state.

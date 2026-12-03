@@ -143,13 +143,12 @@ extension RootModelBridges {
         let title =
             pullRequest.map { String(localized: "AI review · \($0.repository) #\($0.number)") }
             ?? String(localized: "AI review")
-        let isCombining = review.progress.contains { $0.id == ReviewEngine.consolidationID && $0.state == .running }
+        let combining = review.progress.first { $0.id == ReviewEngine.consolidationID && $0.state == .running }
         let detail =
             review.progress.isEmpty
             ? review.preparation
-            : isCombining
-                ? String(localized: "Combining the models' findings")
-                : String(localized: "\(review.finishedAgentCount) of \(review.agentProgress.count) agents")
+            : combining?.title
+                ?? String(localized: "\(review.finishedAgentCount) of \(review.agentProgress.count) agents")
         return ActivityJob(id: "ai-review", kind: .aiReview, title: title, detail: detail, pullRequest: pullRequest)
     }
 }

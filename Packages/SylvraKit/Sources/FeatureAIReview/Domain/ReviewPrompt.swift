@@ -66,8 +66,13 @@ public struct ReviewRequest: Sendable {
             omit `suggestion` and describe the fix in the rationale.
 
             Also suggest a reading order (`readingOrder`): the changed files of this shard in the order a reviewer \
-            should read them — the core change and risky areas first, then what depends on it, tests and mechanical \
-            changes last. Give each a short reason (a few words) and mark risky areas with `risky: true`.
+            should read them to follow the change. Follow the program flow: start where the change is triggered \
+            (UI, API endpoint, job, command, event) and go on to what it calls. Where data is at the heart of the \
+            change, follow the data flow instead: where it comes in, how it is transformed, where it is stored or \
+            sent. New types and contracts come before their first use; tests, configuration and mechanical changes \
+            last. Give each a short reason (a few words) naming its place in the flow ("entry: export endpoint", \
+            "called by InvoiceService", "stores the totals"), and mark risky areas with `risky: true` — they stay \
+            where the flow puts them.
 
             Rate the risk of merging this change (`risk`): `level` low, medium or high, and one to three short \
             `reasons` naming what could break and for whom. For every finding, rate `impact` (how bad it is if it \
