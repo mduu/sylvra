@@ -73,7 +73,7 @@ struct InboxRowView: View {
             }
         }
         .padding(.vertical, 3)
-        .opacity(isWaitingOnOthers ? 0.55 : 1)
+        .opacity(isWaitingOnOthers && !isOnSelection ? 0.55 : 1)
     }
 
     /// Merged or closed: lists searched on GitHub mix them with open ones.

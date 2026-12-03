@@ -33,7 +33,7 @@ We deviate **only with a clearly documented reason**. Every deviation is listed 
 
 ### 3.1 Color system (derived from the app icon)
 
-Hex values are sRGB approximations of the Display P3 values used in `App/AppIcon.icon`. Code: `DesignSystem/SylvraColor`; system accent color: `App/Assets.xcassets/AccentColor`.
+Hex values are sRGB approximations of the Display P3 values used in `App/AppIcon.icon`. Code: `DesignSystem/SylvraColor`; system accent color: `App/Assets.xcassets/AccentColor` (`#6C48C6` light, `#7E62DC` dark: darker than `brandPrimary` so white text on a selected row keeps 4.5:1).
 
 | Token | Role | Light | Dark | Icon source |
 |---|---|---|---|---|
