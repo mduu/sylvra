@@ -9,6 +9,10 @@ struct InboxRowView: View {
     var isWaitingOnOthers = false
     /// A merged pull request's delivery (`nil`: none known).
     var delivery: DeliveryBadge?
+    /// Selected rows sit on the accent color: brand-colored text would vanish into it.
+    @Environment(\.backgroundProminence) private var backgroundProminence
+
+    private var isOnSelection: Bool { backgroundProminence == .increased }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -18,7 +22,9 @@ struct InboxRowView: View {
                     // The number is how reviewers find a PR again: big, before the title.
                     Text(verbatim: "#\(pullRequest.id.number)")
                         .font(.body.weight(.bold).monospacedDigit())
-                        .foregroundStyle(SylvraColor.brandPrimary)
+                        .foregroundStyle(
+                            isOnSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(SylvraColor.brandPrimary)
+                        )
                         .fixedSize()
                     Text(pullRequest.title)
                         .font(.callout.weight(.semibold))
@@ -62,7 +68,10 @@ struct InboxRowView: View {
     /// Merged or closed: lists searched on GitHub mix them with open ones.
     @ViewBuilder private var stateBadge: some View {
         switch pullRequest.state {
-        case .merged: stateLabel("Merged", systemImage: "arrow.triangle.merge", color: SylvraColor.brandPrimary)
+        case .merged:
+            stateLabel(
+                "Merged", systemImage: "arrow.triangle.merge",
+                color: isOnSelection ? .primary : SylvraColor.brandPrimary)
         case .closed: stateLabel("Closed", systemImage: "xmark.circle", color: .secondary)
         case .open, nil: EmptyView()
         }
