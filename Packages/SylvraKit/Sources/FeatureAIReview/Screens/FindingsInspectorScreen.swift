@@ -80,8 +80,9 @@ public struct FindingsInspectorScreen: View {
             if let id = pullRequest?.id {
                 let settings = model.settings(for: id)
                 HStack(spacing: 6) {
-                    ForEach(settings.models, id: \.self) { chip($0.capitalized) }
-                    chip(settings.effort.capitalized)
+                    ForEach(settings.models, id: \.self) { name in
+                        chip("\(name.capitalized) · \(settings.effort(for: name).capitalized)")
+                    }
                     chip(String(localized: "\(settings.maxParallelAgents) agents"))
                 }
             }

@@ -252,15 +252,20 @@ public struct ReviewSettings: Hashable, Sendable, Codable {
     }
 
     public var models: [String]
+    /// Effort of the models without one of their own.
     public var effort: String
+    /// Effort per model (e.g. Opus high, Fable medium); a model missing here uses `effort`.
+    public var modelEfforts: [String: String] = [:]
     public var maxParallelAgents: Int
     /// PRs with fewer changed lines use a single agent.
     public var shardThreshold: Int
     /// Language for summaries, rationales and chat (e.g. "German").
     public var agentLanguage: String
+    /// One more agent looks for problems spanning shards, which the agents of each shard can't see.
+    public var checksAcrossShards = true
 
     public init(
-        models: [String] = ["opus"], effort: String = "high", maxParallelAgents: Int = 3, shardThreshold: Int = 400,
+        models: [String] = ["opus"], effort: String = "high", maxParallelAgents: Int = 3, shardThreshold: Int = 1_000,
         agentLanguage: String = ReviewSettings.systemLanguageName
     ) {
         self.models = models
@@ -268,5 +273,33 @@ public struct ReviewSettings: Hashable, Sendable, Codable {
         self.maxParallelAgents = maxParallelAgents
         self.shardThreshold = shardThreshold
         self.agentLanguage = agentLanguage
+    }
+
+    /// The effort a model reviews with.
+    public func effort(for model: String) -> String { modelEfforts[model] ?? effort }
+
+    public mutating func setEffort(_ effort: String, for model: String) { modelEfforts[model] = effort }
+
+    /// `high`, or `opus high + fable medium` when the selected models differ.
+    public var effortSummary: String {
+        let efforts = models.map { effort(for: $0) }
+        guard Set(efforts).count > 1 else { return efforts.first ?? effort }
+        return zip(models, efforts).map { "\($0) \($1)" }.joined(separator: " + ")
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case models, effort, modelEfforts, maxParallelAgents, shardThreshold, agentLanguage, checksAcrossShards
+    }
+
+    // Settings saved before efforts per model or the pass across shards decode without them.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        models = try container.decode([String].self, forKey: .models)
+        effort = try container.decode(String.self, forKey: .effort)
+        modelEfforts = try container.decodeIfPresent([String: String].self, forKey: .modelEfforts) ?? [:]
+        maxParallelAgents = try container.decode(Int.self, forKey: .maxParallelAgents)
+        shardThreshold = try container.decode(Int.self, forKey: .shardThreshold)
+        agentLanguage = try container.decode(String.self, forKey: .agentLanguage)
+        checksAcrossShards = try container.decodeIfPresent(Bool.self, forKey: .checksAcrossShards) ?? true
     }
 }

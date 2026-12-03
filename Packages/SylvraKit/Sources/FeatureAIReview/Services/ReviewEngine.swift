@@ -41,11 +41,21 @@ public struct ReviewEngine: Sendable {
 
     func providerVersion() async -> String? { await provider.detectVersion() }
 
-    /// One agent run: a shard reviewed by one model.
+    /// One agent run: a shard reviewed by one model, or the pass across shards.
     public struct Job: Sendable {
         public let id: String
         public let shard: ShardPlanner.Shard
         public let model: String
+        /// The pass across shards: the shards the other agents review (`shard` holds all their files).
+        public var acrossShards: [ShardPlanner.Shard]?
+    }
+
+    /// What the agents returned, for the steps after them.
+    private struct Collected {
+        let jobs: [Job]
+        var outputs: [(AgentReviewOutput, AgentSource)] = []
+        /// The pass across shards' summaries: about the whole change, unlike the shards'.
+        var acrossSummaries: [String] = []
     }
 
     /// What to review.
@@ -77,19 +87,25 @@ public struct ReviewEngine: Sendable {
         }
     }
 
-    /// Jobs (shard × model) in the order they will run.
-    public static func jobs(shards: [ShardPlanner.Shard], models: [String]) -> [Job] {
-        shards.enumerated().flatMap { index, shard in
+    /// Jobs (shard × model) in the order they will run. With several shards and `acrossShards`, the pass across
+    /// shards comes first (with the first model): it reads the most and would otherwise finish last.
+    public static func jobs(shards: [ShardPlanner.Shard], models: [String], acrossShards: Bool = false) -> [Job] {
+        let perShard = shards.enumerated().flatMap { index, shard in
             models.map { model in Job(id: "\(index)#\(model)", shard: shard, model: model) }
         }
+        guard acrossShards, shards.count > 1, let model = models.first else { return perShard }
+        let across = Job(
+            id: "across#\(model)",
+            shard: ShardPlanner.Shard(name: String(localized: "Across shards"), files: shards.flatMap(\.files)),
+            model: model, acrossShards: shards)
+        return [across] + perShard
     }
 
     public func run(_ input: Input, progress: @escaping @MainActor @Sendable (Progress) -> Void) async -> ReviewResult {
-        let (files, title, body, context) = (input.files, input.title, input.body, input.context)
-        let (history, settings, workingDirectory) = (input.history, input.settings, input.workingDirectory)
+        let (files, settings) = (input.files, input.settings)
         let shards = ShardPlanner.plan(files, maxShards: settings.maxParallelAgents, threshold: settings.shardThreshold)
         let models = settings.models.isEmpty ? ["opus"] : settings.models
-        let jobs = Self.jobs(shards: shards, models: models)
+        let jobs = Self.jobs(shards: shards, models: models, acrossShards: settings.checksAcrossShards)
         for job in jobs {
             await progress(Progress(id: job.id, title: Self.title(job.shard.name, job.model, models), state: .queued))
         }
@@ -100,51 +116,68 @@ public struct ReviewEngine: Sendable {
             )
         }
 
-        var outputs: [(AgentReviewOutput, AgentSource)] = []
-        await withTaskGroup(of: (AgentReviewOutput, AgentSource)?.self) { group in
+        var collected = Collected(jobs: jobs)
+        await withTaskGroup(of: (Job, (AgentReviewOutput, AgentSource)?).self) { group in
             var pending = jobs[...]
             func startNext() {
                 guard let job = pending.popFirst() else { return }
                 group.addTask {
                     let label = Self.title(job.shard.name, job.model, models)
-                    await progress(Progress(id: job.id, title: label, state: .running))
-                    var request = ReviewRequest(
-                        pullRequestTitle: title, pullRequestBody: body, shard: job.shard, repositoryContext: context,
-                        history: history, model: job.model, effort: settings.effort, language: settings.agentLanguage,
-                        workingDirectory: workingDirectory)
-                    request.otherFiles = Self.otherFiles(files, outside: job.shard)
-                    request.hints = input.hints
-                    request.previousRound = input.previousRound
-                    do {
-                        let output = try await provider.review(request)
-                        await progress(Progress(id: job.id, title: label, state: .done, tokens: output.tokens))
-                        return (output, AgentSource(provider: provider.name, model: job.model, effort: settings.effort))
-                    } catch {
-                        await progress(Progress(id: job.id, title: label, state: .failed(String(describing: error))))
-                        return nil
-                    }
+                    return (job, await review(job, of: input, label: label, progress: progress))
                 }
             }
             for _ in 0..<max(1, settings.maxParallelAgents) { startNext() }
-            for await output in group {
-                if let output { outputs.append(output) }
+            for await (job, output) in group {
+                if let output {
+                    collected.outputs.append(output)
+                    if job.acrossShards != nil { collected.acrossSummaries.append(output.0.summary) }
+                }
                 startNext()
             }
         }
-        var merged = ReviewMerger.merge(outputs, files: files)
-        merged.hints = ReviewMerger.hintAnswers(input.hints, outputs: outputs)
-        let result = await consolidate(
-            merged, outputs: outputs, jobs: jobs, settings: settings, progress: progress)
+        var merged = ReviewMerger.merge(collected.outputs, files: files)
+        merged.hints = ReviewMerger.hintAnswers(input.hints, outputs: collected.outputs)
+        if let summary = FindingConsolidator.distinct(collected.acrossSummaries).first { merged.summary = summary }
+        let result = await consolidate(merged, collected, settings: settings, progress: progress)
         return input.previousRound?.marking(result) ?? result
+    }
+
+    /// One agent run; `nil` when it failed (shown in its progress row).
+    private func review(
+        _ job: Job, of input: Input, label: String, progress: @escaping @MainActor @Sendable (Progress) -> Void
+    ) async -> (AgentReviewOutput, AgentSource)? {
+        await progress(Progress(id: job.id, title: label, state: .running))
+        let effort = input.settings.effort(for: job.model)
+        var request = ReviewRequest(
+            pullRequestTitle: input.title, pullRequestBody: input.body, shard: job.shard,
+            repositoryContext: input.context, history: input.history, model: job.model, effort: effort,
+            language: input.settings.agentLanguage, workingDirectory: input.workingDirectory)
+        if let shards = job.acrossShards {
+            request.acrossShards = shards
+        } else {
+            request.otherFiles = Self.otherFiles(input.files, outside: job.shard)
+            request.hints = input.hints
+        }
+        request.previousRound = input.previousRound
+        do {
+            let output = try await provider.review(request)
+            await progress(Progress(id: job.id, title: label, state: .done, tokens: output.tokens))
+            return (output, AgentSource(provider: provider.name, model: job.model, effort: effort))
+        } catch {
+            await progress(Progress(id: job.id, title: label, state: .failed(String(describing: error))))
+            return nil
+        }
     }
 
     /// Several models phrase the same problem differently: one more call groups what the merger missed. The
     /// same call puts several agents' reading orders into one along the change's flow.
     private func consolidate(
-        _ merged: ReviewResult, outputs: [(AgentReviewOutput, AgentSource)], jobs: [Job],
-        settings: ReviewSettings, progress: @escaping @MainActor @Sendable (Progress) -> Void
+        _ merged: ReviewResult, _ collected: Collected, settings: ReviewSettings,
+        progress: @escaping @MainActor @Sendable (Progress) -> Void
     ) async -> ReviewResult {
-        let summaries = outputs.map(\.0.summary)
+        let (outputs, jobs) = (collected.outputs, collected.jobs)
+        // The pass across shards saw the whole change: its summaries are the ones to combine.
+        let summaries = collected.acrossSummaries.isEmpty ? outputs.map(\.0.summary) : collected.acrossSummaries
         let title = Self.consolidationTitle(models: Set(jobs.map(\.model)).count)
         let groupsFindings =
             Set(outputs.map(\.1.model)).count > 1

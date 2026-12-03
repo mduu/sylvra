@@ -59,6 +59,28 @@ struct LocalReviewCommandTests {
         #expect(settings.agentLanguage == "German")
     }
 
+    @Test func takesAnEffortPerModel() throws {
+        guard
+            case .review(let options) = try LocalReviewCommand.parse(
+                ["review", "--effort", "opus=high,fable=medium"], currentDirectory: here)
+        else {
+            Issue.record("expected a review")
+            return
+        }
+        var defaults = ReviewSettings(models: ["opus", "fable"], effort: "low")
+        defaults.setEffort("max", for: "opus")
+        let settings = options.settings(from: defaults)
+        #expect(settings.effort(for: "opus") == "high")
+        #expect(settings.effort(for: "fable") == "medium")
+        // One level for all replaces the efforts per model.
+        var all = LocalReviewOptions(directory: here)
+        all.effort = "xhigh"
+        #expect(all.settings(from: defaults).effortSummary == "xhigh")
+        #expect(throws: (any Error).self) {
+            try LocalReviewCommand.parse(["review", "--effort", "opus=extreme"], currentDirectory: here)
+        }
+    }
+
     @Test func refusesWhatItDoesntKnow() throws {
         #expect(throws: LocalReviewCommand.ParseError.unknownCommand("push")) {
             try LocalReviewCommand.parse(["push"], currentDirectory: here)

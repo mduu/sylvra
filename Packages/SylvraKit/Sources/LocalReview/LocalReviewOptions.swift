@@ -25,7 +25,10 @@ public struct LocalReviewOptions: Equatable, Sendable {
     public var isQuiet = false
     /// Settings given on the command line (the rest comes from Sylvra's settings).
     public var models: [String]?
+    /// One effort for every model.
     public var effort: String?
+    /// Efforts per model (`--effort opus=high,fable=medium`).
+    public var modelEfforts: [String: String] = [:]
     public var agents: Int?
     public var language: String?
 
@@ -37,7 +40,11 @@ public struct LocalReviewOptions: Equatable, Sendable {
     public func settings(from defaults: ReviewSettings) -> ReviewSettings {
         var settings = defaults
         if let models, !models.isEmpty { settings.models = models }
-        if let effort { settings.effort = effort }
+        if let effort {
+            settings.effort = effort
+            settings.modelEfforts = [:]
+        }
+        settings.modelEfforts.merge(modelEfforts) { _, new in new }
         if let agents { settings.maxParallelAgents = agents }
         if let language { settings.agentLanguage = language }
         return settings
@@ -132,11 +139,7 @@ public enum LocalReviewCommand: Equatable, Sendable {
                 options.models = models
             case "--effort":
                 let raw = try value(for: option).lowercased()
-                guard AIReviewModel.efforts.contains(raw) else {
-                    throw ParseError.invalidValue(
-                        option: option, value: raw, expected: AIReviewModel.efforts.joined(separator: ", "))
-                }
-                options.effort = raw
+                try parseEffort(raw, option: option, into: &options)
             case "--agents":
                 let raw = try value(for: option)
                 guard let agents = Int(raw), (1...8).contains(agents) else {
@@ -172,7 +175,7 @@ public enum LocalReviewCommand: Equatable, Sendable {
 
         HOW (defaults: Sylvra's AI review settings)
           --models <a,b>              Models reviewing in parallel, merged into one result (e.g. opus,fable)
-          --effort <level>            low, medium, high, xhigh or max
+          --effort <level>            low, medium, high, xhigh or max; per model: opus=high,fable=medium
           --agents <n>                Parallel agents; large changes are split across them (1–8)
           --language <name>           Language of summaries and findings (e.g. German)
 
@@ -184,4 +187,25 @@ public enum LocalReviewCommand: Equatable, Sendable {
         The agents only read the repository (Read, Grep, Glob); nothing is changed, committed or posted.
         A review takes a few minutes, longer with several models.
         """
+}
+
+extension LocalReviewCommand {
+    /// `high` for every model, or `opus=high,fable=medium` per model.
+    fileprivate static func parseEffort(_ raw: String, option: String, into options: inout LocalReviewOptions) throws {
+        let expected = AIReviewModel.efforts.joined(separator: ", ") + ", or per model: opus=high,fable=medium"
+        guard raw.contains("=") else {
+            guard AIReviewModel.efforts.contains(raw) else {
+                throw LocalReviewCommand.ParseError.invalidValue(option: option, value: raw, expected: expected)
+            }
+            options.effort = raw
+            return
+        }
+        for entry in raw.split(separator: ",") {
+            let parts = entry.split(separator: "=").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2, !parts[0].isEmpty, AIReviewModel.efforts.contains(parts[1]) else {
+                throw LocalReviewCommand.ParseError.invalidValue(option: option, value: raw, expected: expected)
+            }
+            options.modelEfforts[parts[0]] = parts[1]
+        }
+    }
 }

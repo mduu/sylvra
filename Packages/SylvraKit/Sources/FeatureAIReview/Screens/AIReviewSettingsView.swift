@@ -38,8 +38,16 @@ public struct AIReviewSettingsView: View {
                                 }
                             }))
                 }
-                Picker("Effort", selection: $model.defaultSettings.effort) {
-                    ForEach(AIReviewModel.efforts, id: \.self) { Text($0.capitalized).tag($0) }
+                // One effort per selected model (e.g. Opus high, Fable medium).
+                ForEach(model.defaultSettings.models, id: \.self) { name in
+                    Picker(
+                        model.defaultSettings.models.count > 1 ? "\(name.capitalized) effort" : "Effort",
+                        selection: Binding(
+                            get: { model.defaultSettings.effort(for: name) },
+                            set: { model.defaultSettings.setEffort($0, for: name) })
+                    ) {
+                        ForEach(AIReviewModel.efforts, id: \.self) { Text($0.capitalized).tag($0) }
+                    }
                 }
                 Stepper(
                     "Parallel agents: \(model.defaultSettings.maxParallelAgents)",
@@ -47,6 +55,8 @@ public struct AIReviewSettingsView: View {
                 Stepper(
                     "Split PRs above \(model.defaultSettings.shardThreshold) changed lines",
                     value: $model.defaultSettings.shardThreshold, in: 100...2000, step: 100)
+                Toggle("Check across shards", isOn: $model.defaultSettings.checksAcrossShards)
+                    .help("One more agent looks for problems spanning the parts of a split pull request")
                 Picker("Agent language", selection: $model.defaultSettings.agentLanguage) {
                     ForEach(Self.languages(including: model.defaultSettings.agentLanguage), id: \.self) {
                         Text($0).tag($0)

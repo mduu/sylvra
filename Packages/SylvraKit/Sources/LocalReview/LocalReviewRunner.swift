@@ -72,7 +72,7 @@ public struct LocalReviewRunner: Sendable {
         }
         await report(
             "Reviewing \(files.count) file(s) against \(changes.base) with "
-                + "\(settings.models.joined(separator: " + ")) (effort \(settings.effort))"
+                + "\(settings.models.joined(separator: " + ")) (effort \(settings.effortSummary))"
                 + (options.hints.isEmpty ? "" : ", \(options.hints.count) hint(s)") + "…")
         let root = changes.root
         let context = await Task.detached { RepoContextDiscovery().documents(in: root) }.value

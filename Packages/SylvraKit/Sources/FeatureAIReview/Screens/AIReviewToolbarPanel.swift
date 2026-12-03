@@ -93,17 +93,20 @@ struct AIReviewSettingsMenu: View, @MainActor Equatable {
                     )
                 }
             }
-            Picker(
-                "Effort",
-                selection: Binding(
-                    get: { settings.effort },
-                    set: { effort in
-                        var updated = settings
-                        updated.effort = effort
-                        model.setSettings(updated, for: id)
-                    })
-            ) {
-                ForEach(AIReviewModel.efforts, id: \.self) { Text($0.capitalized).tag($0) }
+            // One effort per selected model (e.g. Opus high, Fable medium).
+            ForEach(settings.models, id: \.self) { name in
+                Picker(
+                    settings.models.count > 1 ? "\(name.capitalized) effort" : "Effort",
+                    selection: Binding(
+                        get: { settings.effort(for: name) },
+                        set: { effort in
+                            var updated = settings
+                            updated.setEffort(effort, for: name)
+                            model.setSettings(updated, for: id)
+                        })
+                ) {
+                    ForEach(AIReviewModel.efforts, id: \.self) { Text($0.capitalized).tag($0) }
+                }
             }
             Picker(
                 "Parallel agents",

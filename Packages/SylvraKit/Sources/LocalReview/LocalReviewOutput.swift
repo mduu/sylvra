@@ -18,7 +18,7 @@ public enum LocalReviewOutput {
             "# Sylvra AI review: \(changes.branch ?? "HEAD") against \(changes.base)",
             """
             Reviewed \(report.fileCount) file(s) (\(scope)) with \(report.settings.models.joined(separator: " + ")), \
-            effort \(report.settings.effort). Findings are suggestions from AI agents: check each against the code \
+            effort \(report.settings.effortSummary). Findings are suggestions from AI agents: check each against the code \
             before changing anything.
             """,
         ]
@@ -58,7 +58,9 @@ public enum LocalReviewOutput {
             base: report.changes.base, branch: report.changes.branch,
             includesUncommitted: report.changes.includesUncommitted, files: report.fileCount,
             settings: .init(
-                models: report.settings.models, effort: report.settings.effort,
+                models: report.settings.models, effort: report.settings.effortSummary,
+                efforts: Dictionary(
+                    uniqueKeysWithValues: report.settings.models.map { ($0, report.settings.effort(for: $0)) }),
                 agents: report.settings.maxParallelAgents, language: report.settings.agentLanguage),
             result: report.result, failures: report.failures, followUps: report.followUps)
         let encoder = JSONEncoder()
@@ -70,7 +72,10 @@ public enum LocalReviewOutput {
     private struct Document: Encodable {
         struct Settings: Encodable {
             let models: [String]
+            /// `high`, or `opus high + fable medium`.
             let effort: String
+            /// Each model's effort.
+            let efforts: [String: String]
             let agents: Int
             let language: String
         }

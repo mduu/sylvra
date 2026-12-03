@@ -18,6 +18,9 @@ public struct ReviewRequest: Sendable {
     public var hints: [String] = []
     /// The review before this one, so this round doesn't repeat it.
     public var previousRound: PreviousRound?
+    /// Set for the pass across shards: the shards other agents reviewed. `shard` then holds all files, and the
+    /// agent looks only for problems that span shards.
+    public var acrossShards: [ShardPlanner.Shard]?
 
     public init(
         pullRequestTitle: String, pullRequestBody: String, shard: ShardPlanner.Shard,
@@ -40,9 +43,7 @@ public struct ReviewRequest: Sendable {
         var parts: [String] = []
         parts.append(
             """
-            You are reviewing a GitHub pull request as an experienced senior engineer. Review ONLY the files of this \
-            shard (\(shard.name)). Focus on correctness, security, concurrency, performance, design and missing tests. \
-            Be precise and concise; prefer few, important findings over many trivial ones. Do not invent problems.
+            \(acrossShards == nil ? Self.shardTask(shard.name) : Self.acrossShardsTask)
 
             Code comments: report comments that restate what the code already says or are longer than needed \
             (category `style`, severity `nit` or `minor`, a `suggestion` that removes or shortens them). A comment \
@@ -125,6 +126,16 @@ public struct ReviewRequest: Sendable {
         if !history.isEmpty {
             parts.append("## Earlier changes to the same files\n\n" + history.joined(separator: "\n"))
         }
+        if let acrossShards {
+            parts.append(
+                "## Shards (each reviewed by another agent)\n\n"
+                    + acrossShards.map { shard in
+                        "- \(shard.name): " + shard.files.map(\.path).joined(separator: ", ")
+                    }.joined(separator: "\n"))
+            parts.append("## Diff (excerpts)\n\n\(Self.excerpts(of: shard.files))")
+            parts.append("Read files of the repository (read-only) when an excerpt isn't enough.")
+            return parts.joined(separator: "\n\n")
+        }
         if !otherFiles.isEmpty {
             parts.append(
                 "## Other files of this pull request (reviewed separately; for judging the change as a whole)\n\n"
@@ -136,6 +147,48 @@ public struct ReviewRequest: Sendable {
             parts.append("You may read other files of the repository (read-only) when you need more context.")
         }
         return parts.joined(separator: "\n\n")
+    }
+
+    private static func shardTask(_ name: String) -> String {
+        """
+        You are reviewing a GitHub pull request as an experienced senior engineer. Review ONLY the files of this \
+        shard (\(name)). Focus on correctness, security, concurrency, performance, design and missing tests. \
+        Be precise and concise; prefer few, important findings over many trivial ones. Do not invent problems.
+        """
+    }
+
+    /// The pass across shards: what the agents that each saw one part cannot see.
+    static let acrossShardsTask = """
+        You are reviewing a GitHub pull request as an experienced senior engineer. The change is large, so other \
+        reviewers each reviewed one part of it (a shard, listed below) without seeing the others. Your task is \
+        what they cannot see: problems that span shards. Look for a changed interface, type, contract or data \
+        format in one shard whose callers, users or producers in another shard were not adapted, or adapted \
+        inconsistently; the same logic implemented twice in different shards; the same case handled differently \
+        (errors, validation, units, naming); a change that needs a counterpart elsewhere that is missing \
+        (migration and model, configuration and code, feature and its tests). Report only such problems, each on a \
+        diff line of one of the files involved, and name the other files in the rationale. Leave to the other \
+        reviewers what a review of one shard finds. Be precise; an empty list of findings is fine. Do not invent \
+        problems. Summary, risk, mergeability, slop, knowledge, overall points and patterns are about the whole \
+        change, which only you see. Leave `readingOrder` empty.
+        """
+
+    /// Every file's patch, cut to a share of `budget` characters so the whole change fits into one prompt.
+    static func excerpts(of files: [ReviewableFile], budget: Int = 120_000) -> String {
+        let share = max(2_000, budget / max(files.count, 1))
+        return files.map { file in
+            var kept = ""
+            var cutLines = 0
+            for line in file.patch.split(separator: "\n", omittingEmptySubsequences: false) {
+                if cutLines == 0, kept.count + line.count < share {
+                    kept += line + "\n"
+                } else {
+                    cutLines += 1
+                }
+            }
+            let cut = cutLines > 0 ? "… \(cutLines) more lines: read the file in the repository\n" : ""
+            return "### \(file.path)\n\n```diff\n\(kept)\(cut)```"
+        }
+        .joined(separator: "\n\n")
     }
 
     /// The author's hints: an addition to the review, not a limit on it.
