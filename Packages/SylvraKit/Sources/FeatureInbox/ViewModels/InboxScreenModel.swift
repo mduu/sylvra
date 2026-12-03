@@ -37,7 +37,7 @@ public final class InboxScreenModel {
 
     private let loader: any InboxLoading
     private let cache: JSONCache?
-    private let defaults: UserDefaults?
+    let defaults: UserDefaults?
     /// Repository search for the chooser; `nil` hides it.
     public let repositorySearcher: (any RepositorySearching)?
     /// Searches pull requests of repositories on GitHub; `nil` hides the repository list and the search of closed
@@ -58,6 +58,13 @@ public final class InboxScreenModel {
     static let filterKey = "inbox.filter"
     static let collapsedKey = "inbox.collapsedSections"
     static let todosKey = "inbox.todos"
+    static let browsedKey = "inbox.browsedRepository"
+    static let selectionKey = "inbox.selection"
+
+    /// The pull request selected when Sylvra last quit: selected again once a list shows it (persisted).
+    public internal(set) var restoredSelection: PullRequestID?
+    /// A refresh from GitHub finished (the cached inbox shown at launch may be outdated).
+    var hasRefreshed = false
 
     /// Pull requests the reviewer put on their to-do list, in their order (persisted).
     public internal(set) var todos = InboxTodoList()
@@ -96,6 +103,11 @@ public final class InboxScreenModel {
             defaults?.data(forKey: Self.todosKey).flatMap { try? JSONDecoder().decode(InboxTodoList.self, from: $0) }
             ?? InboxTodoList()
         gitHubSearch = repositoryLoader.map { PullRequestSearchModel(repositories: scope.repositories, loader: $0) }
+        // Back where the reviewer left off: the repository they browsed and the pull request they had open.
+        if let repository = Self.decoded(InboxRepository.self, from: defaults, key: Self.browsedKey) {
+            openRepository(repository)
+        }
+        restoredSelection = Self.decoded(PullRequestID.self, from: defaults, key: Self.selectionKey)
         if let cached = cache?.load(InboxSnapshot.self, key: "inbox") {
             snapshot = cached
             loadState = .loaded
@@ -152,6 +164,7 @@ public final class InboxScreenModel {
             // The to-do list remembers the latest summaries for pull requests no section finds any more.
             if todos.update(with: latestSummary(for:)) { saveTodos() }
             if loadState != .loaded { loadState = .loaded }
+            hasRefreshed = true
             cache?.saveInBackground(loaded, key: "inbox")
             let active = loaded.newActivity(comparedTo: previous)
             if !active.isEmpty { onNewActivity?(active) }
@@ -186,12 +199,18 @@ public final class InboxScreenModel {
         searchText = ""
         browsedRepository = repository
         browser = PullRequestSearchModel(repositories: [repository], loader: repositoryLoader)
+        defaults?.set(try? JSONEncoder().encode(repository), forKey: Self.browsedKey)
     }
 
     public func closeRepository() {
         searchText = ""
         browsedRepository = nil
         browser = nil
+        defaults?.removeObject(forKey: Self.browsedKey)
+    }
+
+    private static func decoded<T: Decodable>(_ type: T.Type, from defaults: UserDefaults?, key: String) -> T? {
+        defaults?.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
     /// Whether a row shows "waiting on others": the reviewer acted last. A personal review request always

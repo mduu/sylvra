@@ -108,20 +108,11 @@ struct RootModelBridges: View {
                 let closed = snapshot.pullRequests(in: .recentlyClosed).map(\.id)
                 Task { await environment.delivery.preload(closed) }
             }
-            // Initial too: an inbox restored from the cache is there before this view observes it.
-            .onChange(of: environment.inbox.snapshot, initial: true) { selectInitialPullRequest() }
+            .modifier(InitialSelection(root: root))
     }
 }
 
 extension RootModelBridges {
-    /// Selects the pull request Sylvra was opened for (`initialSelection`) once the inbox knows it. A function of its
-    /// own: inline in the modifier chain, the expression took too long to type-check on CI.
-    fileprivate func selectInitialPullRequest() {
-        guard selectedID == nil, let wanted = environment.initialSelection else { return }
-        let pullRequests: [PullRequestSummary] = Array(environment.inbox.snapshot.sections.values.joined())
-        selectedID = pullRequests.first { $0.id.description == wanted }?.id
-    }
-
     /// One job per followed delivery: "Delivery · billing #881" with its headline; opens that pull request.
     fileprivate var deliveryJobs: [ActivityJob] {
         environment.delivery.followed.map { id in
@@ -161,5 +152,36 @@ struct RootOpenInIDEToast: View {
         OpenInIDEStatusToast(status: model.status)
             .padding(.bottom, 16)
             .animation(.snappy, value: model.status)
+    }
+}
+
+/// Selects the pull request Sylvra was opened for (`--select`), or else the one selected at the last quit, once a
+/// list knows it; and remembers the selection for the next launch. A modifier of its own: in `RootModelBridges`'
+/// chain the expression took too long to type-check.
+private struct InitialSelection: ViewModifier {
+    let root: RootScreen
+
+    private var inbox: InboxScreenModel { root.environment.inbox }
+
+    func body(content: Content) -> some View {
+        content
+            // Initial too: an inbox restored from the cache is there before this view observes it.
+            .onChange(of: inbox.snapshot, initial: true) { select() }
+            // The repository browsed at the last quit loads after launch; it may list the pull request to restore.
+            .onChange(of: inbox.browser?.pullRequests.map(\.id)) { select() }
+            .onChange(of: inbox.browser?.loadState) { select() }
+            .onChange(of: root.selectedID) { _, id in
+                if root.role == .main { inbox.rememberSelection(id) }
+            }
+    }
+
+    private func select() {
+        guard root.role == .main, root.selectedID == nil else { return }
+        if let wanted = root.environment.initialSelection {
+            let pullRequests: [PullRequestSummary] = Array(inbox.snapshot.sections.values.joined())
+            root.selectedID = pullRequests.first { $0.id.description == wanted }?.id
+        } else if let restored = inbox.takeRestoredSelection() {
+            root.selectedID = restored
+        }
     }
 }
