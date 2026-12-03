@@ -30,6 +30,7 @@ public struct InboxScreen: View {
         }
         .task(id: model.gitHubSearchKey) { await model.searchOnGitHub() }
         .listStyle(.sidebar)
+        .environment(\.inboxSelection, selection)
         .scrollContentBackground(.hidden)
         .background(SylvraColor.surfaceSidebar)
         .safeAreaInset(edge: .top, spacing: 0) {

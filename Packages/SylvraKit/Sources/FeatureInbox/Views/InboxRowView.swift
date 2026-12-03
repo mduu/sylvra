@@ -11,8 +11,19 @@ struct InboxRowView: View {
     var delivery: DeliveryBadge?
     /// Selected rows sit on the accent color: brand-colored text would vanish into it.
     @Environment(\.backgroundProminence) private var backgroundProminence
+    @Environment(\.inboxSelection) private var selection
 
-    private var isOnSelection: Bool { backgroundProminence == .increased }
+    /// Also while the list isn't focused: the sidebar then still tints the selection with the accent color, but
+    /// reports a standard background.
+    private var isOnSelection: Bool {
+        Self.isOnSelection(pullRequest.id, selection: selection, prominence: backgroundProminence)
+    }
+
+    static func isOnSelection(
+        _ id: PullRequestID, selection: PullRequestID?, prominence: BackgroundProminence
+    ) -> Bool {
+        prominence == .increased || selection == id
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -105,10 +116,15 @@ struct InboxRowView: View {
             Label("New activity since your last comment", systemImage: "circle.fill")
                 .font(.caption2.weight(.medium))
                 .imageScale(.small)
-                .foregroundStyle(SylvraColor.brandPrimary)
+                .foregroundStyle(isOnSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(SylvraColor.brandPrimary))
                 .lineLimit(1)
         }
     }
+}
+
+extension EnvironmentValues {
+    /// The inbox's selected pull request, so a row can tell it sits on the selection.
+    @Entry var inboxSelection: PullRequestID?
 }
 
 /// The layer of a stack: `2/4`, or only the symbol when the stack is derived from the listed pull requests.
