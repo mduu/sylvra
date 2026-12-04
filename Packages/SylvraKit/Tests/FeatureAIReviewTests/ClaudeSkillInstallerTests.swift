@@ -51,4 +51,15 @@ struct ClaudeSkillInstallerTests {
         }
         #expect(skill.contains("Create nothing (no worktree, issue, ticket or pull request) without the user's answer"))
     }
+
+    /// Every answer starts with the four indicators in color and the knowledge to learn, grouped by kind.
+    @Test func theSkillClassifiesTheChangeAndShowsItsKnowledge() {
+        let skill = ClaudeSkillInstaller.skill(commandLineTool: "/usr/local/bin/sylvra")
+        for row in ["**Overall**", "**Risk**", "**Slop**", "**Knowledge**"] {
+            #expect(skill.contains("| \(row) |"))
+        }
+        #expect(skill.contains("🔴 Not mergeable"))
+        #expect(skill.contains("### 💡 Worth remembering"))
+        #expect(skill.contains("never shorten or skip the takeaways"))
+    }
 }

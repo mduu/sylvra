@@ -118,10 +118,54 @@ public struct ClaudeSkillInstaller: Sendable {
 
         ## Use the result
 
-        1. Give the user the summary, the mergeability verdict and the merge risk (and the signs of unreviewed \
-        code, if any), whether the change is worth remembering and what (section *Worth remembering*: useful \
-        for notes, a changelog or the commit message), then what the reviewers say about each hint (section \
-        *Reviewer hints*, if you passed any), then the findings, most severe first — short.
+        Always start the answer with the **classification** of the change, in this form, then the **knowledge** \
+        block, then the rest. The result file has the values: *Mergeability* (overall), *Merge risk*, \
+        *Signs of unreviewed code (slop)* and *Worth remembering* (knowledge) with its takeaways, each marked \
+        `[domain]` or `[technical]` (in JSON: `mergeability`, `risk`, `slop`, `knowledge`).
+
+        ```markdown
+        ## Sylvra review · 🟢 Good
+
+        | | Indicator | Rating | Why |
+        |---|---|---|---|
+        | 🟢 | **Overall** | Good | the main reason, a few words |
+        | 🟠 | **Risk** | Medium | the main reason |
+        | 🟢 | **Slop** | None | — or the main sign |
+        | 💡 | **Knowledge** | Notable | what it is about, a few words |
+
+        > One or two sentences: what the change does (the review's summary, shortened).
+        ```
+
+        Colors, the same as in Sylvra's app — one emoji per row, never leave a row out (a missing value: ⚪ and \
+        *not rated*):
+
+        - **Overall**: ⭐ Excellent · 🟢 Good · 🟠 Acceptable · 🔴 Not mergeable (the heading repeats it)
+        - **Risk**: 🟢 Low · 🟠 Medium · 🔴 High
+        - **Slop**: 🟢 None · 🟠 Some · 🔴 Many (many: say that sending it back to the author is an option)
+        - **Knowledge**: 💡 Notable · 🔹 Minor · ⚪ None (routine)
+
+        Then the **knowledge** — what the user should learn from this change, so never shorten or skip the \
+        takeaways; group them by kind, each one a full sentence:
+
+        ```markdown
+        ### 💡 Worth remembering
+
+        **🏛️ Domain** — business rules, logic, terms
+        - Invoices of the export are rounded per line, not per total.
+
+        **⚙️ Technical** — architecture, patterns, data model, interfaces
+        - The export streams rows instead of loading the whole result.
+        ```
+
+        Leave out a kind without takeaways; takeaways without a kind go in a plain list. With knowledge *None*, \
+        write one line instead: "Nothing to remember: a routine change."
+
+        Then:
+
+        1. The other reasons for the overall rating and the risk, if the table's *Why* doesn't cover them, and \
+        the signs of unreviewed code with their places (if any). Then what the reviewers say about each hint \
+        (section *Reviewer hints*, if you passed any), then the findings, most severe first — short, with a \
+        severity emoji (🔴 critical, 🟠 major, 🟡 minor, ⚪ nit).
         2. The findings are suggestions from AI reviewers. Check each one against the code before you act on it, \
         and say which you agree with and which not, and why.
         3. Don't change code because of the review unless the user asks. When asked to fix, fix only the findings \
