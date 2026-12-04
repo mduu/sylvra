@@ -37,6 +37,16 @@ case .review(let options):
         } else {
             print(text, terminator: "")
         }
+        if let file = options.ratingComment {
+            if let comment = LocalReviewOutput.ratingComment(report) {
+                try Data(comment.utf8).write(to: file, options: .atomic)
+                if !options.isQuiet { printError("Wrote the rating comment to \(file.path)") }
+            } else {
+                // No stale comment from an earlier review is left for the agent to post.
+                try? FileManager.default.removeItem(at: file)
+                if !options.isQuiet { printError("No rating to post") }
+            }
+        }
     } catch {
         printError("sylvra: \(error.localizedDescription)")
         exit(1)

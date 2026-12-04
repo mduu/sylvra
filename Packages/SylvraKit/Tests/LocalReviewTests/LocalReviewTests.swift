@@ -14,7 +14,7 @@ struct LocalReviewCommandTests {
             [
                 "review", "--base", "origin/develop", "--models=Opus, fable", "--effort", "xhigh", "--agents", "4",
                 "--language", "German", "--json", "-o", "out/review.json", "--committed", "-q",
-                "--hint", "thread safety", "--hint=the migration",
+                "--hint", "thread safety", "--hint=the migration", "--rating-comment", "out/rating.md",
             ], currentDirectory: here)
         guard case .review(let options) = command else {
             Issue.record("expected a review")
@@ -27,6 +27,7 @@ struct LocalReviewCommandTests {
         #expect(options.language == "German")
         #expect(options.format == .json)
         #expect(options.output?.path == "/work/repo/out/review.json")
+        #expect(options.ratingComment?.path == "/work/repo/out/rating.md")
         #expect(options.committedOnly)
         #expect(options.isQuiet)
         #expect(options.hints == ["thread safety", "the migration"])
@@ -200,6 +201,10 @@ struct LocalReviewRunnerTests {
         let json = try LocalReviewOutput.json(report)
         #expect(json.contains("\"includesUncommitted\" : true"))
         #expect(json.contains("\"models\" : ["))
+        // The rating comment for the pull request, the same as the app posts.
+        let comment = try #require(LocalReviewOutput.ratingComment(report))
+        #expect(comment.hasPrefix(AIReviewRatingComment.marker))
+        #expect(comment.contains("by Opus + Fable"))
 
         // This agent can't run the root-cause pass: the review still stands, and what the files alone tell
         // (no agent configuration in this repository) is said.

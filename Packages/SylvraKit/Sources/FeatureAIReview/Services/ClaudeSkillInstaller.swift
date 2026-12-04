@@ -71,8 +71,12 @@ public struct ClaudeSkillInstaller: Sendable {
         holds only the progress:
 
         ```bash
-        "\(path)" review -o "${TMPDIR:-/tmp}/sylvra-review.md"
+        "\(path)" review -o "${TMPDIR:-/tmp}/sylvra-review.md" \\
+          --rating-comment "${TMPDIR:-/tmp}/sylvra-rating.md"
         ```
+
+        `--rating-comment` also writes the rating and knowledge as a pull request comment, for the step \
+        *Post the rating to the pull request* below (it posts nothing itself).
 
         ## Show the progress
 
@@ -170,6 +174,32 @@ public struct ClaudeSkillInstaller: Sendable {
         and say which you agree with and which not, and why.
         3. Don't change code because of the review unless the user asks. When asked to fix, fix only the findings \
         you verified, then offer to review again.
+
+        ## Post the rating to the pull request
+
+        After presenting the result, check whether the branch has an open pull request on GitHub: \
+        `gh pr view --json number,url,state` (skip this section without a word if `gh` isn't there, there is no \
+        open pull request, or the review wrote no `sylvra-rating.md`). If there is one, ask the user once: \
+        "Post the rating and knowledge as a comment on pull request #<number>?" — never post without their yes; \
+        the comment is visible to everyone with access to the repository. If the review included uncommitted \
+        or unpushed changes, say that the rating covers them too, while the pull request doesn't have them yet.
+
+        When the user agrees, update Sylvra's earlier rating comment instead of adding another one (the same as \
+        the app does):
+
+        ```bash
+        export SYLVRA_ME=$(gh api user --jq .login)
+        id=$(gh api "repos/{owner}/{repo}/issues/<number>/comments" --paginate \\
+          --jq '.[] | select(.user.login == env.SYLVRA_ME and (.body | contains("\(AIReviewRatingComment.marker)"))) | .id' \\
+          | tail -1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/{owner}/{repo}/issues/comments/$id" -F body=@"${TMPDIR:-/tmp}/sylvra-rating.md"
+        else
+          gh pr comment <number> --body-file "${TMPDIR:-/tmp}/sylvra-rating.md"
+        fi
+        ```
+
+        Post the file as it is (don't rewrite it), then give the user the link to the comment.
 
         ## Follow-ups
 

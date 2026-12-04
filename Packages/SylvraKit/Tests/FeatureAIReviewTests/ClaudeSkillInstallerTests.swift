@@ -63,3 +63,27 @@ struct ClaudeSkillInstallerTests {
         #expect(skill.contains("never shorten or skip the takeaways"))
     }
 }
+
+/// The skill offers to post the rating to the branch's pull request, only on the user's yes.
+struct ClaudeSkillRatingCommentTests {
+    @Test func theSkillAsksBeforePostingTheRatingAndUpdatesAnEarlierOne() throws {
+        let skill = ClaudeSkillInstaller.skill(commandLineTool: "/usr/local/bin/sylvra")
+        #expect(skill.contains("--rating-comment \"${TMPDIR:-/tmp}/sylvra-rating.md\""))
+        #expect(skill.contains("## Post the rating to the pull request"))
+        #expect(skill.contains("never post without their yes"))
+        #expect(skill.contains("contains(\"\(AIReviewRatingComment.marker)\")"))
+        #expect(skill.contains("gh pr comment <number> --body-file"))
+        // A shell line continuation, not two lines joined by the Swift string.
+        #expect(skill.contains("--paginate \\\n"))
+        // The rendered shell snippet must parse.
+        let start = try #require(skill.range(of: "export SYLVRA_ME"))
+        let end = try #require(skill.range(of: "fi\n", range: start.upperBound..<skill.endIndex))
+        let script = String(skill[start.lowerBound..<end.upperBound])
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-n", "-c", script]
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+    }
+}

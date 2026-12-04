@@ -21,6 +21,9 @@ public struct LocalReviewOptions: Equatable, Sendable {
     public var format: Format = .markdown
     /// Writes the result to this file instead of standard output.
     public var output: URL?
+    /// Also writes the rating comment for the pull request (Markdown) to this file, for the agent to post it when
+    /// the user agrees.
+    public var ratingComment: URL?
     /// No progress on standard error.
     public var isQuiet = false
     /// Settings given on the command line (the rest comes from Sylvra's settings).
@@ -120,6 +123,10 @@ public enum LocalReviewCommand: Equatable, Sendable {
                 options.output =
                     URL(fileURLWithPath: try value(for: option), relativeTo: currentDirectory)
                     .standardizedFileURL
+            case "--rating-comment":
+                options.ratingComment =
+                    URL(fileURLWithPath: try value(for: option), relativeTo: currentDirectory)
+                    .standardizedFileURL
             case "--format":
                 let raw = try value(for: option)
                 guard let format = LocalReviewOptions.Format(rawValue: raw) else {
@@ -182,9 +189,11 @@ public enum LocalReviewCommand: Equatable, Sendable {
         OUTPUT
           --format markdown|json      Markdown for people and agents (default) or Sylvra's JSON result
           -o, --output <file>         Write the result to a file instead of standard output
+          --rating-comment <file>     Also write the rating and knowledge as a pull request comment (Markdown)
           -q, --quiet                 No progress on standard error
 
-        The agents only read the repository (Read, Grep, Glob); nothing is changed, committed or posted.
+        The agents only read the repository (Read, Grep, Glob); nothing is changed, committed or posted (the rating
+        comment is only written to a file).
         A review takes a few minutes, longer with several models.
         """
 }

@@ -48,6 +48,11 @@ public enum LocalReviewOutput {
         return parts.joined(separator: "\n\n") + "\n"
     }
 
+    /// The rating and knowledge as a pull request comment (`nil`: nothing rated), the same as the app posts.
+    public static func ratingComment(_ report: LocalReviewReport) -> String? {
+        report.result.flatMap { AIReviewRatingComment.markdown($0, models: report.settings.models) }
+    }
+
     /// Most severe first, then by file and line.
     static func sorted(_ findings: [ReviewFinding]) -> [ReviewFinding] {
         findings.sorted { ($0.severity, $0.path, $0.startLine) < ($1.severity, $1.path, $1.startLine) }
