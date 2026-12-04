@@ -52,31 +52,28 @@ public final class AIReviewModel {
     public var selectedFindingID: UUID?
     public var tab: Tab = .findings
     /// Changes with every `showFinding` so the inspector scrolls to it, also when it's already selected.
-    public private(set) var findingRequest = UUID()
-
-    /// Selects a finding and asks the inspector to show it (e.g. its highlight was clicked in the diff).
-    public func showFinding(_ id: UUID) {
-        selectedFindingID = id
-        tab = .findings
-        findingRequest = UUID()
-    }
+    public internal(set) var findingRequest = UUID()
 
     /// The pattern whose evidence is marked in the diff (also clicked there).
     public var selectedPatternID: String?
 
-    /// Selects a pattern and shows it in the Patterns tab (e.g. its highlight was clicked in the diff).
-    public func showPattern(_ id: String) {
-        selectedPatternID = id
-        selectedFindingID = nil
-        tab = .patterns
-        findingRequest = UUID()
-    }
     /// Findings the reviewer handled (done or dismissed); the rest are still to do. Persisted.
     public internal(set) var findingStatuses: [UUID: FindingStatus] = [:] {
         didSet { saveFindingStatuses() }
     }
     /// Called when a review finished with a result (wired by the app, e.g. to derive follow-ups).
     public var onFinished: (@MainActor (PullRequestID) -> Void)?
+    /// Posting the rating and knowledge to the pull request (see `AIReviewModel+Rating`).
+    public internal(set) var ratingPost = RatingPost()
+    /// Posts or updates the rating comment and returns its link (wired by the app); `nil` hides posting.
+    public var publishRating: (@MainActor (PullRequestID, String) async throws -> URL?)?
+    /// Whether the signed-in user wrote the pull request (wired by the app): only there is posting automatic.
+    public var isOwnPullRequest: @MainActor (PullRequestID) -> Bool = { _ in false }
+    /// Post the rating after each review of the user's own pull requests without asking (persisted).
+    public var postsRatingOnOwnPullRequests = false {
+        didSet { defaults.set(postsRatingOnOwnPullRequests, forKey: Self.postsRatingKey) }
+    }
+    static let postsRatingKey = "aiReview.postsRatingOnOwnPullRequests"
     /// The pull request's head commit right now (wired by the app), to tell whether a review is outdated.
     public var currentHeadSHA: @MainActor (PullRequestID) -> String? = { _ in nil }
     public var defaultSettings: ReviewSettings {
@@ -92,7 +89,7 @@ public final class AIReviewModel {
     private let files: FilesProvider
     private let workspace: WorkspaceProvider
     private let changes: ChangesProvider?
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     private var overrides: [String: ReviewSettings]
     private let cache: JSONCache?
     private static let logger = SylvraLog.logger("ai-review")
@@ -115,6 +112,7 @@ public final class AIReviewModel {
             Self.load(ReviewSettings.self, key: Self.defaultSettingsKey, from: defaults) ?? ReviewSettings()
         overrides = Self.load([String: ReviewSettings].self, key: "aiReview.overrides", from: defaults) ?? [:]
         findingStatuses = Self.loadFindingStatuses(from: defaults, keeping: results)
+        postsRatingOnOwnPullRequests = defaults.bool(forKey: Self.postsRatingKey)
     }
 
     public var providerName: String { engine.providerName }
@@ -236,7 +234,10 @@ public final class AIReviewModel {
                 Dictionary(uniqueKeysWithValues: results.map { ($0.key.description, $0.value) }),
                 key: "ai-review-results")
             runState = failures.count == agents.count && !agents.isEmpty ? .failed(Self.failureText(failures)) : .done
-            if runState == .done { onFinished?(id) }
+            if runState == .done {
+                onFinished?(id)
+                await offerRating(for: id)
+            }
         } catch {
             runState = .failed(error.localizedDescription)
         }
@@ -335,4 +336,21 @@ public final class AIReviewModel {
 
 extension ReviewEngine {
     func detectVersion() async -> String? { await providerVersion() }
+}
+
+extension AIReviewModel {
+    /// Selects a finding and asks the inspector to show it (e.g. its highlight was clicked in the diff).
+    public func showFinding(_ id: UUID) {
+        selectedFindingID = id
+        tab = .findings
+        findingRequest = UUID()
+    }
+
+    /// Selects a pattern and shows it in the Patterns tab (e.g. its highlight was clicked in the diff).
+    public func showPattern(_ id: String) {
+        selectedPatternID = id
+        selectedFindingID = nil
+        tab = .patterns
+        findingRequest = UUID()
+    }
 }

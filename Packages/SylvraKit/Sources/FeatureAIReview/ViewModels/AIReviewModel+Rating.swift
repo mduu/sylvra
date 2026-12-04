@@ -1,0 +1,55 @@
+import Foundation
+import SylvraCore
+
+/// Where posting the rating comment of a pull request stands.
+public struct RatingPost: Equatable, Sendable {
+    public enum State: Equatable, Sendable {
+        /// A review just finished: the inspector asks whether to post its rating.
+        case offered
+        case posting
+        case posted(URL?)
+        case failed(String)
+    }
+
+    public var states: [PullRequestID: State] = [:]
+
+    public init() {}
+}
+
+/// The rating and knowledge as a comment on the pull request: offered after each review, posted on a click — or
+/// right away on the user's own pull requests when they chose so. Never posted on someone else's pull request
+/// without a click.
+extension AIReviewModel {
+    /// The rating comment of the pull request's review, or `nil` when there's nothing to post or no way to.
+    public func ratingComment(for id: PullRequestID) -> String? {
+        guard publishRating != nil, let result = results[id] else { return nil }
+        return AIReviewRatingComment.markdown(result, models: settings(for: id).models)
+    }
+
+    func offerRating(for id: PullRequestID) async {
+        guard ratingComment(for: id) != nil else { return }
+        if postsRatingOnOwnPullRequests, isOwnPullRequest(id) {
+            await postRating(for: id)
+        } else {
+            ratingPost.states[id] = .offered
+        }
+    }
+
+    /// Posts (or updates) the rating comment — an explicit user action, or the user's choice for their own
+    /// pull requests. `always` also turns on posting automatically on the user's own pull requests.
+    public func postRating(for id: PullRequestID, always: Bool = false) async {
+        if always { postsRatingOnOwnPullRequests = true }
+        guard let publishRating, let body = ratingComment(for: id) else { return }
+        ratingPost.states[id] = .posting
+        do {
+            ratingPost.states[id] = .posted(try await publishRating(id, body))
+        } catch {
+            ratingPost.states[id] = .failed(error.localizedDescription)
+        }
+    }
+
+    /// *Not now*: the offer goes away; posting stays possible from the inspector.
+    public func dismissRatingOffer(for id: PullRequestID) {
+        if ratingPost.states[id] == .offered { ratingPost.states[id] = nil }
+    }
+}

@@ -116,6 +116,14 @@ public struct FindingsInspectorScreen: View {
                     duration: result.duration, tokens: result.tokens,
                     isEnabled: model.runState != .running
                 ) { run(pullRequest) }
+                if model.ratingComment(for: pullRequest.id) != nil {
+                    RatingPostView(
+                        state: model.ratingPost.states[pullRequest.id],
+                        isOwnPullRequest: model.isOwnPullRequest(pullRequest.id),
+                        postsAutomatically: model.postsRatingOnOwnPullRequests,
+                        post: { always in Task { await model.postRating(for: pullRequest.id, always: always) } },
+                        dismiss: { model.dismissRatingOffer(for: pullRequest.id) })
+                }
             }
         }
         .padding(12)

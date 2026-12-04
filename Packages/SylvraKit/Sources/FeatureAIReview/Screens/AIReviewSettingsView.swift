@@ -63,6 +63,13 @@ public struct AIReviewSettingsView: View {
                     }
                 }
             }
+            Section {
+                Toggle("Post the rating on my own pull requests", isOn: $model.postsRatingOnOwnPullRequests)
+            } header: {
+                Text("Rating comment")
+            } footer: {
+                Text("After each review of your own pull requests. On others' pull requests Sylvra always asks first.")
+            }
             if let extraSections { extraSections }
             claudeCodeSection
         }

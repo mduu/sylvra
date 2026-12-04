@@ -171,6 +171,7 @@ final class AppEnvironment {
         pullRequest.resolveThread = { id, resolved in await reviewModel.setResolved(resolved, threadID: id) }
         review.onResolvedChange = { id, resolved in pullRequestModel.markResolved(id, resolved) }
         Self.checkOffCommentedFindings(review: review, aiReview: reviews)
+        Self.postRatingComments(aiReview: reviews, conversation: conversation, inbox: inbox)
         conversation.rewriter = review.rewriter
         conversation.defaultCommentLanguage = review.defaultCommentLanguage
         review.isSubmitSheetPresented = arguments.contains("--submit-review")
@@ -301,6 +302,21 @@ final class AppEnvironment {
 }
 
 extension AppEnvironment {
+    /// The AI review's rating goes to the pull request as a comment (on a click, or on the user's own pull
+    /// requests when they chose so); the inbox knows who wrote a pull request.
+    fileprivate static func postRatingComments(
+        aiReview: AIReviewModel, conversation: ConversationModel, inbox: InboxScreenModel
+    ) {
+        aiReview.publishRating = { id, body in
+            try await conversation.publish(body, marker: AIReviewRatingComment.marker, on: id)
+        }
+        aiReview.isOwnPullRequest = { id in
+            guard let viewer = inbox.snapshot.viewerLogin, let author = inbox.summary(for: id)?.author.login
+            else { return false }
+            return viewer.caseInsensitiveCompare(author) == .orderedSame
+        }
+    }
+
     /// A comment made from a finding (*Turn into comment*) checks the finding off once it is on GitHub.
     fileprivate static func checkOffCommentedFindings(review: ReviewScreenModel, aiReview: AIReviewModel) {
         review.onDraftPosted = { draft in

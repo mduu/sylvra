@@ -43,7 +43,7 @@ public final class ConversationModel {
     var languageRevision = 0
     var rewriteTask: Task<Void, Never>?
     private(set) var pullRequestID: PullRequestID?
-    private let service: any ConversationService
+    let service: any ConversationService
     let logger = SylvraLog.logger("conversation")
 
     public init(service: any ConversationService) {
