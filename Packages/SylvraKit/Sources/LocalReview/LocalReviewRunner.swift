@@ -84,10 +84,14 @@ public struct LocalReviewRunner: Sendable {
                 + (options.hints.isEmpty ? "" : ", \(options.hints.count) hint(s)") + "…")
         let root = changes.root
         let context = await Task.detached { RepoContextDiscovery().documents(in: root) }.value
-        let input = ReviewEngine.Input(
+        var input = ReviewEngine.Input(
             files: files, title: options.title ?? Self.title(for: changes),
             body: options.description ?? Self.body(for: changes), context: context, settings: settings,
             workingDirectory: changes.root, hints: options.hints)
+        // Kept for the next round: the files as reviewed now.
+        let snapshot =
+            options.round == nil ? [:] : await Self.contents(of: files.map(\.path), in: changes, runner: runner)
+        input.previousRound = try previousRound(options, now: snapshot, report: report)
         let progress = LocalReviewProgress(report: report)
         let interval = heartbeat
         let beat = Task { @MainActor in
@@ -112,7 +116,28 @@ public struct LocalReviewRunner: Sendable {
         progress.finish(result)
         return LocalReviewReport(
             changes: changes, settings: settings, fileCount: files.count, result: result, failures: failures,
-            followUps: followUps, bar: options.bar ?? bar())
+            followUps: followUps, bar: options.bar ?? bar(),
+            round: options.round == nil ? nil : LocalRound(result: result, files: snapshot))
+    }
+
+    /// The round kept by the previous run (`--round`), with the agent's decisions (`--settle`); `nil` for the first.
+    @MainActor
+    private func previousRound(
+        _ options: LocalReviewOptions, now snapshot: [String: String],
+        report: @escaping @MainActor @Sendable (String) -> Void
+    ) throws -> PreviousRound? {
+        guard let roundFile = options.round, let earlier = try LocalRound.load(from: roundFile) else { return nil }
+        let decisions = try options.settle.map(LocalRound.Decision.load) ?? []
+        let (previous, unmatched) = earlier.previous(settling: decisions, now: snapshot)
+        let statuses = previous.items.compactMap(\.status)
+        report(
+            "Round \(previous.number + 1): the reviewers know round \(previous.number) "
+                + "(\(statuses.filter { $0 == .done }.count) done, "
+                + "\(statuses.filter { $0 == .dismissed }.count) dismissed)")
+        for decision in unmatched {
+            report("No finding of round \(previous.number) matches: \(decision.path) · \(decision.title)")
+        }
+        return previous
     }
 
     /// What to improve in the repository itself: derived when the review found something severe, or the
@@ -140,6 +165,22 @@ public struct LocalReviewRunner: Sendable {
         }
         // What the files alone tell (a missing agent configuration) is said in any case.
         return FollowUpRanker.rank(candidates, inventory: inventory, memory: FollowUpMemory())
+    }
+
+    /// The reviewed files' contents: as committed with `--committed`, otherwise as in the working copy.
+    static func contents(
+        of paths: [String], in changes: LocalChanges, runner: any ProcessRunning
+    ) async -> [String: String] {
+        var contents: [String: String] = [:]
+        for path in paths {
+            if changes.includesUncommitted {
+                contents[path] = try? String(contentsOf: changes.root.appending(path: path), encoding: .utf8)
+            } else {
+                contents[path] = try? await Git(runner: runner).output(
+                    ["show", "HEAD:\(path)"], in: changes.root, trimmed: false)
+            }
+        }
+        return contents
     }
 
     static func title(for changes: LocalChanges) -> String {
@@ -172,6 +213,9 @@ public struct LocalReviewReport: Sendable {
     public var followUps: [FollowUp] = []
     /// How good the change must be before its rating is posted.
     public var bar = ReadinessBar.default
+
+    /// This review, to pass on to the next one (`--round`).
+    public var round: LocalRound?
 
     /// Whether the change meets the bar (`nil`: nothing was reviewed).
     public var readiness: PostReadiness? { result.map { PostReadiness($0, bar: bar) } }

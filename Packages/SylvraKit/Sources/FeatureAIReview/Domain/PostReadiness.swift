@@ -80,7 +80,9 @@ public struct PostReadiness: Equatable, Sendable {
         if let slop = result.slop?.level, slop > bar.maximumSlop {
             gaps.append("slop \(slop.rawValue) (needs \(bar.slopRequirement))")
         }
-        let open = result.findings.filter { !settled.contains($0.id) }
+        // What an earlier round dismissed doesn't count, should a reviewer report it again.
+        let dismissed = Set(result.settledEarlier.filter { $0.status == .dismissed }.map(\.finding.settlingKey))
+        let open = result.findings.filter { !settled.contains($0.id) && !dismissed.contains($0.settlingKey) }
         for severity in bar.blockingSeverities {
             let count = open.filter { $0.severity == severity }.count
             if count > 0 { gaps.append("\(count) \(severity.rawValue) finding\(count == 1 ? "" : "s")") }

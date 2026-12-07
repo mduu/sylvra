@@ -38,6 +38,10 @@ case .review(let options):
         } else {
             print(text, terminator: "")
         }
+        if let file = options.round, let round = report.round {
+            try round.write(to: file)
+            if !options.isQuiet { printError("Kept this review for the next round in \(file.path)") }
+        }
         if let file = options.ratingComment {
             if let comment = LocalReviewOutput.ratingComment(report) {
                 try Data(comment.utf8).write(to: file, options: .atomic)

@@ -24,6 +24,11 @@ public struct LocalReviewOptions: Equatable, Sendable {
     /// Also writes the rating comment for the pull request (Markdown) to this file, for the agent to post it when
     /// the user agrees.
     public var ratingComment: URL?
+    /// Keeps this review for the next one in this file, and reads the previous one from it when it exists: the
+    /// reviewers then know what was settled and which lines changed since.
+    public var round: URL?
+    /// What became of the previous round's findings (JSON: `[{"path","title","status":"done|dismissed"}]`).
+    public var settle: URL?
     /// How good the change must be to post its rating (`nil`: the one in Sylvra's settings).
     public var bar: ReadinessBar?
     /// Exits with 3 when the change is below the bar (for scripts and hooks).
@@ -69,6 +74,7 @@ public enum LocalReviewCommand: Equatable, Sendable {
         case unknownOption(String)
         case missingValue(String)
         case invalidValue(option: String, value: String, expected: String)
+        case requires(option: String, other: String)
 
         public var errorDescription: String? {
             switch self {
@@ -77,6 +83,7 @@ public enum LocalReviewCommand: Equatable, Sendable {
             case .missingValue(let option): "\(option) needs a value."
             case .invalidValue(let option, let value, let expected):
                 "\(option): '\(value)' is not valid (expected \(expected))."
+            case .requires(let option, let other): "\(option) needs \(other) as well."
             }
         }
     }
@@ -140,6 +147,12 @@ public enum LocalReviewCommand: Equatable, Sendable {
                 }
                 options.bar = bar
             case "--require-ready": options.requiresReady = true
+            case "--round":
+                options.round =
+                    URL(fileURLWithPath: try value(for: option), relativeTo: currentDirectory).standardizedFileURL
+            case "--settle":
+                options.settle =
+                    URL(fileURLWithPath: try value(for: option), relativeTo: currentDirectory).standardizedFileURL
             case "--format":
                 let raw = try value(for: option)
                 guard let format = LocalReviewOptions.Format(rawValue: raw) else {
@@ -169,6 +182,9 @@ public enum LocalReviewCommand: Equatable, Sendable {
             case "--language": options.language = try value(for: option)
             default: throw ParseError.unknownOption(argument)
             }
+        }
+        if options.settle != nil, options.round == nil {
+            throw ParseError.requires(option: "--settle", other: "--round <file>")
         }
         return options
     }
@@ -209,6 +225,13 @@ public enum LocalReviewCommand: Equatable, Sendable {
           strict: overall good or better, slop none, no open critical or major findings). Below it, keep working.
           --bar <level>               lenient, standard, strict or very-strict
           --require-ready             Exit with 3 when the change is below the bar
+
+        ROUNDS (fixing and reviewing again)
+          --round <file>              Keep this review in the file for the next one; when the file exists, the
+                                      reviewers know the previous round: what was settled is not reported again,
+                                      new small points on unchanged code need to be major or worse
+          --settle <file>             What became of the previous round's findings, as JSON:
+                                      [{"path": "a.swift", "title": "…", "status": "done" | "dismissed"}]
           -q, --quiet                 No progress on standard error
 
         The agents only read the repository (Read, Grep, Glob); nothing is changed, committed or posted (the rating

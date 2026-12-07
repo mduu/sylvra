@@ -29,7 +29,7 @@ public struct PreviousRound: Sendable, Equatable {
 
     /// The previous result's findings with their statuses, and what earlier rounds settled (a finding dismissed
     /// in round 1 and rightly not reported in round 2 must still not come back in round 3).
-    static func items(of result: ReviewResult, statuses: [UUID: FindingStatus]) -> [Item] {
+    public static func items(of result: ReviewResult, statuses: [UUID: FindingStatus]) -> [Item] {
         let current = result.findings.map { Item(finding: $0, status: statuses[$0.id]) }
         let reported = Set(result.findings.map(\.settlingKey))
         let carried = result.settledEarlier

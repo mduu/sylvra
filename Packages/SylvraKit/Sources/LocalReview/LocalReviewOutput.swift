@@ -26,6 +26,11 @@ public enum LocalReviewOutput {
             parts.append("No changes to review against \(changes.base).")
             return parts.joined(separator: "\n\n") + "\n"
         }
+        if let round = result.round, round > 1 {
+            parts.append(
+                "Round \(round): the reviewers knew round \(round - 1) — what was settled there isn't reported "
+                    + "again.")
+        }
         if let readiness = report.readiness { parts.append(readinessSection(readiness)) }
         if !result.summary.isEmpty || result.risk != nil || result.mergeability != nil {
             parts.append(
