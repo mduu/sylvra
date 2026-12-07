@@ -176,3 +176,7 @@ Everything GitHub shows about a PR, in a calmer layout:
 - An Apple Developer account is available for signing, notarization and App Store / TestFlight distribution.
 - Distribution as notarized DMG (updates itself from GitHub Releases), optionally via an own Homebrew tap (`brew install --cask sylvra`); App Store only if the App Sandbox allows it (see `architecture.md` §14.3).
 - Accessibility is welcome but not a priority now: when it conflicts with functionality or ease of use, functionality wins (see `ux.md`).
+
+## 10. Direction and references
+
+- [Solving code review at Anthropic](https://claude.dev/blog/solving-code-review-at-anthropic/) — how Anthropic handles code review with AI agents and automation. The next releases head in this direction; read it before shaping the AI review, its automation and the path from pull request to production.
