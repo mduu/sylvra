@@ -45,9 +45,10 @@ public final class ClaudeSkillUpdateModel {
 
     public func dismissFailure() { failure = nil }
 
-    /// Identifies the skill this Sylvra would install (text and tool path).
+    /// Identifies the skills this Sylvra would install (texts and tool path).
     static func fingerprint(of installer: ClaudeSkillInstaller) -> String {
-        let skill = ClaudeSkillInstaller.skill(commandLineTool: installer.commandLineTool.path)
-        return SHA256.hash(data: Data(skill.utf8)).map { String(format: "%02x", $0) }.joined()
+        let skills = ClaudeSkillInstaller.skills(commandLineTool: installer.commandLineTool.path)
+            .map(\.text).joined(separator: "\n")
+        return SHA256.hash(data: Data(skills.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

@@ -96,7 +96,7 @@ public struct AIReviewSettingsView: View {
                         CopyButton("Copy the path") { tool.path }
                     }
                 }
-                LabeledContent("Claude Code skill") {
+                LabeledContent("Claude Code skills") {
                     HStack(spacing: 8) {
                         Text(skillStatusText).foregroundStyle(.secondary)
                         Button(installTitle) { installSkill(tool) }
@@ -118,7 +118,8 @@ public struct AIReviewSettingsView: View {
             Text(
                 "Reviews the current branch's local changes — commits, uncommitted and new files — with the "
                     + "settings above: `sylvra review` in a terminal, or ask Claude Code for a Sylvra review once "
-                    + "the skill is installed (~/.claude/skills/sylvra-review). The agents only read the repository."
+                    + "the skills are installed (~/.claude/skills/sylvra-review), or to fix the findings until the "
+                    + "change meets your bar (sylvra-fix). The reviewing agents only read the repository."
             )
             .font(.caption)
             .foregroundStyle(.secondary)

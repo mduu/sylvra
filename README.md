@@ -141,6 +141,7 @@ The same multi-model AI review works without a pull request, on the branch you'r
 - **Your Sylvra settings** (models, effort, agents, language) are the defaults; override them per run.
 - **Markdown for agents** (or `--json`), progress on standard error. The agents only read the repository; nothing is changed, committed or posted.
 - **Claude Code skill** `sylvra-review`: *Settings → AI Review → Use from Claude Code → Install* puts it in `~/.claude/skills/sylvra-review`. Then ask Claude Code for a Sylvra review (or type `/sylvra-review`): it runs the review in the background, presents the findings and checks each one against the code before changing anything.
+- **Claude Code skill** `sylvra-fix`, installed with it: ask Claude Code to fix Sylvra's findings (or type `/sylvra-fix`). It reviews, fixes the verified critical and major findings, the signs of slop and needless comments, runs the repository's checks and reviews again (knowing the previous round) until the change meets your bar for posting the rating — at most 3 rounds unless you say otherwise. Minor findings only when you ask; nothing is committed, pushed or posted.
 
 ```bash
 SYLVRA=/Applications/Sylvra.app/Contents/Helpers/sylvra
