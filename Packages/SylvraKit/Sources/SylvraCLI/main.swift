@@ -2,7 +2,8 @@ import Foundation
 import LocalReview
 
 /// `sylvra` — Sylvra's AI review for local changes (see `LocalReviewCommand.usage`).
-/// Exit codes: 0 reviewed (findings or not), 1 the review failed, 2 wrong usage.
+/// Exit codes: 0 reviewed (findings or not), 1 the review failed, 2 wrong usage, 3 below the bar for posting the
+/// rating (only with `--require-ready`).
 
 /// Progress and errors go to standard error, the result to standard output (or `--output`).
 @MainActor
@@ -46,6 +47,10 @@ case .review(let options):
                 try? FileManager.default.removeItem(at: file)
                 if !options.isQuiet { printError("No rating to post") }
             }
+        }
+        if let readiness = report.readiness {
+            if !options.isQuiet { printError(readiness.line) }
+            if options.requiresReady, !readiness.isReady { exit(3) }
         }
     } catch {
         printError("sylvra: \(error.localizedDescription)")

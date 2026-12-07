@@ -119,6 +119,7 @@ public struct FindingsInspectorScreen: View {
                 if model.ratingComment(for: pullRequest.id) != nil {
                     RatingPostView(
                         state: model.ratingPost.states[pullRequest.id],
+                        readiness: model.readiness(for: pullRequest.id),
                         isOwnPullRequest: model.isOwnPullRequest(pullRequest.id),
                         postsAutomatically: model.postsRatingOnOwnPullRequests,
                         post: { always in Task { await model.postRating(for: pullRequest.id, always: always) } },

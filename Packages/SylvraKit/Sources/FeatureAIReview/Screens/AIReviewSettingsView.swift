@@ -64,11 +64,18 @@ public struct AIReviewSettingsView: View {
                 }
             }
             Section {
+                Picker("Ready to post", selection: $model.readinessBar) {
+                    ForEach(ReadinessBar.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Text(model.readinessBar.requirements).font(.caption).foregroundStyle(.secondary)
                 Toggle("Post the rating on my own pull requests", isOn: $model.postsRatingOnOwnPullRequests)
             } header: {
                 Text("Rating comment")
             } footer: {
-                Text("After each review of your own pull requests. On others' pull requests Sylvra always asks first.")
+                Text(
+                    "Posted automatically only after a review of your own pull request that meets the bar; on "
+                        + "others' pull requests Sylvra always asks first. The bar also guides the Claude Code skill."
+                )
             }
             if let extraSections { extraSections }
             claudeCodeSection

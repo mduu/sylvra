@@ -5,6 +5,8 @@ import SwiftUI
 /// button; then its progress, the link to the posted comment or the error.
 struct RatingPostView: View {
     let state: RatingPost.State?
+    /// Whether the change meets the user's bar; below it they likely keep working before posting.
+    let readiness: PostReadiness?
     /// The signed-in user wrote the pull request: they may choose to post there automatically.
     let isOwnPullRequest: Bool
     let postsAutomatically: Bool
@@ -56,11 +58,12 @@ struct RatingPostView: View {
             .aiFont(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+            if let readiness { readinessLine(readiness) }
             if isOwnPullRequest, !postsAutomatically {
                 Toggle("Always post on my own pull requests", isOn: $always)
                     .toggleStyle(.checkbox)
                     .aiFont(.caption)
-                    .help("Can be turned off in Settings › AI review")
+                    .help("Only when a review meets your bar; can be turned off in Settings › AI review")
             }
             HStack {
                 Spacer()
@@ -75,19 +78,50 @@ struct RatingPostView: View {
         .background(AIAccent.cardBackground, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(AIAccent.border, lineWidth: 1))
     }
+
+    /// Meets the bar, or what keeps it below: then working on is likely better than posting.
+    private func readinessLine(_ readiness: PostReadiness) -> some View {
+        let bar = readiness.bar.label.lowercased()
+        return Label {
+            Text(
+                readiness.isReady
+                    ? "Meets your \(bar) bar"
+                    : "Below your \(bar) bar: \(readiness.gaps.joined(separator: ", "))"
+            )
+            .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: readiness.isReady ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(readiness.isReady ? SylvraColor.diffAdded : SylvraColor.statusWarning)
+        }
+        .aiFont(.caption)
+    }
 }
+
+private let previewResult: ReviewResult = {
+    var result = ReviewResult(summary: "Adds a CSV export.")
+    result.mergeability = MergeabilityAssessment(level: .good)
+    result.slop = SlopAssessment(level: .some)
+    return result
+}()
 
 #Preview {
     VStack(alignment: .leading, spacing: 16) {
-        RatingPostView(state: .offered, isOwnPullRequest: true, postsAutomatically: false, post: { _ in }, dismiss: {})
-        RatingPostView(state: .posting, isOwnPullRequest: false, postsAutomatically: false, post: { _ in }, dismiss: {})
         RatingPostView(
-            state: .posted(URL(string: "https://github.com")), isOwnPullRequest: false, postsAutomatically: false,
+            state: .offered, readiness: PostReadiness(previewResult, bar: .strict), isOwnPullRequest: true,
+            postsAutomatically: false, post: { _ in }, dismiss: {})
+        RatingPostView(
+            state: .posting, readiness: nil, isOwnPullRequest: false, postsAutomatically: false, post: { _ in },
+            dismiss: {})
+        RatingPostView(
+            state: .posted(URL(string: "https://github.com")), readiness: nil, isOwnPullRequest: false,
+            postsAutomatically: false,
             post: { _ in }, dismiss: {})
         RatingPostView(
-            state: .failed("Not signed in"), isOwnPullRequest: false, postsAutomatically: false, post: { _ in },
+            state: .failed("Not signed in"), readiness: nil, isOwnPullRequest: false, postsAutomatically: false,
+            post: { _ in },
             dismiss: {})
-        RatingPostView(state: nil, isOwnPullRequest: false, postsAutomatically: false, post: { _ in }, dismiss: {})
+        RatingPostView(
+            state: nil, readiness: nil, isOwnPullRequest: false, postsAutomatically: false, post: { _ in }, dismiss: {})
     }
     .padding()
     .frame(width: 340)

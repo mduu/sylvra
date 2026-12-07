@@ -1,8 +1,8 @@
 import Foundation
 
-/// The review's rating and knowledge as a pull request comment: the four indicators with their reasons and what
-/// the team should remember. Posted only on the reviewer's click, or on their own pull requests when they chose
-/// so; a later review updates the same comment (found by `marker`).
+/// The review's rating and knowledge as a pull request comment, quick to take in: the four indicators, the
+/// summary and what to remember stay visible, the reasons are folded. Posted only on the reviewer's click, or on
+/// their own pull requests when they chose so; a later review updates the same comment (found by `marker`).
 public enum AIReviewRatingComment {
     /// Hidden in the rendered comment; finds Sylvra's earlier rating comment to update instead of adding one.
     public static let marker = "<!-- sylvra:ai-review-rating -->"
@@ -11,19 +11,22 @@ public enum AIReviewRatingComment {
     public static func markdown(_ result: ReviewResult, models: [String] = []) -> String? {
         guard result.mergeability != nil || result.risk != nil || result.slop != nil || result.knowledge != nil
         else { return nil }
-        var parts = [marker, heading(result.mergeability?.level)]
+        var parts = [marker, heading(result.mergeability?.level, commit: result.headSHA)]
         parts.append(table(result))
         let summary = result.summary.trimmingCharacters(in: .whitespacesAndNewlines)
         if !summary.isEmpty { parts.append(summary.split(separator: "\n").map { "> \($0)" }.joined(separator: "\n")) }
+        if let knowledge = result.knowledge.flatMap(knowledgeSection) { parts.append(knowledge) }
         if let reasons = reasons(result) { parts.append(reasons) }
-        if let knowledge = result.knowledge { parts.append(knowledgeSection(knowledge)) }
         parts.append(footer(models))
         return parts.joined(separator: "\n\n") + "\n"
     }
 
-    private static func heading(_ level: Mergeability?) -> String {
-        guard let level else { return "### ✨ Sylvra AI review" }
-        return "### ✨ Sylvra AI review · \(level.emoji) \(level.label.capitalizedFirst)"
+    /// `### ✨ Sylvra AI review · 🟢 Good · a1b2c3d`: the commit tells the reviewer whether it is still current.
+    private static func heading(_ level: Mergeability?, commit: String?) -> String {
+        var heading = "### ✨ Sylvra AI review"
+        if let level { heading += " · \(level.emoji) \(level.label.capitalizedFirst)" }
+        if let commit, !commit.isEmpty { heading += " · `\(commit.prefix(7))`" }
+        return heading
     }
 
     private static func table(_ result: ReviewResult) -> String {
@@ -40,7 +43,21 @@ public enum AIReviewRatingComment {
         "| \(emoji ?? "⚪") | **\(name)** | \(rating?.capitalizedFirst ?? "Not rated") |"
     }
 
-    /// Why: the reasons of the overall rating and the risk, the signs of unreviewed code.
+    /// What to remember, one short line each, marked domain or technical; `nil` for a routine change (the table
+    /// already says so).
+    private static func knowledgeSection(_ knowledge: KnowledgeAssessment) -> String? {
+        guard knowledge.level != .routine, !knowledge.takeaways.isEmpty else { return nil }
+        let lines = knowledge.takeaways.map { takeaway in
+            switch takeaway.kind {
+            case .domain: "- 🏛️ \(takeaway.text)"
+            case .technical: "- ⚙️ \(takeaway.text)"
+            case nil: "- \(takeaway.text)"
+            }
+        }
+        return (["**💡 Worth remembering**"] + lines).joined(separator: "\n")
+    }
+
+    /// Why: the reasons of the overall rating and the risk, the signs of unreviewed code — folded.
     private static func reasons(_ result: ReviewResult) -> String? {
         var sections: [String] = []
         if let mergeability = result.mergeability, !mergeability.reasons.isEmpty {
@@ -60,21 +77,9 @@ public enum AIReviewRatingComment {
             sections.append(list("**Slop** — \(slop.level.rawValue)", signs))
         }
         guard !sections.isEmpty else { return nil }
-        return (["#### Why"] + sections).joined(separator: "\n\n")
-    }
-
-    private static func knowledgeSection(_ knowledge: KnowledgeAssessment) -> String {
-        guard knowledge.level != .routine, !knowledge.takeaways.isEmpty else {
-            return "#### 💡 Worth remembering\n\nNothing to remember: a routine change."
-        }
-        var sections = ["#### 💡 Worth remembering"]
-        let domain = knowledge.takeaways.filter { $0.kind == .domain }.map(\.text)
-        let technical = knowledge.takeaways.filter { $0.kind == .technical }.map(\.text)
-        let other = knowledge.takeaways.filter { $0.kind == nil }.map(\.text)
-        if !domain.isEmpty { sections.append(list("**🏛️ Domain**", domain)) }
-        if !technical.isEmpty { sections.append(list("**⚙️ Technical**", technical)) }
-        if !other.isEmpty { sections.append(other.map { "- \($0)" }.joined(separator: "\n")) }
-        return sections.joined(separator: "\n\n")
+        // GitHub renders Markdown inside `<details>` only after a blank line.
+        return (["<details><summary>Why these ratings</summary>"] + sections + ["</details>"])
+            .joined(separator: "\n\n")
     }
 
     private static func footer(_ models: [String]) -> String {

@@ -14,6 +14,7 @@ public struct LocalReviewRunner: Sendable {
     private let provider: any AgentProvider
     private let defaults: @Sendable () -> ReviewSettings
     private let followUpsEnabled: @Sendable () -> Bool
+    private let bar: @Sendable () -> ReadinessBar
     private let runner: any ProcessRunning
     private let heartbeat: Duration
 
@@ -21,6 +22,7 @@ public struct LocalReviewRunner: Sendable {
     ///   - defaults: Sylvra's AI review settings (the app's, unless a test passes others).
     ///   - heartbeat: how often a progress line says the agents are still running.
     ///   - followUpsEnabled: the app's switch *Settings › AI › Follow-ups* (off: no follow-ups, no agent call).
+    ///   - bar: how good a change must be to post its rating (*Settings › AI review › Ready to post*).
     public init(
         provider: any AgentProvider = ClaudeCodeProvider(), runner: any ProcessRunning = SystemProcessRunner(),
         heartbeat: Duration = .seconds(30),
@@ -28,8 +30,12 @@ public struct LocalReviewRunner: Sendable {
         followUpsEnabled: @escaping @Sendable () -> Bool = {
             UserDefaults(suiteName: LocalReviewRunner.appDefaultsDomain).map { FollowUpPreferences.isEnabled(in: $0) }
                 ?? true
+        },
+        bar: @escaping @Sendable () -> ReadinessBar = {
+            UserDefaults(suiteName: LocalReviewRunner.appDefaultsDomain).map { ReadinessBar.saved(in: $0) } ?? .default
         }
     ) {
+        self.bar = bar
         self.followUpsEnabled = followUpsEnabled
         engine = ReviewEngine(provider: provider)
         self.provider = provider
@@ -68,7 +74,9 @@ public struct LocalReviewRunner: Sendable {
         let files = ReviewableFiles.make(from: UnifiedDiffParser.parse(changes.diff))
         let settings = options.settings(from: defaults())
         guard !files.isEmpty else {
-            return LocalReviewReport(changes: changes, settings: settings, fileCount: 0, result: nil, failures: [])
+            return LocalReviewReport(
+                changes: changes, settings: settings, fileCount: 0, result: nil, failures: [], bar: options.bar ?? bar()
+            )
         }
         await report(
             "Reviewing \(files.count) file(s) against \(changes.base) with "
@@ -93,6 +101,7 @@ public struct LocalReviewRunner: Sendable {
         var result = await engine.run(input) { update in progress.update(update) }
         beat.cancel()
         result.reviewedAt = .now
+        result.headSHA = changes.commit
         result.duration = Date.now.timeIntervalSince(started)
         result.tokens = progress.totalTokens
         let failures = progress.failures
@@ -103,7 +112,7 @@ public struct LocalReviewRunner: Sendable {
         progress.finish(result)
         return LocalReviewReport(
             changes: changes, settings: settings, fileCount: files.count, result: result, failures: failures,
-            followUps: followUps)
+            followUps: followUps, bar: options.bar ?? bar())
     }
 
     /// What to improve in the repository itself: derived when the review found something severe, or the
@@ -161,4 +170,9 @@ public struct LocalReviewReport: Sendable {
     public let failures: [String]
     /// What to improve in the repository itself, so future changes don't show the same weaknesses.
     public var followUps: [FollowUp] = []
+    /// How good the change must be before its rating is posted.
+    public var bar = ReadinessBar.default
+
+    /// Whether the change meets the bar (`nil`: nothing was reviewed).
+    public var readiness: PostReadiness? { result.map { PostReadiness($0, bar: bar) } }
 }

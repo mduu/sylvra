@@ -24,6 +24,10 @@ public struct LocalReviewOptions: Equatable, Sendable {
     /// Also writes the rating comment for the pull request (Markdown) to this file, for the agent to post it when
     /// the user agrees.
     public var ratingComment: URL?
+    /// How good the change must be to post its rating (`nil`: the one in Sylvra's settings).
+    public var bar: ReadinessBar?
+    /// Exits with 3 when the change is below the bar (for scripts and hooks).
+    public var requiresReady = false
     /// No progress on standard error.
     public var isQuiet = false
     /// Settings given on the command line (the rest comes from Sylvra's settings).
@@ -127,6 +131,15 @@ public enum LocalReviewCommand: Equatable, Sendable {
                 options.ratingComment =
                     URL(fileURLWithPath: try value(for: option), relativeTo: currentDirectory)
                     .standardizedFileURL
+            case "--bar":
+                let raw = try value(for: option).lowercased()
+                guard let bar = ReadinessBar(rawValue: raw) else {
+                    throw ParseError.invalidValue(
+                        option: option, value: raw,
+                        expected: ReadinessBar.allCases.map(\.rawValue).joined(separator: ", "))
+                }
+                options.bar = bar
+            case "--require-ready": options.requiresReady = true
             case "--format":
                 let raw = try value(for: option)
                 guard let format = LocalReviewOptions.Format(rawValue: raw) else {
@@ -190,6 +203,12 @@ public enum LocalReviewCommand: Equatable, Sendable {
           --format markdown|json      Markdown for people and agents (default) or Sylvra's JSON result
           -o, --output <file>         Write the result to a file instead of standard output
           --rating-comment <file>     Also write the rating and knowledge as a pull request comment (Markdown)
+
+        READY TO POST
+          The result says whether the change meets the bar for posting its rating (default: Sylvra's setting,
+          strict: overall good or better, slop none, no open critical or major findings). Below it, keep working.
+          --bar <level>               lenient, standard, strict or very-strict
+          --require-ready             Exit with 3 when the change is below the bar
           -q, --quiet                 No progress on standard error
 
         The agents only read the repository (Read, Grep, Glob); nothing is changed, committed or posted (the rating

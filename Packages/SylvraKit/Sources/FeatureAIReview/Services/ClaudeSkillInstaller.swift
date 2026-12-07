@@ -115,6 +115,7 @@ public struct ClaudeSkillInstaller: Sendable {
         - `--title "…"` / `--description "…"` — what the change is about, if the branch name and commits don't \
         say it
         - `--json` — Sylvra's structured result instead of Markdown; `-o <file>` writes it to a file
+        - `--bar lenient|standard|strict|very-strict` — another bar for *Ready to post* than the user's setting
 
         Without `-o` the result (Markdown) goes to standard output; progress always goes to standard error. Exit \
         code 1 means the review failed (for example Claude Code isn't signed in); show the message. \
@@ -138,7 +139,11 @@ public struct ClaudeSkillInstaller: Sendable {
         | 💡 | **Knowledge** | Notable | what it is about, a few words |
 
         > One or two sentences: what the change does (the review's summary, shortened).
+
+        **Ready to post**: ✅ meets the strict bar — or ⛔ not yet: 2 major findings, slop some
         ```
+
+        The last line comes from the section *Ready to post* of the result (in JSON: `readiness`).
 
         Colors, the same as in Sylvra's app — one emoji per row, never leave a row out (a missing value: ⚪ and \
         *not rated*):
@@ -175,14 +180,28 @@ public struct ClaudeSkillInstaller: Sendable {
         3. Don't change code because of the review unless the user asks. When asked to fix, fix only the findings \
         you verified, then offer to review again.
 
-        ## Post the rating to the pull request
+        ## Ready to post — or keep working
 
-        After presenting the result, check whether the branch has an open pull request on GitHub: \
-        `gh pr view --json number,url,state` (skip this section without a word if `gh` isn't there, there is no \
-        open pull request, or the review wrote no `sylvra-rating.md`). If there is one, ask the user once: \
+        The user posts the rating for the human reviewers only once the change is good enough: the section \
+        *Ready to post* of the result says whether it meets their bar (set in Sylvra; strict: overall good or \
+        better, slop none, no open critical or major findings).
+
+        **⛔ Not yet**: don't offer to post. Say in one line what keeps the change below the bar, then offer to \
+        work on exactly that: the verified findings that block it and the signs of slop. Ask before changing \
+        code, as above. After the fixes, run the review again with the same command, and repeat until it meets \
+        the bar or the user stops. When the user decides to keep something a reviewer flagged, pass that \
+        decision on the next run, so the reviewers weigh it instead of reporting it again: \
+        `--hint "Decided: <finding title> stays as it is, because <the user's reason>"`. Post below the bar \
+        only when the user explicitly asks for it after hearing what is missing.
+
+        **✅ Ready**: check whether the branch has an open pull request on GitHub: \
+        `gh pr view --json number,url,state` (skip this without a word if `gh` isn't there, there is no open \
+        pull request, or the review wrote no `sylvra-rating.md`). If there is one, ask the user once: \
         "Post the rating and knowledge as a comment on pull request #<number>?" — never post without their yes; \
         the comment is visible to everyone with access to the repository. If the review included uncommitted \
-        or unpushed changes, say that the rating covers them too, while the pull request doesn't have them yet.
+        or unpushed changes, say so: the pull request doesn't have them yet, and the comment names the reviewed \
+        commit only when nothing uncommitted was part of the review — committing and pushing first, then \
+        reviewing again, gives the reviewers a rating of exactly what they see.
 
         When the user agrees, update Sylvra's earlier rating comment instead of adding another one (the same as \
         the app does):

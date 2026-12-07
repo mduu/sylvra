@@ -74,6 +74,10 @@ public final class AIReviewModel {
         didSet { defaults.set(postsRatingOnOwnPullRequests, forKey: Self.postsRatingKey) }
     }
     static let postsRatingKey = "aiReview.postsRatingOnOwnPullRequests"
+    /// How good a change must be before its rating is posted automatically (persisted, shared with the CLI).
+    public var readinessBar = ReadinessBar.default {
+        didSet { defaults.set(readinessBar.rawValue, forKey: ReadinessBar.key) }
+    }
     /// The pull request's head commit right now (wired by the app), to tell whether a review is outdated.
     public var currentHeadSHA: @MainActor (PullRequestID) -> String? = { _ in nil }
     public var defaultSettings: ReviewSettings {
@@ -113,6 +117,7 @@ public final class AIReviewModel {
         overrides = Self.load([String: ReviewSettings].self, key: "aiReview.overrides", from: defaults) ?? [:]
         findingStatuses = Self.loadFindingStatuses(from: defaults, keeping: results)
         postsRatingOnOwnPullRequests = defaults.bool(forKey: Self.postsRatingKey)
+        readinessBar = ReadinessBar.saved(in: defaults)
     }
 
     public var providerName: String { engine.providerName }

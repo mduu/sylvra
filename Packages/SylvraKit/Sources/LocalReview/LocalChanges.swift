@@ -13,6 +13,8 @@ public struct LocalChanges: Sendable {
     /// Subjects and bodies of the branch's commits, oldest first.
     public let commitMessages: [String]
     public let includesUncommitted: Bool
+    /// The commit the review sees exactly: `HEAD` when no uncommitted work is part of it, otherwise `nil`.
+    public var commit: String?
 
     public enum LoadError: Error, LocalizedError, Equatable {
         case notARepository(String)
@@ -59,9 +61,13 @@ public struct LocalChanges: Sendable {
             ["log", "--reverse", "--format=%s%n%n%b%x1e", "\(mergeBase)..HEAD"], in: root, trimmed: false)
         let messages = log.split(separator: "\u{1e}").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
-        return LocalChanges(
+        let head = try? await git.output(["rev-parse", "HEAD"], in: root)
+        let status = try? await git.output(["status", "--porcelain"], in: root)
+        var changes = LocalChanges(
             root: root, base: base, branch: branch == "HEAD" ? nil : branch, diff: diff, commitMessages: messages,
             includesUncommitted: !committedOnly)
+        if committedOnly || status?.isEmpty == true { changes.commit = head }
+        return changes
     }
 
     /// The given base, or the remote's default branch, `main` or `master`.

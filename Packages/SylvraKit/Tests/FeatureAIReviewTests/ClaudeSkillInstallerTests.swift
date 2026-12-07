@@ -69,7 +69,10 @@ struct ClaudeSkillRatingCommentTests {
     @Test func theSkillAsksBeforePostingTheRatingAndUpdatesAnEarlierOne() throws {
         let skill = ClaudeSkillInstaller.skill(commandLineTool: "/usr/local/bin/sylvra")
         #expect(skill.contains("--rating-comment \"${TMPDIR:-/tmp}/sylvra-rating.md\""))
-        #expect(skill.contains("## Post the rating to the pull request"))
+        #expect(skill.contains("## Ready to post — or keep working"))
+        #expect(skill.contains("**⛔ Not yet**: don't offer to post."))
+        #expect(skill.contains("run the review again with the same command"))
+        #expect(skill.contains("--hint \"Decided: <finding title>"))
         #expect(skill.contains("never post without their yes"))
         #expect(skill.contains("contains(\"\(AIReviewRatingComment.marker)\")"))
         #expect(skill.contains("gh pr comment <number> --body-file"))

@@ -26,6 +26,7 @@ public enum LocalReviewOutput {
             parts.append("No changes to review against \(changes.base).")
             return parts.joined(separator: "\n\n") + "\n"
         }
+        if let readiness = report.readiness { parts.append(readinessSection(readiness)) }
         if !result.summary.isEmpty || result.risk != nil || result.mergeability != nil {
             parts.append(
                 AIReviewClipboard.summary(
@@ -48,6 +49,16 @@ public enum LocalReviewOutput {
         return parts.joined(separator: "\n\n") + "\n"
     }
 
+    /// Whether the change meets the bar for posting its rating — first, so the agent knows whether to offer it.
+    static func readinessSection(_ readiness: PostReadiness) -> String {
+        let bar = "\(readiness.bar.label.lowercased()) bar: \(readiness.bar.requirements.lowercasedFirst)"
+        guard !readiness.isReady else {
+            return "## Ready to post\n\n✅ Meets the \(bar). The rating can be posted to the pull request."
+        }
+        return "## Ready to post\n\n⛔ Not yet: below the \(bar). Keep working before posting the rating:\n"
+            + readiness.gaps.map { "- \($0)" }.joined(separator: "\n")
+    }
+
     /// The rating and knowledge as a pull request comment (`nil`: nothing rated), the same as the app posts.
     public static func ratingComment(_ report: LocalReviewReport) -> String? {
         report.result.flatMap { AIReviewRatingComment.markdown($0, models: report.settings.models) }
@@ -67,6 +78,9 @@ public enum LocalReviewOutput {
                 efforts: Dictionary(
                     uniqueKeysWithValues: report.settings.models.map { ($0, report.settings.effort(for: $0)) }),
                 agents: report.settings.maxParallelAgents, language: report.settings.agentLanguage),
+            readiness: report.readiness.map {
+                .init(bar: $0.bar.rawValue, ready: $0.isReady, gaps: $0.gaps)
+            },
             result: report.result, failures: report.failures, followUps: report.followUps)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -89,9 +103,19 @@ public enum LocalReviewOutput {
         let includesUncommitted: Bool
         let files: Int
         let settings: Settings
+        struct Readiness: Encodable {
+            let bar: String
+            let ready: Bool
+            let gaps: [String]
+        }
+        let readiness: Readiness?
         let result: ReviewResult?
         let failures: [String]
         let followUps: [FollowUp]
     }
 
+}
+
+extension String {
+    fileprivate var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

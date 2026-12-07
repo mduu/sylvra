@@ -15,6 +15,7 @@ struct LocalReviewCommandTests {
                 "review", "--base", "origin/develop", "--models=Opus, fable", "--effort", "xhigh", "--agents", "4",
                 "--language", "German", "--json", "-o", "out/review.json", "--committed", "-q",
                 "--hint", "thread safety", "--hint=the migration", "--rating-comment", "out/rating.md",
+                "--bar", "very-strict", "--require-ready",
             ], currentDirectory: here)
         guard case .review(let options) = command else {
             Issue.record("expected a review")
@@ -28,6 +29,8 @@ struct LocalReviewCommandTests {
         #expect(options.format == .json)
         #expect(options.output?.path == "/work/repo/out/review.json")
         #expect(options.ratingComment?.path == "/work/repo/out/rating.md")
+        #expect(options.bar == .veryStrict)
+        #expect(options.requiresReady)
         #expect(options.committedOnly)
         #expect(options.isQuiet)
         #expect(options.hints == ["thread safety", "the migration"])
@@ -154,6 +157,10 @@ struct LocalChangesTests {
         #expect(changes.diff.contains("+    return sum(items) * (1 - discount)"))
         #expect(!changes.diff.contains("coupon.py"))
         #expect(!changes.diff.contains("- discount\n"))
+        // Exactly the commit: the rating comment can name it.
+        #expect(changes.commit?.count == 40)
+        let withWork = try await LocalChanges.load(in: repository.root, base: "main", committedOnly: false)
+        #expect(withWork.commit == nil)
     }
 
     @Test func explainsAMissingBase() async throws {
@@ -177,7 +184,7 @@ struct LocalReviewRunnerTests {
             provider: DemoAgentProvider(delay: .zero), heartbeat: .seconds(60),
             defaults: { ReviewSettings(models: ["opus", "fable"], effort: "high", maxParallelAgents: 1) },
             // Not the settings of the app on this Mac.
-            followUpsEnabled: { true })
+            followUpsEnabled: { true }, bar: { .strict })
         var lines: [String] = []
         // The base is explicit: finding it is tested above, this test is about the run.
         var options = LocalReviewOptions(directory: repository.root)
@@ -205,6 +212,12 @@ struct LocalReviewRunnerTests {
         let comment = try #require(LocalReviewOutput.ratingComment(report))
         #expect(comment.hasPrefix(AIReviewRatingComment.marker))
         #expect(comment.contains("by Opus + Fable"))
+        // Whether to post it or keep working, first in the result; uncommitted work names no commit.
+        let readiness = try #require(report.readiness)
+        #expect(readiness.bar == .strict)
+        #expect(markdown.contains("## Ready to post\n\n" + (readiness.isReady ? "✅" : "⛔")))
+        #expect(json.contains("\"readiness\" : {"))
+        #expect(report.result?.headSHA == nil)
 
         // This agent can't run the root-cause pass: the review still stands, and what the files alone tell
         // (no agent configuration in this repository) is said.

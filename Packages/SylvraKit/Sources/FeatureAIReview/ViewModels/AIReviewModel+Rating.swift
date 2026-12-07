@@ -17,8 +17,8 @@ public struct RatingPost: Equatable, Sendable {
 }
 
 /// The rating and knowledge as a comment on the pull request: offered after each review, posted on a click — or
-/// right away on the user's own pull requests when they chose so. Never posted on someone else's pull request
-/// without a click.
+/// right away on the user's own pull requests when they chose so and the change meets their bar. Never posted on
+/// someone else's pull request without a click.
 extension AIReviewModel {
     /// The rating comment of the pull request's review, or `nil` when there's nothing to post or no way to.
     public func ratingComment(for id: PullRequestID) -> String? {
@@ -26,9 +26,17 @@ extension AIReviewModel {
         return AIReviewRatingComment.markdown(result, models: settings(for: id).models)
     }
 
+    /// Whether the review meets the user's bar; findings they marked done or dismissed don't count.
+    public func readiness(for id: PullRequestID) -> PostReadiness? {
+        guard let result = results[id] else { return nil }
+        let settled = Set(result.findings.map(\.id).filter { findingStatuses[$0] != nil })
+        return PostReadiness(result, bar: readinessBar, settled: settled)
+    }
+
     func offerRating(for id: PullRequestID) async {
         guard ratingComment(for: id) != nil else { return }
-        if postsRatingOnOwnPullRequests, isOwnPullRequest(id) {
+        // Below the bar the author keeps working: the offer stays, with what's missing.
+        if postsRatingOnOwnPullRequests, isOwnPullRequest(id), readiness(for: id)?.isReady == true {
             await postRating(for: id)
         } else {
             ratingPost.states[id] = .offered
