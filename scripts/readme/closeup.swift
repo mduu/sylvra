@@ -12,20 +12,19 @@ guard arguments.count >= 5 else {
 let out = URL(fileURLWithPath: arguments[1])
 let isDark = arguments[2] == "dark"
 let horizontal = arguments[3] == "h"
-// Padding, gap and radius scale with the captures.
-var scale: CGFloat = 2.1
 
-struct Region { let image: CGImage; let size: CGSize }
+struct Region { let image: CGImage; let size: CGSize; let factor: CGFloat }
 let regions: [Region] = arguments.dropFirst(4).map { spec in
     let parts = spec.split(separator: ":")
     let source = NSImage(contentsOfFile: String(parts[0]))!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
     let factor = CGFloat(source.width) / 1400
-    scale = factor
     let numbers = parts[1].split(separator: ",").compactMap { Double($0) }.map { CGFloat($0) * factor }
     let rect = CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3])
-    return Region(image: source.cropping(to: rect)!, size: rect.size)
+    return Region(image: source.cropping(to: rect)!, size: rect.size, factor: factor)
 }
 
+// Padding, gap and radius scale with the captures.
+let scale = regions.map(\.factor).max()!
 let padding: CGFloat = 56 * scale / 2
 let gap: CGFloat = 28 * scale / 2
 let radius: CGFloat = 12 * scale / 2
