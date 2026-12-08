@@ -120,7 +120,9 @@ public struct FindingsInspectorScreen: View {
                     RatingPostView(
                         state: model.ratingPost.states[pullRequest.id],
                         readiness: model.readiness(for: pullRequest.id),
-                        isOwnPullRequest: model.isOwnPullRequest(pullRequest.id),
+                        // The choice to post automatically, only where the team doesn't ask for a click.
+                        isOwnPullRequest: model.isOwnPullRequest(pullRequest.id)
+                            && model.allowsAutomaticRating(for: pullRequest.id),
                         postsAutomatically: model.postsRatingOnOwnPullRequests,
                         post: { always in Task { await model.postRating(for: pullRequest.id, always: always) } },
                         dismiss: { model.dismissRatingOffer(for: pullRequest.id) })

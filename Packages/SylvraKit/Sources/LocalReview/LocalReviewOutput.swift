@@ -22,6 +22,7 @@ public enum LocalReviewOutput {
             before changing anything.
             """,
         ]
+        if let team = report.team { parts.append(teamSection(team)) }
         guard let result = report.result else {
             parts.append("No changes to review against \(changes.base).")
             return parts.joined(separator: "\n\n") + "\n"
@@ -54,9 +55,21 @@ public enum LocalReviewOutput {
         return parts.joined(separator: "\n\n") + "\n"
     }
 
+    /// The repository's team settings that applied, and what couldn't be read.
+    static func teamSection(_ team: TeamSettings) -> String {
+        var lines = ["## Team settings (\(TeamSettings.path))", ""]
+        lines += team.summary.isEmpty ? ["Present, but sets nothing."] : team.summary.map { "- \($0)" }
+        if !team.problems.isEmpty {
+            lines += ["", "Couldn't read:"] + team.problems.map { "- \($0)" }
+        }
+        return lines.joined(separator: "\n")
+    }
+
     /// Whether the change meets the bar for posting its rating — first, so the agent knows whether to offer it.
     static func readinessSection(_ readiness: PostReadiness) -> String {
-        let bar = "\(readiness.bar.label.lowercased()) bar: \(readiness.bar.requirements.lowercasedFirst)"
+        let bar =
+            "\(readiness.isTeamBar ? "team's " : "")\(readiness.bar.label.lowercased()) bar: "
+            + readiness.bar.requirements.lowercasedFirst
         guard !readiness.isReady else {
             return "## Ready to post\n\n✅ Meets the \(bar). The rating can be posted to the pull request."
         }
@@ -66,7 +79,9 @@ public enum LocalReviewOutput {
 
     /// The rating and knowledge as a pull request comment (`nil`: nothing rated), the same as the app posts.
     public static func ratingComment(_ report: LocalReviewReport) -> String? {
-        report.result.flatMap { AIReviewRatingComment.markdown($0, models: report.settings.models) }
+        // The team may have turned it off for its repository.
+        guard report.team?.ratingComment != .off else { return nil }
+        return report.result.flatMap { AIReviewRatingComment.markdown($0, models: report.settings.models) }
     }
 
     /// Most important first (important minors right after the majors), then by file and line.
@@ -86,7 +101,7 @@ public enum LocalReviewOutput {
             readiness: report.readiness.map {
                 .init(bar: $0.bar.rawValue, ready: $0.isReady, gaps: $0.gaps)
             },
-            result: report.result, failures: report.failures, followUps: report.followUps)
+            team: report.team, result: report.result, failures: report.failures, followUps: report.followUps)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
@@ -114,6 +129,7 @@ public enum LocalReviewOutput {
             let gaps: [String]
         }
         let readiness: Readiness?
+        let team: TeamSettings?
         let result: ReviewResult?
         let failures: [String]
         let followUps: [FollowUp]

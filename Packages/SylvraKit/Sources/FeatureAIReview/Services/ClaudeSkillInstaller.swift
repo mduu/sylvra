@@ -201,6 +201,11 @@ public struct ClaudeSkillInstaller: Sendable {
         3. Don't change code because of the review unless the user asks. When asked to fix, fix only the findings \
         you verified, then offer to review again.
 
+        **Team settings**: when the repository has `.github/sylvra.yml`, the result starts with the section \
+        *Team settings* (its bar is a minimum, its hints and paths to look at closely went to the reviewers, \
+        ignored paths weren't reviewed). Mention it in one line; if it lists *Couldn't read*, say so — the \
+        team may want to fix the file. Its reference: https://github.com/mduu/sylvra/blob/main/docs/team-settings.md
+
         ## Ready to post — or keep working
 
         The user posts the rating for the human reviewers only once the change is good enough: the section \

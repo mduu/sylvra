@@ -98,6 +98,20 @@ struct RatingCommentTests {
         #expect(model.readiness(for: id)?.gaps == ["overall acceptable (needs good or better)"])
     }
 
+    @Test func theTeamCanTurnTheCommentOffOrAskForAClickEachTime() async {
+        let (model, posted) = model(own: true, automatic: true)
+        var result = try! #require(model.results[id])
+        result.team = TeamSettings.parse("ratingComment:\n  mode: ask\nbar: very-strict")
+        model.restoreForTesting(result, for: id)
+        #expect(!model.allowsAutomaticRating(for: id))
+        #expect(model.readiness(for: id)?.isTeamBar == true)
+        await model.offerRating(for: id)
+        #expect(model.ratingPost.states[id] == .offered && posted.bodies.isEmpty)
+        result.team = TeamSettings.parse("ratingComment:\n  mode: off")
+        model.restoreForTesting(result, for: id)
+        #expect(model.ratingComment(for: id) == nil)
+    }
+
     @Test func notNowDismissesTheOffer() async {
         let (model, _) = model(own: false, automatic: false)
         await model.offerRating(for: id)

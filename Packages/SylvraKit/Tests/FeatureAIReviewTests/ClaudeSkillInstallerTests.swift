@@ -119,7 +119,8 @@ struct ClaudeFixSkillTests {
         #expect(skill.contains("every **critical** and **major** finding"))
         #expect(skill.contains("every **sign of slop**"))
         #expect(skill.contains("**comments**, in the lines this change adds"))
-        #expect(skill.contains("**minor** findings only when the user asked"))
+        #expect(skill.contains("the other **minor** findings only when the user or the team asked for all"))
+        #expect(skill.contains("else from the repository's team settings"))
         #expect(skill.contains("Never commit, push, stash or post anything"))
         #expect(skill.contains("**no progress**"))
         // The decisions example is the JSON `--settle` reads.

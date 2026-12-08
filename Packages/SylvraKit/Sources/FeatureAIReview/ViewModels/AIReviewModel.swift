@@ -47,7 +47,7 @@ public final class AIReviewModel {
     public private(set) var runningPullRequest: PullRequestID?
     public private(set) var agentVersion: String?
     /// Set when the checkout for repository context failed — the review then only sees the diff.
-    public private(set) var workspaceWarning: String?
+    public internal(set) var workspaceWarning: String?
     private var runTask: Task<Void, Never>?
     public var selectedFindingID: UUID?
     public var tab: Tab = .findings
@@ -214,9 +214,11 @@ public final class AIReviewModel {
             preparation = String(localized: "Reading the project's guidelines…")
             let root = directory
             let context = await Task.detached { root.map { RepoContextDiscovery().documents(in: $0) } ?? [] }.value
+            let team = await teamSettings(in: root)
             var input = ReviewEngine.Input(
-                files: reviewable, title: title, body: body, context: context, history: [], settings: settings(for: id),
+                files: reviewable, title: title, body: body, context: context, settings: settings(for: id),
                 workingDirectory: directory)
+            team?.apply(to: &input)
             input.previousRound = await previousRound(id, previous, head: headSHA)
             preparation = nil
             let result = await engine.run(input) { [weak self] update in
@@ -226,14 +228,9 @@ public final class AIReviewModel {
                 runState = .failed(String(localized: "Cancelled"))
                 return
             }
-            var reviewed = result
-            reviewed.headSHA = headSHA
-            reviewed.reviewedAt = .now
-            reviewed.duration = runStartedAt.map { Date.now.timeIntervalSince($0) }
-            reviewed.tokens = TokenUsage.sum(progress.map(\.tokens))
             let agents = agentProgress
             let failures = agents.filter { if case .failed = $0.state { true } else { false } }
-            reviewed.isIncomplete = !failures.isEmpty
+            let reviewed = finished(result, headSHA: headSHA, team: team, failed: !failures.isEmpty)
             results[id] = reviewed
             cache?.saveInBackground(
                 Dictionary(uniqueKeysWithValues: results.map { ($0.key.description, $0.value) }),
@@ -361,5 +358,30 @@ extension AIReviewModel {
         // Sorted again: reviews from before important minors were listed after the majors.
         return (results[id]?.findings ?? []).filter { findingStatuses[$0.id] == nil && !$0.isLateSmallFind }
             .sorted(by: ReviewFinding.listOrder)
+    }
+}
+
+extension AIReviewModel {
+    /// The checkout's team settings (`.github/sylvra.yml`); what couldn't be read is shown with the review.
+    func teamSettings(in directory: URL?) async -> TeamSettings? {
+        let team = await Task.detached { directory.flatMap(TeamSettings.load(in:)) }.value
+        if let problems = team?.problems, !problems.isEmpty, workspaceWarning == nil {
+            workspaceWarning = String(
+                localized: "\(TeamSettings.path) has problems: \(problems.joined(separator: "; "))")
+        }
+        return team
+    }
+
+    /// The result with what the run knows about it: the commit, when and how long, tokens, failed agents and the
+    /// team settings.
+    func finished(_ result: ReviewResult, headSHA: String?, team: TeamSettings?, failed: Bool) -> ReviewResult {
+        var reviewed = result
+        reviewed.headSHA = headSHA
+        reviewed.reviewedAt = .now
+        reviewed.duration = runStartedAt.map { Date.now.timeIntervalSince($0) }
+        reviewed.tokens = TokenUsage.sum(progress.map(\.tokens))
+        reviewed.isIncomplete = failed
+        reviewed.team = team
+        return reviewed
     }
 }

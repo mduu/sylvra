@@ -178,6 +178,8 @@ public struct ReviewResult: Hashable, Sendable, Codable {
     public var isIncomplete: Bool?
     /// What earlier rounds' reviewers settled, passed on to the next round (see `PreviousRound`).
     public var settledEarlier: [SettledFinding] = []
+    /// The repository's team settings the review used (`.github/sylvra.yml`; `nil`: none).
+    public var team: TeamSettings?
 
     public init(
         summary: String = "", findings: [ReviewFinding] = [], patterns: [PatternFinding] = [], history: [String] = [],
@@ -193,7 +195,7 @@ public struct ReviewResult: Hashable, Sendable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case summary, findings, patterns, overall, history, readingOrder, headSHA, reviewedAt, risk, hints
-        case duration, tokens, mergeability, slop, knowledge, round, isIncomplete, settledEarlier
+        case duration, tokens, mergeability, slop, knowledge, round, isIncomplete, settledEarlier, team
     }
 
     // Results cached before reading orders (or head commits) were recorded decode without them.
@@ -217,6 +219,7 @@ public struct ReviewResult: Hashable, Sendable, Codable {
         round = try container.decodeIfPresent(Int.self, forKey: .round)
         isIncomplete = try container.decodeIfPresent(Bool.self, forKey: .isIncomplete)
         settledEarlier = try container.decodeIfPresent([SettledFinding].self, forKey: .settledEarlier) ?? []
+        team = try container.decodeIfPresent(TeamSettings.self, forKey: .team)
     }
 }
 

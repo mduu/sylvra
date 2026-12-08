@@ -97,3 +97,45 @@ struct LocalRoundTests {
         #expect(LocalReviewOutput.markdown(second).contains("Round 2: the reviewers knew round 1"))
     }
 }
+
+/// The repository's team settings apply to local reviews.
+@MainActor
+struct LocalTeamSettingsTests {
+    @Test func theTeamsSettingsShapeTheReview() async throws {
+        let repository = try await ScratchRepository.make()
+        try FileManager.default.createDirectory(
+            at: repository.root.appending(path: ".github"), withIntermediateDirectories: true)
+        try repository.write(
+            ".github/sylvra.yml",
+            """
+            bar: very-strict
+            ignore: [coupon.py]
+            hints: [Money is never a float]
+            ratingComment:
+              mode: off
+            language: German
+            colour: blue
+            """)
+        let runner = LocalReviewRunner(
+            provider: DemoAgentProvider(delay: .zero), heartbeat: .seconds(60),
+            defaults: {
+                ReviewSettings(models: ["opus"], effort: "high", maxParallelAgents: 1, agentLanguage: "English")
+            },
+            followUpsEnabled: { false }, bar: { .standard })
+        var options = LocalReviewOptions(directory: repository.root)
+        options.base = "main"
+        var lines: [String] = []
+        let report = try await runner.run(options) { lines.append($0) }
+        // coupon.py is ignored; the team's file itself is a new file of the change.
+        #expect(report.fileCount == 2)
+        #expect(report.settings.agentLanguage == "German")
+        #expect(report.bar == .veryStrict && report.isTeamBar)
+        #expect(report.readiness?.line.contains("team's very strict bar") == true)
+        #expect(report.result?.team?.hints == ["Money is never a float"])
+        #expect(LocalReviewOutput.ratingComment(report) == nil)
+        #expect(lines.contains(".github/sylvra.yml: colour: unknown setting"))
+        let markdown = LocalReviewOutput.markdown(report)
+        #expect(markdown.contains("## Team settings (.github/sylvra.yml)\n\n- Bar: at least very strict"))
+        #expect(markdown.contains("Couldn't read:\n- colour: unknown setting"))
+    }
+}

@@ -71,41 +71,37 @@ public struct LocalReviewRunner: Sendable {
         await report("Collecting the changes…")
         let changes = try await LocalChanges.load(
             in: options.directory, base: options.base, committedOnly: options.committedOnly, runner: runner)
+        let root = changes.root
+        let setup = await setup(options, root: root, report: report)
+        let (team, settings) = (setup.team, setup.settings)
         let files = ReviewableFiles.make(from: UnifiedDiffParser.parse(changes.diff))
-        let settings = options.settings(from: defaults())
+            .filter { team?.ignores($0.path) != true }
         guard !files.isEmpty else {
             return LocalReviewReport(
-                changes: changes, settings: settings, fileCount: 0, result: nil, failures: [], bar: options.bar ?? bar()
-            )
+                changes: changes, settings: settings, fileCount: 0, result: nil, failures: [], bar: setup.bar,
+                team: team, isTeamBar: setup.isTeamBar)
         }
         await report(
             "Reviewing \(files.count) file(s) against \(changes.base) with "
                 + "\(settings.models.joined(separator: " + ")) (effort \(settings.effortSummary))"
                 + (options.hints.isEmpty ? "" : ", \(options.hints.count) hint(s)") + "…")
-        let root = changes.root
         let context = await Task.detached { RepoContextDiscovery().documents(in: root) }.value
         var input = ReviewEngine.Input(
             files: files, title: options.title ?? Self.title(for: changes),
             body: options.description ?? Self.body(for: changes), context: context, settings: settings,
-            workingDirectory: changes.root, hints: options.hints)
+            workingDirectory: changes.root, hints: options.hints + (team?.reviewHints ?? []))
         // Kept for the next round: the files as reviewed now.
         let snapshot =
             options.round == nil ? [:] : await Self.contents(of: files.map(\.path), in: changes, runner: runner)
         input.previousRound = try previousRound(options, now: snapshot, report: report)
         let progress = LocalReviewProgress(report: report)
-        let interval = heartbeat
-        let beat = Task { @MainActor in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: interval)
-                guard !Task.isCancelled else { return }
-                progress.heartbeat()
-            }
-        }
+        let beat = heartbeat(progress)
         let started = Date.now
         var result = await engine.run(input) { update in progress.update(update) }
         beat.cancel()
         result.reviewedAt = .now
         result.headSHA = changes.commit
+        result.team = team
         result.duration = Date.now.timeIntervalSince(started)
         result.tokens = progress.totalTokens
         let failures = progress.failures
@@ -116,8 +112,43 @@ public struct LocalReviewRunner: Sendable {
         progress.finish(result)
         return LocalReviewReport(
             changes: changes, settings: settings, fileCount: files.count, result: result, failures: failures,
-            followUps: followUps, bar: options.bar ?? bar(),
+            followUps: followUps, bar: setup.bar, team: team, isTeamBar: setup.isTeamBar,
             round: options.round == nil ? nil : LocalRound(result: result, files: snapshot))
+    }
+
+    /// Says every `heartbeat` that the agents are still running, until cancelled.
+    @MainActor
+    private func heartbeat(_ progress: LocalReviewProgress) -> Task<Void, Never> {
+        let interval = heartbeat
+        return Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard !Task.isCancelled else { return }
+                progress.heartbeat()
+            }
+        }
+    }
+
+    /// The repository's team settings, the review settings with them (the team's language, unless given on the
+    /// command line), and the bar: the stricter of the user's and the team's.
+    @MainActor
+    private func setup(
+        _ options: LocalReviewOptions, root: URL, report: @escaping @MainActor @Sendable (String) -> Void
+    ) async -> Setup {
+        let team = await Task.detached { TeamSettings.load(in: root) }.value
+        for problem in team?.problems ?? [] { report("\(TeamSettings.path): \(problem)") }
+        var settings = options.settings(from: defaults())
+        if options.language == nil, let team { settings = team.applied(to: settings) }
+        let personal = options.bar ?? bar()
+        let applied = team?.bar(personal: personal) ?? personal
+        return Setup(team: team, settings: settings, bar: applied, isTeamBar: applied != personal)
+    }
+
+    private struct Setup {
+        let team: TeamSettings?
+        let settings: ReviewSettings
+        let bar: ReadinessBar
+        let isTeamBar: Bool
     }
 
     /// The round kept by the previous run (`--round`), with the agent's decisions (`--settle`); `nil` for the first.
@@ -211,12 +242,16 @@ public struct LocalReviewReport: Sendable {
     public let failures: [String]
     /// What to improve in the repository itself, so future changes don't show the same weaknesses.
     public var followUps: [FollowUp] = []
-    /// How good the change must be before its rating is posted.
+    /// How good the change must be before its rating is posted: the stricter of the user's and the team's.
     public var bar = ReadinessBar.default
+    /// The repository's team settings (`.github/sylvra.yml`; `nil`: none).
+    public var team: TeamSettings?
+    /// The bar is the team's (stricter than the user's).
+    public var isTeamBar = false
 
     /// This review, to pass on to the next one (`--round`).
     public var round: LocalRound?
 
     /// Whether the change meets the bar (`nil`: nothing was reviewed).
-    public var readiness: PostReadiness? { result.map { PostReadiness($0, bar: bar) } }
+    public var readiness: PostReadiness? { result.map { PostReadiness($0, bar: bar, isTeamBar: isTeamBar) } }
 }

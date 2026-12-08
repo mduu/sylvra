@@ -76,14 +76,17 @@ public enum ReadinessBar: String, Codable, Sendable, CaseIterable {
 /// Whether a review meets the bar for posting its rating, and what keeps it below.
 public struct PostReadiness: Equatable, Sendable {
     public let bar: ReadinessBar
+    /// The bar comes from the repository's team settings (stricter than the user's).
+    public let isTeamBar: Bool
     /// What keeps the change below the bar, one short phrase each; empty when it meets it.
     public let gaps: [String]
 
     public var isReady: Bool { gaps.isEmpty }
 
     /// - Parameter settled: findings the reviewer marked done or dismissed: they no longer count.
-    public init(_ result: ReviewResult, bar: ReadinessBar, settled: Set<UUID> = []) {
+    public init(_ result: ReviewResult, bar: ReadinessBar, settled: Set<UUID> = [], isTeamBar: Bool = false) {
         self.bar = bar
+        self.isTeamBar = isTeamBar
         var gaps: [String] = []
         if let overall = result.mergeability?.level {
             if overall < bar.minimumOverall {
@@ -115,7 +118,7 @@ public struct PostReadiness: Equatable, Sendable {
 
     /// `Ready to post (strict bar)` or `Not ready yet (strict bar): 2 major findings, slop some (needs none)`.
     public var line: String {
-        let bar = "\(bar.label.lowercased()) bar"
+        let bar = "\(isTeamBar ? "team's " : "")\(bar.label.lowercased()) bar"
         return isReady ? "Ready to post (\(bar))" : "Not ready yet (\(bar)): " + gaps.joined(separator: ", ")
     }
 }

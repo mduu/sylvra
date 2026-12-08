@@ -81,12 +81,12 @@ struct RatingPostView: View {
 
     /// Meets the bar, or what keeps it below: then working on is likely better than posting.
     private func readinessLine(_ readiness: PostReadiness) -> some View {
-        let bar = readiness.bar.label.lowercased()
+        let bar = (readiness.isTeamBar ? "the team's " : "your ") + readiness.bar.label.lowercased()
         return Label {
             Text(
                 readiness.isReady
-                    ? "Meets your \(bar) bar"
-                    : "Below your \(bar) bar: \(readiness.gaps.joined(separator: ", "))"
+                    ? "Meets \(bar) bar"
+                    : "Below \(bar) bar: \(readiness.gaps.joined(separator: ", "))"
             )
             .fixedSize(horizontal: false, vertical: true)
         } icon: {

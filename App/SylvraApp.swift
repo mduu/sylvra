@@ -100,7 +100,7 @@ struct SylvraApp: App {
             SettingsScreen {
                 AIReviewSettingsView(
                     model: environment.aiReview, commandLineTool: Self.commandLineTool,
-                    extraSections: AnyView(FollowUpSettingsSection()))
+                    extraSections: AnyView(FollowUpSettingsSection()), teamSettings: environment.teamSettings)
             } notifications: {
                 NotificationSettingsView(center: environment.activity)
             } terminal: {

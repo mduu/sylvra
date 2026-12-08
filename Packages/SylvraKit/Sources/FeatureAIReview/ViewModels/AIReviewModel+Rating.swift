@@ -22,7 +22,8 @@ public struct RatingPost: Equatable, Sendable {
 extension AIReviewModel {
     /// The rating comment of the pull request's review, or `nil` when there's nothing to post or no way to.
     public func ratingComment(for id: PullRequestID) -> String? {
-        guard publishRating != nil, let result = results[id] else { return nil }
+        // The team may have turned the rating comment off for its repository.
+        guard publishRating != nil, let result = results[id], result.team?.ratingComment != .off else { return nil }
         return AIReviewRatingComment.markdown(result, models: settings(for: id).models)
     }
 
@@ -30,13 +31,22 @@ extension AIReviewModel {
     public func readiness(for id: PullRequestID) -> PostReadiness? {
         guard let result = results[id] else { return nil }
         let settled = Set(result.findings.map(\.id).filter { findingStatuses[$0] != nil })
-        return PostReadiness(result, bar: readinessBar, settled: settled)
+        let bar = result.team?.bar(personal: readinessBar) ?? readinessBar
+        return PostReadiness(result, bar: bar, settled: settled, isTeamBar: bar != readinessBar)
+    }
+
+    /// Whether the user may choose to post automatically on their own pull requests here: not where the team
+    /// asks for a click each time. A team can't post in someone's name: turning it on stays the user's choice.
+    public func allowsAutomaticRating(for id: PullRequestID) -> Bool {
+        results[id]?.team?.ratingComment != .ask
     }
 
     func offerRating(for id: PullRequestID) async {
         guard ratingComment(for: id) != nil else { return }
         // Below the bar the author keeps working: the offer stays, with what's missing.
-        if postsRatingOnOwnPullRequests, isOwnPullRequest(id), readiness(for: id)?.isReady == true {
+        if postsRatingOnOwnPullRequests, allowsAutomaticRating(for: id), isOwnPullRequest(id),
+            readiness(for: id)?.isReady == true
+        {
             await postRating(for: id)
         } else {
             ratingPost.states[id] = .offered

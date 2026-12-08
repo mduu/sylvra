@@ -57,6 +57,8 @@ final class AppEnvironment {
     let initialFinding: Int?
     let gitHub: GitHubClient
     let inbox: InboxScreenModel
+    /// Creating a repository's team settings (`.github/sylvra.yml`) as a pull request, from the settings.
+    let teamSettings: TeamSettingsCreation
     let pullRequest: PullRequestScreenModel
     let diff: DiffScreenModel
     let openInIDE: OpenInIDEModel
@@ -99,7 +101,11 @@ final class AppEnvironment {
         initialFinding = Self.value(of: "--select-finding", in: arguments).flatMap(Int.init)
         gitHub = GitHubClient(tokenProvider: GitHubCLITokenProvider())
         let inboxLoader: any InboxLoading = isDemo ? DemoInboxLoader() : GitHubInboxLoader(client: gitHub)
-        inbox = Self.makeInbox(loader: inboxLoader, gitHub: gitHub, isDemo: isDemo, arguments: arguments)
+        let inbox = Self.makeInbox(loader: inboxLoader, gitHub: gitHub, isDemo: isDemo, arguments: arguments)
+        self.inbox = inbox
+        teamSettings = TeamSettingsCreation(
+            publisher: isDemo ? DemoTeamSettingsPublisher() : GitHubTeamSettingsPublisher(client: gitHub)
+        ) { inbox.scope.repositories.map { "\($0.owner)/\($0.name)" } }
         let detailLoader: any PullRequestDetailLoading =
             isDemo ? DemoPullRequestDetailLoader() : GitHubPullRequestDetailLoader(client: gitHub)
         pullRequest = PullRequestScreenModel(

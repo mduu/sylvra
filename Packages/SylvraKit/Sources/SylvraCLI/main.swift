@@ -49,7 +49,11 @@ case .review(let options):
             } else {
                 // No stale comment from an earlier review is left for the agent to post.
                 try? FileManager.default.removeItem(at: file)
-                if !options.isQuiet { printError("No rating to post") }
+                if !options.isQuiet {
+                    printError(
+                        report.team?.ratingComment == .off
+                            ? "No rating comment: the team turned it off for this repository" : "No rating to post")
+                }
             }
         }
         if let readiness = report.readiness {

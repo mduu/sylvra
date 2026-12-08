@@ -9,11 +9,17 @@ public struct AIReviewSettingsView: View {
     private let commandLineTool: URL?
     /// Sections other slices add to the AI pane (composed by the app), shown after the defaults.
     private let extraSections: AnyView?
+    /// Creating a repository's team settings as a pull request (`nil`: the reference only).
+    private let teamSettings: TeamSettingsCreation?
     @State private var skillStatus: ClaudeSkillInstaller.Status = .notInstalled
     @State private var skillError: String?
 
-    public init(model: AIReviewModel, commandLineTool: URL? = nil, extraSections: AnyView? = nil) {
+    public init(
+        model: AIReviewModel, commandLineTool: URL? = nil, extraSections: AnyView? = nil,
+        teamSettings: TeamSettingsCreation? = nil
+    ) {
         self.extraSections = extraSections
+        self.teamSettings = teamSettings
         self.model = model
         self.commandLineTool = commandLineTool
     }
@@ -77,6 +83,8 @@ public struct AIReviewSettingsView: View {
                         + "others' pull requests Sylvra always asks first. The bar also guides the Claude Code skill."
                 )
             }
+            TeamSettingsSection(
+                creation: teamSettings, bar: model.readinessBar, language: model.defaultSettings.agentLanguage)
             if let extraSections { extraSections }
             claudeCodeSection
         }

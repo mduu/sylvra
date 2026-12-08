@@ -27,9 +27,11 @@ extension ClaudeSkillInstaller {
         fix. Never commit, push, stash or post anything: the changes stay in the working copy for the user to \
         look at. Change only what the work list below asks for; no refactoring beyond it, no follow-ups.
 
-        From the request:
-        - **Rounds**: at most 3, unless the user names another number ("max. 5 Runden").
-        - **Minors**: left out, unless the user asks for them ("auch Minors", "with minors"). Nits never.
+        From the request, else from the repository's team settings (section *Team settings* of the result, from \
+        `.github/sylvra.yml`: *Fix loop*), else the defaults:
+        - **Rounds**: at most 3, unless the user or the team names another number ("max. 5 Runden").
+        - **Minors**: only those important by their impact (`important`), unless the user or the team asks for \
+        none or all ("auch alle Minors", `minors: all`). Nits never.
         - **Hints**: points the user wants checked go to every round as `--hint "…"`.
 
         ## Each round
@@ -67,7 +69,7 @@ extension ClaudeSkillInstaller {
         leftover TODO and debug notes. Keep comments that say why (a non-obvious decision, a constraint, a \
         workaround) and those the repository's conventions ask for (read its AGENTS.md or CLAUDE.md first, \
         e.g. doc comments on public API);
-        - the other **minor** findings only when the user asked for them.
+        - the other **minor** findings only when the user or the team asked for all.
 
         **4. Fix and check.** Make the fixes, then run the repository's checks (build, tests, lint — what its \
         AGENTS.md, CLAUDE.md or README say). A check that fails because of your fixes must pass before the next \
