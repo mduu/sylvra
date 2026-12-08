@@ -154,6 +154,45 @@ struct VerificationModelTests {
         #expect(model.outcome(of: check) == "Healthy — No new errors.")
     }
 
+    /// A followed delivery's verdict goes out as its event, so the activity doesn't notify it again — even when
+    /// the delivery is no longer followed by the time the check's job ends.
+    @Test func aFollowedDeliverysVerdictIsReportedOnce() async throws {
+        let verifier = GatedVerifier()
+        let model = DeliveryModel(loader: ScriptedDeliveries([delivery([("prod", .succeeded)])]), verifier: verifier)
+        var events: [DeliveryEvent] = []
+        model.onEvent = { events.append($0) }
+        await model.load(id)
+        model.follow(id)
+        model.startVerifying("prod", of: id)
+        await verifier.waitUntilAsked()
+        let check = try #require(model.runningChecks.first)
+        verifier.answer(.healthy, "No new errors.")
+        await model.waitUntilChecksEnd()
+        model.unfollow(id)
+        #expect(events.count == 1 && model.isReported(check))
+        // A check started with a click on a delivery that isn't followed notifies through the activity.
+        model.startVerifying("prod", of: id)
+        await verifier.waitUntilAsked()
+        verifier.answer(.healthy, "Still fine.")
+        await model.waitUntilChecksEnd()
+        #expect(events.count == 1 && !model.isReported(check))
+    }
+
+    /// A running check stays listed with the stage name it started with while the delivery reloads.
+    @Test func aRunningCheckOutlivesAReload() async throws {
+        let verifier = GatedVerifier()
+        let model = DeliveryModel(
+            loader: ScriptedDeliveries([delivery([("prod", .succeeded)]), delivery([("production", .succeeded)])]),
+            verifier: verifier)
+        await model.load(id)
+        model.startVerifying("prod", of: id)
+        await verifier.waitUntilAsked()
+        await model.load(id)
+        #expect(model.runningChecks.map(\.stageName) == ["prod"])
+        verifier.answer(.healthy, "No new errors.")
+        await model.waitUntilChecksEnd()
+    }
+
     /// A stopped check has no outcome, even when an earlier run left a verdict.
     @Test func aStoppedCheckDoesNotReportTheEarlierVerdict() async throws {
         let verifier = GatedVerifier()
@@ -338,5 +377,6 @@ extension DeliveryModel {
     /// Returns once no check runs (the model ends its runs on the main actor).
     fileprivate func waitUntilChecksEnd() async {
         for _ in 0..<10_000 where !runningChecks.isEmpty || !verificationTasks.isEmpty { await Task.yield() }
+        #expect(runningChecks.isEmpty, "a check is still running")
     }
 }

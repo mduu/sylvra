@@ -47,13 +47,16 @@ extension DeliveryModel {
         public var key: String { DeliveryModel.verificationKey(pullRequest, stageID) }
     }
 
-    /// The checks running now, whether started with a click or for a followed delivery.
+    /// The checks running now, whether started with a click or for a followed delivery; kept from start to end
+    /// even if the delivery is reloaded meanwhile.
     public var runningChecks: [RunningCheck] {
-        deliveries.values.flatMap { delivery in
-            delivery.stages.filter { verifying.contains(Self.verificationKey(delivery.pullRequest, $0.id)) }
-                .map { RunningCheck(pullRequest: delivery.pullRequest, stageID: $0.id, stageName: $0.name) }
-        }
-        .sorted { $0.key < $1.key }
+        checksByKey.values.sorted { $0.key < $1.key }
+    }
+
+    /// Whether the check's last verdict was already reported as a followed delivery's event (no second
+    /// notification).
+    public func isReported(_ check: RunningCheck) -> Bool {
+        reportedChecks.contains(check.key)
     }
 
     /// How a check ended, in one line: the verdict with its summary, or why it failed (`nil`: stopped).
@@ -115,9 +118,14 @@ extension DeliveryModel {
             !verifying.contains(key)
         else { return }
         verifying.insert(key)
+        checksByKey[key] = RunningCheck(pullRequest: id, stageID: stageID, stageName: stage.name)
         verificationErrors[key] = nil
         stoppedChecks.remove(key)
-        defer { verifying.remove(key) }
+        reportedChecks.remove(key)
+        defer {
+            verifying.remove(key)
+            checksByKey[key] = nil
+        }
         let info = await pullRequestInfo?(id)
         var request = VerificationRequest(
             pullRequest: id, title: info?.title ?? delivery.title, body: info?.body ?? "", delivery: delivery,
@@ -128,6 +136,7 @@ extension DeliveryModel {
             verifications[id, default: [:]][stageID] = result
             saveVerifications()
             if isFollowing(id) {
+                reportedChecks.insert(key)
                 onEvent?(
                     DeliveryEvent(pullRequest: id, title: delivery.title, kind: .verified(stage.name, result.verdict)))
             }

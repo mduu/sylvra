@@ -55,8 +55,12 @@ public final class DeliveryModel {
     public internal(set) var toolsRevision = 0
     /// Running checks started from the view, so they can be stopped (`verificationKey`).
     @ObservationIgnored var verificationTasks: [String: Task<Void, Never>] = [:]
+    /// The checks running now, as they started (`verificationKey`; see `runningChecks`).
+    var checksByKey: [String: RunningCheck] = [:]
     /// Checks whose last run was stopped: an earlier result is not this run's outcome (`verificationKey`).
     @ObservationIgnored var stoppedChecks: Set<String> = []
+    /// Checks whose last verdict went out as a followed delivery's event (`verificationKey`).
+    @ObservationIgnored var reportedChecks: Set<String> = []
     /// Verifications that are due later (in memory: a restart drops them).
     @ObservationIgnored var scheduled: [ScheduledVerification] = []
     let verifier: (any DeliveryVerifying)?

@@ -74,7 +74,9 @@ public struct FinishedActivity: Identifiable, Hashable, Sendable {
 @Observable
 public final class ActivityCenter {
     public private(set) var running: [ActivityJob] = []
-    /// The latest finished jobs, newest first (only those that take a while: AI reviews and checkouts).
+    /// The latest finished jobs, newest first: only those that take a while (AI reviews, checkouts, follow-up
+    /// builds, AI checks of deployments), the last `finishedLimit` of each kind, so many checks don't push out
+    /// the reviews.
     public private(set) var finished: [FinishedActivity] = []
     static let finishedLimit = 5
     private let defaults: UserDefaults
@@ -103,7 +105,9 @@ public final class ActivityCenter {
         running.removeAll { $0.id == id }
         if [.aiReview, .checkout, .followUpBuild, .deliveryCheck].contains(job.kind) {
             finished.insert(FinishedActivity(job: job, endedAt: now, message: message), at: 0)
-            finished = Array(finished.prefix(Self.finishedLimit))
+            if let oldest = finished.filter({ $0.job.kind == job.kind }).dropFirst(Self.finishedLimit).first {
+                finished.removeAll { $0.id == oldest.id }
+            }
         }
         guard let message, notifies, !NSApplication.shared.isActive, notificationsEnabled(for: job.kind) else {
             return

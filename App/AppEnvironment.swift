@@ -33,7 +33,8 @@ import SylvraCore
 ///   (`--draft=text` prefills it)
 /// - `--terminal`: show the terminal panel with one tab; `--commands`: show the Commands list
 /// - `--ask=question`: ask the AI chat this question once a PR is selected (screenshots)
-/// - `--hint=text`: a hint for the reviewers of the selected PR; `--edit-hints`: open the hints sheet (screenshots)
+/// - `--hint=text`: a hint for the reviewers of the first selected PR; `--edit-hints`: open the hints sheet (only
+///   with `--demo`, for screenshots)
 /// - `--derive-follow-ups`: derive the follow-ups for the repository once a review is there (with
 ///   `--ai-tab=followUps` for screenshots)
 /// - `--window-layout=wide|compact|focus|…`: window layout for this launch (see `WindowLayout`)

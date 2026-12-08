@@ -107,10 +107,8 @@ struct RootModelBridges: View {
                 guard role == .main else { return }
                 let delivery = environment.delivery
                 for check in old where !checks.contains(check) {
-                    let failed = delivery.verificationErrors[check.key] != nil
                     environment.activity.finish(
-                        Self.jobID(check), message: delivery.outcome(of: check),
-                        notifies: failed || !delivery.isFollowing(check.pullRequest))
+                        Self.jobID(check), message: delivery.outcome(of: check), notifies: !delivery.isReported(check))
                 }
                 for check in checks { environment.activity.start(Self.job(check)) }
             }
