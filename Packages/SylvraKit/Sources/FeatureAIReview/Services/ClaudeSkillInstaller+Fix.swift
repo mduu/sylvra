@@ -32,7 +32,8 @@ extension ClaudeSkillInstaller {
         - **Rounds**: at most 3, unless the user or the team names another number ("max. 5 Runden").
         - **Minors**: only those important by their impact (`important`), unless the user or the team asks for \
         none or all ("auch alle Minors", `minors: all`). Nits never.
-        - **Hints**: points the user wants checked go to every round as `--hint "…"`.
+        - **Hints**: points the user wants checked go to every round as `--hint "…"`; parts of the code to look at \
+        closely as `--focus "<path or glob>"`.
 
         ## Each round
 

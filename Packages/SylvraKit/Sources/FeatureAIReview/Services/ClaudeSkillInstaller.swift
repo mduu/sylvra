@@ -120,7 +120,9 @@ public struct ClaudeSkillInstaller: Sendable {
         **Hints**: when the user names something the review should pay particular attention to ("achte auf …", \
         "check especially …"), pass each point as `--hint "…"` — short, one point per hint. The review still \
         covers everything; the hints get extra attention and an answer each. Add a hint of your own only for \
-        something you are unsure about in a change you made, and tell the user which hints you passed.
+        something you are unsure about in a change you made, and tell the user which hints you passed. When the \
+        user names parts of the code to look at closely ("schau dir Billing genau an"), pass each as \
+        `--focus "<path or glob>"` (e.g. `--focus "Billing/**"`) — the same as `focus` in the team settings.
 
         ```bash
         "\(path)" review -o "${TMPDIR:-/tmp}/sylvra-review.md" --hint "thread safety of the cache" \

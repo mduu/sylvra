@@ -63,6 +63,20 @@ struct LocalRoundTests {
         }
         #expect(options.round?.path == "/work/repo/r.json")
         #expect(options.settle?.path == "/work/repo/s.json")
+        guard
+            case .review(let focused) = try LocalReviewCommand.parse(
+                ["review", "--focus", "Billing/**", "--focus=Auth/**", "--hint", "h"], currentDirectory: here)
+        else {
+            Issue.record("expected a review")
+            return
+        }
+        #expect(focused.focus == ["Billing/**", "Auth/**"])
+        #expect(
+            LocalReviewRunner.hints(focused, team: nil) == [
+                "h",
+                "The author asks for extra care in these paths; review changes there with extra care: "
+                    + "Billing/**, Auth/**",
+            ])
         #expect(throws: LocalReviewCommand.ParseError.requires(option: "--settle", other: "--round <file>")) {
             try LocalReviewCommand.parse(["review", "--settle", "s.json"], currentDirectory: here)
         }

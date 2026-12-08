@@ -16,6 +16,8 @@ public struct LocalReviewOptions: Equatable, Sendable {
     public var description: String?
     /// Points the reviewers should pay particular attention to, on top of the usual review.
     public var hints: [String] = []
+    /// Paths to review with extra care (globs, as `focus` in the team settings).
+    public var focus: [String] = []
     /// After a review that found something severe, also say what to improve in the repository itself.
     public var derivesFollowUps = true
     public var format: Format = .markdown
@@ -125,6 +127,12 @@ public enum LocalReviewCommand: Equatable, Sendable {
                     throw ParseError.invalidValue(option: option, value: hint, expected: "a short text")
                 }
                 options.hints.append(hint)
+            case "--focus":
+                let path = try value(for: option).trimmingCharacters(in: .whitespaces)
+                guard !path.isEmpty else {
+                    throw ParseError.invalidValue(option: option, value: path, expected: "a path or glob")
+                }
+                options.focus.append(path)
             case "--directory", "-C":
                 options.directory =
                     URL(
@@ -205,6 +213,8 @@ public enum LocalReviewCommand: Equatable, Sendable {
           --description <text>        More context for the reviewers (default: the commit messages)
           --hint <text>               A point the reviewers should pay particular attention to, on top of the
                                       usual review; repeat for several (each gets an answer in the result)
+          --focus <path>              A path or glob to review with extra care (e.g. "Billing/**"); repeat for
+                                      several — as `focus` in the team settings, without the file
           --no-follow-ups             Skip the follow-ups: what to improve in the repository itself (a lint
                                       rule, a CI check, agent context) after a review that found something
                                       severe or when the repository has no agent configuration

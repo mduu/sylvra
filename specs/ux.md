@@ -281,8 +281,11 @@ Existing threads inline (collapsible) with reply, resolve / unresolve, reactions
   Scope:   ( ) Whole PR  ( ) Since last review  ( ) Commit…  ( ) Selected files
   ─────────────────────────────────────
   Context: AGENTS.md ✓ · CLAUDE.md ✓ · specs/ ✓ · history ✓
+  [ Hints for the Reviewers… ]
   [ Save as default for this PR ]
 ```
+
+- **Hints for the reviewers** ("Could this be done with fewer changed files?"): from the menu, or *Add Hints for the Reviewers…* below the model chips in the inspector header. A sheet with one hint per line in a user-accent field (*Cancel* · *Save* · **Save and Run Review**). They belong to the pull request and go to every review of it until removed (persisted, `aiReview.hints`); the header shows them in the user's accent (click to change). After a review, the findings tab starts with *Your hints*: each hint (user accent) with every reviewer's answer (AI card; the model's name when several answered). The review still covers everything; a problem found because of a hint is a normal finding.
 
 - The button is a capsule on the AI gradient (white, bold symbol): the most important action in the toolbar. *Reason for the custom capsule instead of the toolbar glass*: it must stand out from the other actions.
 - Single click runs with the PR's settings (or the global defaults).

@@ -154,13 +154,14 @@ public struct TeamSettings: Hashable, Sendable, Codable {
 
     /// Hints for the reviewers: the team's, and the paths to look at closely.
     public var reviewHints: [String] {
-        hints
-            + (focus.isEmpty
-                ? []
-                : [
-                    "The team marks these paths as sensitive; review changes there with extra care: "
-                        + focus.joined(separator: ", ")
-                ])
+        hints + [Self.focusHint(focus, byTeam: true)].compactMap { $0 }
+    }
+
+    /// The hint that asks for extra care in some paths (`nil`: none given).
+    public static func focusHint(_ paths: [String], byTeam: Bool = false) -> String? {
+        guard !paths.isEmpty else { return nil }
+        return (byTeam ? "The team marks these paths as sensitive" : "The author asks for extra care in these paths")
+            + "; review changes there with extra care: " + paths.joined(separator: ", ")
     }
 
     /// The settings that apply, one short line each (for the command line tool and the app).

@@ -89,7 +89,7 @@ public struct LocalReviewRunner: Sendable {
         var input = ReviewEngine.Input(
             files: files, title: options.title ?? Self.title(for: changes),
             body: options.description ?? Self.body(for: changes), context: context, settings: settings,
-            workingDirectory: changes.root, hints: options.hints + (team?.reviewHints ?? []))
+            workingDirectory: changes.root, hints: Self.hints(options, team: team))
         // Kept for the next round: the files as reviewed now.
         let snapshot =
             options.round == nil ? [:] : await Self.contents(of: files.map(\.path), in: changes, runner: runner)
@@ -212,6 +212,11 @@ public struct LocalReviewRunner: Sendable {
             }
         }
         return contents
+    }
+
+    /// The command line's hints and paths to look at closely, then the team's.
+    static func hints(_ options: LocalReviewOptions, team: TeamSettings?) -> [String] {
+        options.hints + [TeamSettings.focusHint(options.focus)].compactMap { $0 } + (team?.reviewHints ?? [])
     }
 
     static func title(for changes: LocalChanges) -> String {

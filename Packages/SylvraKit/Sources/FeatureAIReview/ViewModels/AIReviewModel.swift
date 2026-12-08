@@ -95,6 +95,12 @@ public final class AIReviewModel {
     private let changes: ChangesProvider?
     let defaults: UserDefaults
     private var overrides: [String: ReviewSettings]
+    /// Points the reviewer asks the agents to look at, per pull request: every run of it uses them (persisted).
+    var hintsByPullRequest: [String: [String]] = [:] {
+        didSet { save(hintsByPullRequest, key: Self.hintsKey) }
+    }
+    /// The pull request whose hints are being edited (the toolbar's AI review button presents the sheet).
+    public var editingHintsFor: PullRequestID?
     private let cache: JSONCache?
     private static let logger = SylvraLog.logger("ai-review")
 
@@ -115,6 +121,7 @@ public final class AIReviewModel {
         defaultSettings =
             Self.load(ReviewSettings.self, key: Self.defaultSettingsKey, from: defaults) ?? ReviewSettings()
         overrides = Self.load([String: ReviewSettings].self, key: "aiReview.overrides", from: defaults) ?? [:]
+        hintsByPullRequest = Self.load([String: [String]].self, key: Self.hintsKey, from: defaults) ?? [:]
         findingStatuses = Self.loadFindingStatuses(from: defaults, keeping: results)
         postsRatingOnOwnPullRequests = defaults.bool(forKey: Self.postsRatingKey)
         readinessBar = ReadinessBar.saved(in: defaults)
@@ -217,7 +224,7 @@ public final class AIReviewModel {
             let team = await teamSettings(in: root)
             var input = ReviewEngine.Input(
                 files: reviewable, title: title, body: body, context: context, settings: settings(for: id),
-                workingDirectory: directory)
+                workingDirectory: directory, hints: hints(for: id))
             team?.apply(to: &input)
             input.previousRound = await previousRound(id, previous, head: headSHA)
             preparation = nil

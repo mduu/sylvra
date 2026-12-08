@@ -85,6 +85,7 @@ public struct FindingsInspectorScreen: View {
                     }
                     chip(String(localized: "\(settings.maxParallelAgents) agents"))
                 }
+                ReviewHintsLine(hints: model.hints(for: id)) { model.editHints(for: id) }
             }
             if let pullRequest {
                 runControl(for: pullRequest)
@@ -166,45 +167,6 @@ public struct FindingsInspectorScreen: View {
         }
     }
 
-    /// One finding of the list: open as a row, done as one quiet line, the selected one expanded.
-    @ViewBuilder func findingItem(_ finding: ReviewFinding) -> some View {
-        if model.selectedFindingID == finding.id {
-            FindingDetailView(
-                finding: finding,
-                actions: FindingActions(
-                    // Unanchored findings have no diff line a GitHub comment could attach to.
-                    turnIntoComment: finding.isAnchored
-                        ? turnIntoComment.map { action in { action(finding) } } : nil,
-                    done: { withAnimation(.snappy) { model.markDone(finding) } },
-                    dismiss: { withAnimation(.snappy) { model.dismiss(finding) } },
-                    isDone: model.isDone(finding),
-                    reopen: { withAnimation(.snappy) { model.reopen(finding) } }),
-                pullRequest: pullRequestLine
-            )
-            .onTapGesture { model.selectedFindingID = nil }
-            .id(finding.id)
-        } else if model.isDone(finding) {
-            // Done: one quiet line, still there to jump back to it.
-            DoneFindingLine(finding: finding) {
-                model.selectedFindingID = finding.id
-                jump(finding)
-            }
-            .id(finding.id)
-        } else {
-            FindingRowView(
-                finding: finding, isSelected: false, pullRequest: pullRequestLine,
-                done: { withAnimation(.snappy) { model.markDone(finding) } },
-                dismiss: { withAnimation(.snappy) { model.dismiss(finding) } }
-            )
-            .contentShape(Rectangle())
-            .onTapGesture {
-                model.selectedFindingID = finding.id
-                jump(finding)
-            }
-            .id(finding.id)
-        }
-    }
-
     @ViewBuilder private func findingsContent(for id: PullRequestID) -> some View {
         if model.results[id] == nil {
             noReviewYet(id, String(localized: "Findings appear here after an AI review."))
@@ -214,6 +176,9 @@ public struct FindingsInspectorScreen: View {
                 AIReviewClipboard.findings(
                     model.visibleFindings(for: id), overall: result.overall, pullRequest: pullRequestLine)
             }
+        }
+        if let answers = model.results[id]?.hints, !answers.isEmpty {
+            HintAnswersView(answers: answers)
         }
         if let overall = model.results[id]?.overall, !overall.isEmpty {
             OverallFindingsView(points: overall, pullRequest: pullRequestLine)
@@ -343,5 +308,46 @@ public struct InspectorExtraTab {
     public init(count: @escaping (PullRequestID) -> Int?, content: @escaping (PullRequestID) -> AnyView) {
         self.count = count
         self.content = content
+    }
+}
+
+extension FindingsInspectorScreen {
+    /// One finding of the list: open as a row, done as one quiet line, the selected one expanded.
+    @ViewBuilder func findingItem(_ finding: ReviewFinding) -> some View {
+        if model.selectedFindingID == finding.id {
+            FindingDetailView(
+                finding: finding,
+                actions: FindingActions(
+                    // Unanchored findings have no diff line a GitHub comment could attach to.
+                    turnIntoComment: finding.isAnchored
+                        ? turnIntoComment.map { action in { action(finding) } } : nil,
+                    done: { withAnimation(.snappy) { model.markDone(finding) } },
+                    dismiss: { withAnimation(.snappy) { model.dismiss(finding) } },
+                    isDone: model.isDone(finding),
+                    reopen: { withAnimation(.snappy) { model.reopen(finding) } }),
+                pullRequest: pullRequestLine
+            )
+            .onTapGesture { model.selectedFindingID = nil }
+            .id(finding.id)
+        } else if model.isDone(finding) {
+            // Done: one quiet line, still there to jump back to it.
+            DoneFindingLine(finding: finding) {
+                model.selectedFindingID = finding.id
+                jump(finding)
+            }
+            .id(finding.id)
+        } else {
+            FindingRowView(
+                finding: finding, isSelected: false, pullRequest: pullRequestLine,
+                done: { withAnimation(.snappy) { model.markDone(finding) } },
+                dismiss: { withAnimation(.snappy) { model.dismiss(finding) } }
+            )
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.selectedFindingID = finding.id
+                jump(finding)
+            }
+            .id(finding.id)
+        }
     }
 }

@@ -42,6 +42,8 @@ public struct AIReviewToolbarPanel: View {
         .overlay(Capsule().strokeBorder(.white.opacity(0.18)))
         .opacity(isEnabled ? 1 : 0.5)
         .disabled(!isEnabled)
+        // The hints sheet, opened from the inspector or the menu; the toolbar is always there to present it.
+        .sheet(isPresented: editingHints) { hintsSheet }
         .help(
             model.isOutdated(pullRequest?.id)
                 ? "New commits since the last AI review — run it again (⌘⇧R)"
@@ -50,6 +52,31 @@ public struct AIReviewToolbarPanel: View {
     }
 
     private var isEnabled: Bool { pullRequest != nil && !isRunning }
+
+    private var editingHints: Binding<Bool> {
+        Binding(
+            get: { model.editingHintsFor != nil && model.editingHintsFor == pullRequest?.id },
+            set: { if !$0 { model.editingHintsFor = nil } })
+    }
+
+    @ViewBuilder private var hintsSheet: some View {
+        if let pullRequest {
+            ReviewHintsSheet(
+                hints: model.hints(for: pullRequest.id),
+                save: { hints in
+                    model.setHints(hints, for: pullRequest.id)
+                    model.editingHintsFor = nil
+                },
+                saveAndRun: isRunning
+                    ? nil
+                    : { hints in
+                        model.setHints(hints, for: pullRequest.id)
+                        model.editingHintsFor = nil
+                        run()
+                    },
+                cancel: { model.editingHintsFor = nil })
+        }
+    }
 
     private func run() {
         guard let pullRequest else { return }
@@ -120,6 +147,9 @@ struct AIReviewSettingsMenu: View, @MainActor Equatable {
             ) {
                 ForEach([1, 2, 3, 4, 6], id: \.self) { Text("\($0)").tag($0) }
             }
+            Divider()
+            // One title: the menu isn't rebuilt when the hints change.
+            Button("Hints for the Reviewers…") { model.editHints(for: id) }
             Divider()
             Button("Save as default for all PRs") { model.defaultSettings = settings }
         }
