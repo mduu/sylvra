@@ -138,6 +138,41 @@ struct VerificationModelTests {
         #expect(model.verification(of: stage, in: id) == nil && model.verificationError(of: stage, in: id) == nil)
     }
 
+    /// The activity list shows every running check, also one started with a click on a delivery that isn't
+    /// followed, and how it ended.
+    @Test func runningChecksAreListedWithTheirOutcome() async throws {
+        let verifier = GatedVerifier()
+        let model = DeliveryModel(loader: ScriptedDeliveries([delivery([("prod", .succeeded)])]), verifier: verifier)
+        await model.load(id)
+        #expect(!model.isFollowing(id))
+        model.startVerifying("prod", of: id)
+        await verifier.waitUntilAsked()
+        let check = try #require(model.runningChecks.first)
+        #expect(check.pullRequest == id && check.stageName == "prod")
+        verifier.answer(.healthy, "No new errors.")
+        await model.waitUntilChecksEnd()
+        #expect(model.outcome(of: check) == "Healthy — No new errors.")
+    }
+
+    /// A stopped check has no outcome, even when an earlier run left a verdict.
+    @Test func aStoppedCheckDoesNotReportTheEarlierVerdict() async throws {
+        let verifier = GatedVerifier()
+        let model = DeliveryModel(loader: ScriptedDeliveries([delivery([("prod", .succeeded)])]), verifier: verifier)
+        await model.load(id)
+        model.startVerifying("prod", of: id)
+        await verifier.waitUntilAsked()
+        let check = try #require(model.runningChecks.first)
+        verifier.answer(.problems, "Error rate doubled.")
+        await model.waitUntilChecksEnd()
+        model.startVerifying("prod", of: id)
+        await verifier.waitUntilAsked()
+        model.stopVerifying("prod", of: id)
+        await model.waitUntilChecksEnd()
+        #expect(model.outcome(of: check) == nil)
+        let stage = try #require(model.delivery(for: id)?.stages.first)
+        #expect(model.verification(of: stage, in: id)?.verdict == .problems)
+    }
+
     @Test func aFailedCheckShowsItsReason() async throws {
         let verifier = RecordingVerifier()
         verifier.failure = "Claude Code is not installed"
@@ -147,6 +182,8 @@ struct VerificationModelTests {
         let stage = try #require(model.delivery(for: id)?.stages.first)
         #expect(model.verificationError(of: stage, in: id) == "Claude Code is not installed")
         #expect(model.verification(of: stage, in: id) == nil)
+        let check = DeliveryModel.RunningCheck(pullRequest: id, stageID: "prod", stageName: "prod")
+        #expect(model.outcome(of: check) == "Claude Code is not installed")
     }
 
     /// Followed deliveries with the option on: a deployed stage is checked after the settling time, production
@@ -254,5 +291,52 @@ struct VerificationModelTests {
             #"{"stageID":"prod","stageName":"prod","verdict":"healthy","summary":"ok","intent":"","checks":[],"notChecked":[],"checkedAt":0,"isSecondLook":false}"#
         let result = try JSONDecoder().decode(StageVerification.self, from: Data(json.utf8))
         #expect(result.activity.isEmpty && result.deniedTools.isEmpty && result.verdict == .healthy)
+    }
+}
+
+/// A verifier that answers only when the test says so.
+@MainActor
+private final class GatedVerifier: DeliveryVerifying {
+    private var pending: CheckedContinuation<StageVerification, any Error>?
+    private var asked: CheckedContinuation<Void, Never>?
+
+    nonisolated func verify(_ request: VerificationRequest) async throws -> StageVerification {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                Task { @MainActor in self.receive(continuation) }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancel() }
+        }
+    }
+
+    private func receive(_ continuation: CheckedContinuation<StageVerification, any Error>) {
+        pending = continuation
+        asked?.resume()
+        asked = nil
+    }
+
+    private func cancel() {
+        pending?.resume(throwing: CancellationError())
+        pending = nil
+    }
+
+    /// Returns once a check waits for its answer.
+    func waitUntilAsked() async {
+        guard pending == nil else { return }
+        await withCheckedContinuation { asked = $0 }
+    }
+
+    func answer(_ verdict: StageVerification.Verdict, _ summary: String) {
+        pending?.resume(
+            returning: StageVerification(stageID: "prod", stageName: "prod", verdict: verdict, summary: summary))
+        pending = nil
+    }
+}
+
+extension DeliveryModel {
+    /// Returns once no check runs (the model ends its runs on the main actor).
+    fileprivate func waitUntilChecksEnd() async {
+        for _ in 0..<10_000 where !runningChecks.isEmpty || !verificationTasks.isEmpty { await Task.yield() }
     }
 }

@@ -22,7 +22,9 @@ extension DeliveryModel {
     /// Whether stages can be verified at all (an agent is available).
     public var canVerify: Bool { verifier != nil }
 
-    public static func verificationKey(_ id: PullRequestID, _ stageID: String) -> String { "\(id)|\(stageID)" }
+    public nonisolated static func verificationKey(_ id: PullRequestID, _ stageID: String) -> String {
+        "\(id)|\(stageID)"
+    }
 
     public func verification(of stage: DeliveryStage, in id: PullRequestID) -> StageVerification? {
         verifications[id]?[stage.id]
@@ -34,6 +36,32 @@ extension DeliveryModel {
 
     public func verificationError(of stage: DeliveryStage, in id: PullRequestID) -> String? {
         verificationErrors[Self.verificationKey(id, stage.id)]
+    }
+
+    /// A check of one stage that is running now (for the activity list).
+    public struct RunningCheck: Hashable, Sendable {
+        public let pullRequest: PullRequestID
+        public let stageID: String
+        public let stageName: String
+
+        public var key: String { DeliveryModel.verificationKey(pullRequest, stageID) }
+    }
+
+    /// The checks running now, whether started with a click or for a followed delivery.
+    public var runningChecks: [RunningCheck] {
+        deliveries.values.flatMap { delivery in
+            delivery.stages.filter { verifying.contains(Self.verificationKey(delivery.pullRequest, $0.id)) }
+                .map { RunningCheck(pullRequest: delivery.pullRequest, stageID: $0.id, stageName: $0.name) }
+        }
+        .sorted { $0.key < $1.key }
+    }
+
+    /// How a check ended, in one line: the verdict with its summary, or why it failed (`nil`: stopped).
+    public func outcome(of check: RunningCheck) -> String? {
+        guard !stoppedChecks.contains(check.key) else { return nil }
+        if let error = verificationErrors[check.key] { return error }
+        guard let result = verifications[check.pullRequest]?[check.stageID] else { return nil }
+        return result.verdict.title + " — " + result.summary
     }
 
     // MARK: Tools allowed for AI checks
@@ -88,6 +116,7 @@ extension DeliveryModel {
         else { return }
         verifying.insert(key)
         verificationErrors[key] = nil
+        stoppedChecks.remove(key)
         defer { verifying.remove(key) }
         let info = await pullRequestInfo?(id)
         var request = VerificationRequest(
@@ -103,9 +132,12 @@ extension DeliveryModel {
                     DeliveryEvent(pullRequest: id, title: delivery.title, kind: .verified(stage.name, result.verdict)))
             }
         } catch is CancellationError {
-            return
+            stoppedChecks.insert(key)
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                stoppedChecks.insert(key)
+                return
+            }
             verificationErrors[key] =
                 (error as? LocalizedError)?.errorDescription
                 ?? (error as NSError).userInfo[NSLocalizedDescriptionKey] as? String ?? String(describing: error)

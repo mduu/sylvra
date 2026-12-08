@@ -12,6 +12,8 @@ public struct ActivityJob: Identifiable, Hashable, Sendable {
         case ownFeedback, ownChecks
         /// A merged pull request on its way to production.
         case delivery
+        /// An AI agent checking a deployed stage in logs and monitoring.
+        case deliveryCheck
         /// Preparing a follow-up's worktree or opening its draft pull request.
         case followUpBuild
         /// A terminal tab rang the bell while Sylvra was in the background (Claude Code waiting for input).
@@ -26,6 +28,7 @@ public struct ActivityJob: Identifiable, Hashable, Sendable {
             case .ownFeedback: String(localized: "Reviews and comments on your pull requests")
             case .ownChecks: String(localized: "Checks finished on your pull requests")
             case .delivery: String(localized: "Deployments of merged pull requests")
+            case .deliveryCheck: String(localized: "AI checks of deployments")
             case .terminal: String(localized: "Terminal tabs waiting for you")
             case .followUpBuild: String(localized: "Follow-up pull requests being built")
             }
@@ -94,14 +97,17 @@ public final class ActivityCenter {
     }
 
     /// Ends a job; notifies when the app is not active and notifications are enabled for the job kind.
-    public func finish(_ id: String, message: String?, at now: Date = .now) {
+    /// `notifies: false` when the same news is notified elsewhere (a followed delivery's check).
+    public func finish(_ id: String, message: String?, notifies: Bool = true, at now: Date = .now) {
         guard let job = running.first(where: { $0.id == id }) else { return }
         running.removeAll { $0.id == id }
-        if [.aiReview, .checkout, .followUpBuild].contains(job.kind) {
+        if [.aiReview, .checkout, .followUpBuild, .deliveryCheck].contains(job.kind) {
             finished.insert(FinishedActivity(job: job, endedAt: now, message: message), at: 0)
             finished = Array(finished.prefix(Self.finishedLimit))
         }
-        guard let message, !NSApplication.shared.isActive, notificationsEnabled(for: job.kind) else { return }
+        guard let message, notifies, !NSApplication.shared.isActive, notificationsEnabled(for: job.kind) else {
+            return
+        }
         Task { await Self.post(title: job.title, body: message) }
     }
 

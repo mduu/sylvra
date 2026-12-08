@@ -66,7 +66,7 @@ A merged pull request shows its delivery in the **main area, instead of the diff
   - *Not checked* with the reasons; *What the agent did*: every tool call of the check, in order (read-only).
   - With nothing clicked, the details start with what matters: a failed job, a check with a problem, the first check, the running job, the last job.
 - **Inbox**: deliveries are cached across launches (the 60 most recently merged); unfinished ones are loaded once at launch, and pull requests the inbox lists as recently closed get theirs loaded without being opened (at most 15 per refresh, each once per launch unless still on its way). A merged pull request with a delivery shows the stages as joined dots and the outcome — a green check with *Live* / *Live · checked healthy*, a red exclamation mark with *dev failed* / *Live · problems found*, while it runs the headline ("test is running").
-- **Activity**: a followed delivery is a background job in the activity indicator and can be stopped there.
+- **Activity**: a followed delivery is a background job in the activity indicator and can be stopped there. Every AI check is a job of its own ("AI check · billing #881", the stage), also one started with a click on a delivery that isn't followed; the popover lists the last finished checks with their verdict. A finished check notifies (*AI checks of deployments*), except a followed delivery's verdict, which its own notification already reports.
 
 States for the empty cases: no deployment found for the merge commit (after a wait: *No deployment started* — a finding in itself), no monitoring tool known for the repository (only the GitHub part is shown, with a hint how to name the tools in `AGENTS.md`).
 

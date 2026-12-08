@@ -102,6 +102,18 @@ struct RootModelBridges: View {
                 }
                 for job in jobs { environment.activity.start(job) }
             }
+            .onChange(of: environment.delivery.runningChecks, initial: true) { old, checks in
+                // A followed delivery's verdict is notified with the delivery's own events, not twice.
+                guard role == .main else { return }
+                let delivery = environment.delivery
+                for check in old where !checks.contains(check) {
+                    let failed = delivery.verificationErrors[check.key] != nil
+                    environment.activity.finish(
+                        Self.jobID(check), message: delivery.outcome(of: check),
+                        notifies: failed || !delivery.isFollowing(check.pullRequest))
+                }
+                for check in checks { environment.activity.start(Self.job(check)) }
+            }
             .onChange(of: environment.inbox.snapshot, initial: true) { _, snapshot in
                 // Merged pull requests in the inbox show their delivery without being opened.
                 guard role == .main else { return }
@@ -119,12 +131,21 @@ extension RootModelBridges {
             ActivityJob(
                 id: "delivery-\(id)", kind: .delivery,
                 title: String(localized: "Delivery · \(id.repository) #\(id.number)"),
-                detail: environment.delivery.verifying.contains { $0.hasPrefix("\(id)|") }
-                    ? String(localized: "AI check running") : environment.delivery.delivery(for: id)?.headline(),
+                detail: environment.delivery.delivery(for: id)?.headline(),
                 pullRequest: id,
                 // Stable, or every reload would count as a new job.
                 startedAt: environment.delivery.delivery(for: id)?.mergedAt ?? .distantPast)
         }
+    }
+
+    fileprivate static func jobID(_ check: DeliveryModel.RunningCheck) -> String { "delivery-check-\(check.key)" }
+
+    /// "AI check · billing #881" on the stage being checked; opens that pull request.
+    fileprivate static func job(_ check: DeliveryModel.RunningCheck) -> ActivityJob {
+        ActivityJob(
+            id: jobID(check), kind: .deliveryCheck,
+            title: String(localized: "AI check · \(check.pullRequest.repository) #\(check.pullRequest.number)"),
+            detail: check.stageName, pullRequest: check.pullRequest)
     }
 
     /// "AI review · billing #881" with the agents done so far; opens that pull request.
