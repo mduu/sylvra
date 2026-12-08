@@ -138,7 +138,11 @@ public struct ReviewEngine: Sendable {
         var merged = ReviewMerger.merge(collected.outputs, files: files)
         merged.hints = ReviewMerger.hintAnswers(input.hints, outputs: collected.outputs)
         if let summary = FindingConsolidator.distinct(collected.acrossSummaries).first { merged.summary = summary }
-        let result = await consolidate(merged, collected, settings: settings, progress: progress)
+        var result = await consolidate(merged, collected, settings: settings, progress: progress)
+        // Candidates beyond the shown number were kept for the consolidation only.
+        if let takeaways = result.knowledge?.takeaways {
+            result.knowledge?.takeaways = Array(takeaways.prefix(KnowledgeAssessment.maxTakeaways))
+        }
         return input.previousRound?.marking(result) ?? result
     }
 
@@ -183,7 +187,11 @@ public struct ReviewEngine: Sendable {
             Set(outputs.map(\.1.model)).count > 1
             && (FindingConsolidator.isWorthwhile(merged) || FindingConsolidator.distinct(summaries).count > 1)
         let ordersReading = FindingConsolidator.needsReadingOrder(merged, outputs: outputs.map(\.0))
-        guard groupsFindings || ordersReading else {
+        // Takeaways from several agents (shards or models) may say the same in other words.
+        let groupsTakeaways =
+            outputs.count { !($0.0.knowledge?.takeaways ?? []).isEmpty } > 1
+            && (merged.knowledge?.takeaways.count ?? 0) > 1
+        guard groupsFindings || ordersReading || groupsTakeaways else {
             if jobs.count > 1 { await progress(Progress(id: Self.consolidationID, title: title, state: .skipped)) }
             return merged
         }
@@ -191,7 +199,7 @@ public struct ReviewEngine: Sendable {
         await progress(step)
         var result = await FindingConsolidator(provider: provider).consolidate(
             merged, summaries: summaries, language: settings.agentLanguage, groupsFindings: groupsFindings,
-            ordersReading: ordersReading)
+            ordersReading: ordersReading, groupsTakeaways: groupsTakeaways)
         await progress(Progress(id: step.id, title: step.title, state: .done, tokens: result.tokens))
         // The review's total is summed from the steps by whoever runs it.
         result.tokens = nil

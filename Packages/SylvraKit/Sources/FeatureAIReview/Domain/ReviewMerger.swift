@@ -139,7 +139,8 @@ public enum ReviewMerger {
     }
 
     /// The highest knowledge rating of all shards and models (one shard's notable change makes the change
-    /// notable); takeaways said in other words by another agent once, at most four.
+    /// notable); takeaways said in close words by another agent once. Up to twice the shown number stay as
+    /// candidates: the consolidation groups those said in other words, then they are cut to the shown number.
     static func overallKnowledge(_ ratings: [AgentReviewOutput.Knowledge]) -> KnowledgeAssessment? {
         guard let level = ratings.map(\.level).max() else { return nil }
         var takeaways: [Takeaway] = []
@@ -151,7 +152,9 @@ public enum ReviewMerger {
                 takeaways.append(takeaway)
             }
         }
-        return KnowledgeAssessment(level: level, takeaways: level == .routine ? [] : Array(takeaways.prefix(4)))
+        return KnowledgeAssessment(
+            level: level,
+            takeaways: level == .routine ? [] : Array(takeaways.prefix(KnowledgeAssessment.maxTakeaways * 2)))
     }
 
     /// The highest slop level of all shards and models; signs named in other words by another agent are merged
@@ -225,7 +228,9 @@ public enum ReviewMerger {
     /// Word stems: words longer than three letters, cut to five letters, so "rounding" / "rounded" and
     /// "Rundung" / "Rundungen" match.
     static func stems(_ text: String) -> Set<Substring> {
-        Set(text.lowercased().split(whereSeparator: { !$0.isLetter }).filter { $0.count > 3 }.map { $0.prefix(5) })
+        // Accents folded: "Gebühr" and "Gebuehr" or a missing accent don't make two points.
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return Set(folded.split(whereSeparator: { !$0.isLetter }).filter { $0.count > 3 }.map { $0.prefix(5) })
     }
 
     /// Shared stems relative to the shorter text.

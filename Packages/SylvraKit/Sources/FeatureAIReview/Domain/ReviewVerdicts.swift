@@ -116,4 +116,7 @@ public struct KnowledgeAssessment: Hashable, Sendable, Codable {
         self.level = level
         self.takeaways = takeaways
     }
+
+    /// Takeaways shown at most: what to remember stays short.
+    public static let maxTakeaways = 4
 }

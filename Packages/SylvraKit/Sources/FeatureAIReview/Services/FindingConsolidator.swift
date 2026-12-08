@@ -6,7 +6,8 @@ import SylvraCore
 /// the same problem in other words, another language or at another line (the merger's heuristic only catches
 /// close wording). Each group becomes one finding with all sources; the models' summaries become one short
 /// summary. When several agents each suggested a reading order (shards, models), the same call puts them into
-/// one along the change's flow. On any failure the result stays as it is.
+/// one along the change's flow, and takeaways several agents said in other words become one. On any failure
+/// the result stays as it is.
 public struct FindingConsolidator: Sendable {
     private let provider: any AgentProvider
     private let model: String
@@ -31,17 +32,19 @@ public struct FindingConsolidator: Sendable {
     /// The consolidated result; its `tokens` are those of the consolidation call (`nil` when none was made).
     /// `summaries`: each agent's summary, combined into one (none or one: the summary stays).
     /// `groupsFindings`: several models ran, so findings may repeat. `ordersReading`: see `needsReadingOrder`.
+    /// `groupsTakeaways`: several agents said what to remember, maybe the same in other words.
     public func consolidate(
         _ result: ReviewResult, summaries: [String] = [], language: String, groupsFindings: Bool = true,
-        ordersReading: Bool = false
+        ordersReading: Bool = false, groupsTakeaways: Bool = false
     ) async -> ReviewResult {
         let summaries = groupsFindings ? Self.distinct(summaries) : []
         let groupsFindings = groupsFindings && (Self.isWorthwhile(result) || summaries.count > 1)
-        guard groupsFindings || ordersReading else { return result }
+        let groupsTakeaways = groupsTakeaways && (result.knowledge?.takeaways.count ?? 0) > 1
+        guard groupsFindings || ordersReading || groupsTakeaways else { return result }
         do {
             let message = Self.prompt(
                 for: result, summaries: summaries, language: language, groupsFindings: groupsFindings,
-                ordersReading: ordersReading)
+                ordersReading: ordersReading, groupsTakeaways: groupsTakeaways)
             let reply = try await provider.chat(
                 ChatRequest(
                     message: message, sessionID: nil, model: model, effort: "low", language: language,
@@ -70,6 +73,8 @@ public struct FindingConsolidator: Sendable {
         var summary: String?
         /// The merged reading order's indices in the new order.
         var readingOrder: [Int]?
+        /// Takeaways that say the same.
+        var takeaways: [[Int]]?
     }
 
     static func distinct(_ summaries: [String]) -> [String] {
@@ -83,7 +88,7 @@ public struct FindingConsolidator: Sendable {
 
     static func prompt(
         for result: ReviewResult, summaries: [String] = [], language: String = "English", groupsFindings: Bool = true,
-        ordersReading: Bool = false
+        ordersReading: Bool = false, groupsTakeaways: Bool = false
     ) -> String {
         var tasks: [String] = []
         var example: [String] = []
@@ -106,6 +111,10 @@ public struct FindingConsolidator: Sendable {
         if ordersReading {
             tasks.append(readingOrderTask(for: result))
             example.append(#""readingOrder": [2, 0, 1]"#)
+        }
+        if groupsTakeaways, let knowledge = result.knowledge {
+            tasks.append(takeawaysTask(knowledge.takeaways))
+            example.append(#""takeaways": [[0, 2]]"#)
         }
         let form = """
             Reply with JSON only, no prose and no code fence, in this form:
@@ -134,6 +143,22 @@ public struct FindingConsolidator: Sendable {
 
             Whole-pull-request points:
             \(overall.isEmpty ? "(none)" : overall.joined(separator: "\n"))
+            """
+    }
+
+    /// What to remember, as several agents put it: the same fact twice must not be shown twice.
+    private static func takeawaysTask(_ takeaways: [Takeaway]) -> String {
+        let lines = takeaways.enumerated().map { index, takeaway in
+            "[\(index)] \(takeaway.kind?.rawValue ?? "other") · \(takeaway.text)"
+        }
+        return """
+            Several AI reviewers each wrote down what is worth remembering about this change. Group the \
+            `takeaways` that state the same fact, rule or decision, even when worded differently, in another \
+            language or one more general than the other. Different facts stay separate. List only groups with two \
+            or more entries; use [] when all differ.
+
+            Takeaways:
+            \(lines.joined(separator: "\n"))
             """
     }
 
@@ -178,6 +203,9 @@ public struct FindingConsolidator: Sendable {
         if let order = groups.readingOrder {
             merged.readingOrder = reorder(result.readingOrder, by: order)
         }
+        if let takeaways = groups.takeaways, let knowledge = result.knowledge {
+            merged.knowledge?.takeaways = mergeTakeaways(knowledge.takeaways, groups: takeaways)
+        }
         return merged
     }
 
@@ -213,6 +241,15 @@ public struct FindingConsolidator: Sendable {
         return findings.indices.compactMap { index in
             if let replacement = replacements[index] { return replacement }
             return used.contains(index) ? nil : findings[index]
+        }
+    }
+
+    /// One takeaway per group: the first, from the agent that rated the change highest (the merger's order).
+    private static func mergeTakeaways(_ takeaways: [Takeaway], groups: [[Int]]) -> [Takeaway] {
+        var used = Set<Int>()
+        let firsts = Set(validGroups(groups, count: takeaways.count, used: &used).compactMap(\.first))
+        return takeaways.indices.compactMap { index in
+            firsts.contains(index) || !used.contains(index) ? takeaways[index] : nil
         }
     }
 
