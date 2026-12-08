@@ -1,7 +1,7 @@
 // Renders a README close-up: one or more regions of app screenshots on a soft violet background with rounded
 // corners and a shadow.
 //   swift scripts/readme/closeup.swift <out.png> <light|dark> <h|v> <screenshot.png:x,y,w,h> [more regions…]
-// Regions are in units of a 1400 px wide preview of the 2940 px capture (factor 2.1).
+// Regions are in units of a 1400 px wide preview of the capture (whatever its width in pixels).
 import AppKit
 
 let arguments = CommandLine.arguments
@@ -12,13 +12,16 @@ guard arguments.count >= 5 else {
 let out = URL(fileURLWithPath: arguments[1])
 let isDark = arguments[2] == "dark"
 let horizontal = arguments[3] == "h"
-let scale: CGFloat = 2.1
+// Padding, gap and radius scale with the captures.
+var scale: CGFloat = 2.1
 
 struct Region { let image: CGImage; let size: CGSize }
 let regions: [Region] = arguments.dropFirst(4).map { spec in
     let parts = spec.split(separator: ":")
-    let numbers = parts[1].split(separator: ",").compactMap { Double($0) }.map { CGFloat($0) * scale }
     let source = NSImage(contentsOfFile: String(parts[0]))!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+    let factor = CGFloat(source.width) / 1400
+    scale = factor
+    let numbers = parts[1].split(separator: ",").compactMap { Double($0) }.map { CGFloat($0) * factor }
     let rect = CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3])
     return Region(image: source.cropping(to: rect)!, size: rect.size)
 }

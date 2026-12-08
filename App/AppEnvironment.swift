@@ -33,6 +33,7 @@ import SylvraCore
 ///   (`--draft=text` prefills it)
 /// - `--terminal`: show the terminal panel with one tab; `--commands`: show the Commands list
 /// - `--ask=question`: ask the AI chat this question once a PR is selected (screenshots)
+/// - `--hint=text`: a hint for the reviewers of the selected PR; `--edit-hints`: open the hints sheet (screenshots)
 /// - `--derive-follow-ups`: derive the follow-ups for the repository once a review is there (with
 ///   `--ai-tab=followUps` for screenshots)
 /// - `--window-layout=wide|compact|focus|…`: window layout for this launch (see `WindowLayout`)
@@ -49,6 +50,9 @@ final class AppEnvironment {
     let autoTurnsIntoComment: Bool
     /// Screenshots: a question for the AI chat once a PR is selected (`--ask=…`).
     let initialQuestion: String?
+    /// Screenshots: a hint for the reviewers of the selected PR (`--hint=…`), and the hints sheet (`--edit-hints`).
+    let initialHint: String?
+    let editsHints: Bool
     /// Screenshots: review this commit (1-based) on its own (`--commit=2`).
     let initialCommit: Int?
     /// Screenshots: open the report of the first failing check (`--open-check`).
@@ -96,6 +100,8 @@ final class AppEnvironment {
         autoRunsAIReview = arguments.contains("--run-ai-review")
         autoTurnsIntoComment = arguments.contains("--turn-into-comment")
         initialQuestion = Self.value(of: "--ask", in: arguments)
+        initialHint = Self.value(of: "--hint", in: arguments)
+        editsHints = arguments.contains("--edit-hints")
         initialCommit = Self.value(of: "--commit", in: arguments).flatMap(Int.init)
         opensFailingCheck = arguments.contains("--open-check")
         initialFinding = Self.value(of: "--select-finding", in: arguments).flatMap(Int.init)

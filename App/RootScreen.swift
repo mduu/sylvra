@@ -84,7 +84,10 @@ struct RootScreen: View {
             }
             .windowLayout(self)
             .task(id: selection?.id) {
-                guard role == .main, environment.autoRunsAIReview, let selection else { return }
+                guard role == .main, let selection else { return }
+                if let hint = environment.initialHint { environment.aiReview.setHints([hint], for: selection.id) }
+                if environment.editsHints { environment.aiReview.editHints(for: selection.id) }
+                guard environment.autoRunsAIReview else { return }
                 await environment.aiReview.run(selection.id, title: selection.title, body: "")
                 // Screenshots / demos: show the top finding in the diff right away.
                 if let first = environment.aiReview.findings(for: selection.id).first {

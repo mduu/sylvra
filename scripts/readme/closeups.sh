@@ -20,15 +20,16 @@ closeup() { # name h|v shot:region …
 }
 
 closeup inbox h app-30-overview:0,48,210,424 app-26-repository-browser:0,48,210,424
-closeup pr-at-a-glance v app-30-overview:218,62,288,236 app-30-overview:221,501,283,104
+closeup pr-at-a-glance v app-30-overview:218,62,332,470 app-30-overview:221,742,326,104
 closeup new-commits v app-38-new-commits:520,52,570,112
-closeup commit-by-commit h app-31-commit-by-commit:218,232,285,350 app-31-commit-by-commit:520,98,575,350
+closeup commit-by-commit h app-31-commit-by-commit:218,255,328,360 app-31-commit-by-commit:557,100,532,370
 closeup check-report v app-32-check-report:398,175,608,286
-closeup reading-order v app-42-reading-order:224,182,278,228
-closeup ai-finding v app-36-ai-box:515,234,885,86 app-36-ai-box:622,566,770,220
-closeup ai-panel v app-30-overview:1105,62,290,390
-closeup ai-chat h app-33-ai-chat:585,300,505,248 app-33-ai-chat:1105,160,290,360
-closeup finding-to-comment v app-37-finding-to-comment:585,447,505,372
-closeup tone-check v app-21-tone-check:585,568,505,210
-closeup conversation v app-35-conversation:218,230,285,415
+closeup ai-finding v app-36-ai-box:556,268,844,66 app-36-ai-box:680,602,714,215
+closeup ai-panel v app-30-overview:1100,62,298,542
+closeup hints v app-43-hints:476,306,448,264
+closeup hint-answers v app-44-hint-answers:1103,518,283,192
+closeup ai-chat h app-33-ai-chat:640,305,442,262 app-33-ai-chat:1100,190,290,520
+closeup finding-to-comment v app-37-finding-to-comment:638,420,446,425
+closeup tone-check v app-21-tone-check:640,576,442,230
+closeup conversation v app-35-conversation:218,205,332,465
 closeup compact v app-34-compact:0,0,1400,879
