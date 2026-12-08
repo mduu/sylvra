@@ -81,19 +81,27 @@ struct RatingPostView: View {
 
     /// Meets the bar, or what keeps it below: then working on is likely better than posting.
     private func readinessLine(_ readiness: PostReadiness) -> some View {
-        let bar = (readiness.isTeamBar ? "the team's " : "your ") + readiness.bar.label.lowercased()
-        return Label {
-            Text(
-                readiness.isReady
-                    ? "Meets \(bar) bar"
-                    : "Below \(bar) bar: \(readiness.gaps.joined(separator: ", "))"
-            )
-            .fixedSize(horizontal: false, vertical: true)
+        Label {
+            Text(Self.readinessText(readiness)).fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: readiness.isReady ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(readiness.isReady ? SylvraColor.diffAdded : SylvraColor.statusWarning)
         }
         .aiFont(.caption)
+    }
+}
+
+extension RatingPostView {
+    /// Whole sentences per case, so they can be translated.
+    static func readinessText(_ readiness: PostReadiness) -> String {
+        let bar = readiness.bar.label.lowercased()
+        let gaps = readiness.gaps.joined(separator: ", ")
+        switch (readiness.isReady, readiness.isTeamBar) {
+        case (true, true): return String(localized: "Meets the team's \(bar) bar")
+        case (true, false): return String(localized: "Meets your \(bar) bar")
+        case (false, true): return String(localized: "Below the team's \(bar) bar: \(gaps)")
+        case (false, false): return String(localized: "Below your \(bar) bar: \(gaps)")
+        }
     }
 }
 

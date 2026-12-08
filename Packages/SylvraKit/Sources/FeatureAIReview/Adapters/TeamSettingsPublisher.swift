@@ -11,7 +11,7 @@ public protocol TeamSettingsPublishing: Sendable {
 public enum TeamSettingsPublishError: Error, Equatable, LocalizedError {
     case invalidRepository(String)
     /// The repository already has team settings (their address).
-    case exists(URL?)
+    case exists(URL)
 
     public var errorDescription: String? {
         switch self {
@@ -31,8 +31,8 @@ public struct GitHubTeamSettingsPublisher: TeamSettingsPublishing {
     }
 
     public func openPullRequest(repository: String, content: String) async throws -> URL {
-        let parts = repository.split(separator: "/").map(String.init)
-        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && !$0.contains(" ") }) else {
+        let parts = repository.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2, parts.allSatisfy(Self.isValidName) else {
             throw TeamSettingsPublishError.invalidRepository(repository)
         }
         let base = "repos/\(parts[0])/\(parts[1])"
@@ -43,14 +43,29 @@ public struct GitHubTeamSettingsPublisher: TeamSettingsPublishing {
         let head = try GitHubJSON.decoder.decode(
             Reference.self, from: try await client.rest(path: "\(base)/git/ref/heads/\(info.defaultBranch)"))
         let branch = try await createBranch(base, from: head.object.sha)
-        _ = try await client.restWrite(
-            method: "PUT", path: "\(base)/contents/\(TeamSettings.path)",
-            body: FileBody(
-                message: "Add Sylvra team settings", content: Data(content.utf8).base64EncodedString(), branch: branch))
-        let answer = try await client.restWrite(
-            method: "POST", path: "\(base)/pulls",
-            body: PullBody(title: "Add Sylvra team settings", head: branch, base: info.defaultBranch, body: Self.body))
-        return try GitHubJSON.decoder.decode(CreatedPullRequest.self, from: answer).htmlUrl
+        do {
+            _ = try await client.restWrite(
+                method: "PUT", path: "\(base)/contents/\(TeamSettings.path)",
+                body: FileBody(
+                    message: "Add Sylvra team settings", content: Data(content.utf8).base64EncodedString(),
+                    branch: branch))
+            let answer = try await client.restWrite(
+                method: "POST", path: "\(base)/pulls",
+                body: PullBody(
+                    title: "Add Sylvra team settings", head: branch, base: info.defaultBranch, body: Self.body))
+            return try GitHubJSON.decoder.decode(CreatedPullRequest.self, from: answer).htmlUrl
+        } catch {
+            // No branch left behind for a pull request that didn't come about.
+            _ = try? await client.restWrite(
+                method: "DELETE", path: "\(base)/git/refs/heads/\(branch)", body: EmptyBody())
+            throw error
+        }
+    }
+
+    /// GitHub's characters for owners and repositories; `.` and `..` alone would change the request's path.
+    static func isValidName(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".."
+            && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }
     }
 
     static let body = """
@@ -63,13 +78,17 @@ public struct GitHubTeamSettingsPublisher: TeamSettingsPublishing {
 
     /// The file's address on the default branch, or `nil` when there is none.
     private func existingFile(_ base: String, branch: String) async throws -> URL? {
+        let data: Data
         do {
-            let data = try await client.rest(
+            data = try await client.rest(
                 path: "\(base)/contents/\(TeamSettings.path)", query: [URLQueryItem(name: "ref", value: branch)])
-            return (try? GitHubJSON.decoder.decode(ExistingFile.self, from: data))?.htmlUrl
         } catch GitHubError.http(status: 404, _) {
             return nil
         }
+        // It exists: without an address in the answer, the repository's page for it.
+        return (try? GitHubJSON.decoder.decode(ExistingFile.self, from: data))?.htmlUrl
+            ?? URL(string: "https://github.com/\(base.dropFirst("repos/".count))/blob/\(branch)/\(TeamSettings.path)")
+            ?? URL(fileURLWithPath: "/")
     }
 
     /// `sylvra/team-settings`, or with a number when an earlier attempt left that branch.
@@ -101,6 +120,8 @@ public struct GitHubTeamSettingsPublisher: TeamSettingsPublishing {
         let htmlUrl: URL?
         enum CodingKeys: String, CodingKey { case htmlUrl = "html_url" }
     }
+
+    private struct EmptyBody: Encodable, Sendable {}
 
     private struct NewReference: Encodable, Sendable {
         let ref: String

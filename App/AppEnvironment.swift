@@ -178,6 +178,7 @@ final class AppEnvironment {
         review.onResolvedChange = { id, resolved in pullRequestModel.markResolved(id, resolved) }
         Self.checkOffCommentedFindings(review: review, aiReview: reviews)
         Self.postRatingComments(aiReview: reviews, conversation: conversation, inbox: inbox)
+        Self.readTeamSettings(aiReview: reviews, inbox: inbox, gitHub: gitHub, isDemo: isDemo)
         conversation.rewriter = review.rewriter
         conversation.defaultCommentLanguage = review.defaultCommentLanguage
         review.isSubmitSheetPresented = arguments.contains("--submit-review")
@@ -321,6 +322,16 @@ extension AppEnvironment {
             else { return false }
             return viewer.caseInsensitiveCompare(author) == .orderedSame
         }
+    }
+
+    /// The team settings of the branch the pull request goes into, not of the pull request itself.
+    /// None in the demo.
+    fileprivate static func readTeamSettings(
+        aiReview: AIReviewModel, inbox: InboxScreenModel, gitHub: GitHubClient, isDemo: Bool
+    ) {
+        guard !isDemo else { return }
+        let loader = GitHubTeamSettingsLoader(client: gitHub)
+        aiReview.teamSettings = { id in await loader.settings(for: id, ref: inbox.summary(for: id)?.baseRefName) }
     }
 
     /// A comment made from a finding (*Turn into comment*) checks the finding off once it is on GitHub.

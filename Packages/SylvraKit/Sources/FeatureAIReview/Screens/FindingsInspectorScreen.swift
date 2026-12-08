@@ -178,7 +178,7 @@ public struct FindingsInspectorScreen: View {
             }
         }
         if let answers = model.results[id]?.hints, !answers.isEmpty {
-            HintAnswersView(answers: answers)
+            HintAnswersView(answers: answers, ownHints: model.hints(for: id))
         }
         if let overall = model.results[id]?.overall, !overall.isEmpty {
             OverallFindingsView(points: overall, pullRequest: pullRequestLine)

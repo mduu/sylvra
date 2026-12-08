@@ -17,8 +17,8 @@ fix:
   minors: important
 
 hints:
-  - Database migrations must stay backwards compatible
-  - Money is never a Double
+  - Check that every new endpoint has an authorization test
+  - Point out public API changes that need a changelog entry
 
 ignore:
   - "**/Generated/**"
@@ -37,6 +37,8 @@ language: English
 
 Every setting is optional; leave out what the team doesn't want to decide.
 
+Sylvra reads a small part of YAML: keys, nested keys, lists (`- item` lines, indented or not, or `[a, b]`), plain or quoted values and `#` comments. Multi-line strings, anchors and flow maps are not supported. A line Sylvra can't read is reported with its number, and then **nothing** from the file applies until it is fixed. An unknown key or an invalid value only drops that one setting.
+
 ## Settings
 
 ### `bar`
@@ -47,7 +49,7 @@ How good a change must be before its rating is posted to the pull request for th
 |---|---|---|---|
 | `lenient` | acceptable or better | some or less | critical |
 | `standard` | good or better | some or less | critical, major |
-| `strict` | good or better | none | critical, major, and minors important by their impact |
+| `strict` | good or better | none | critical, major, and minors or nits important by their impact |
 | `very-strict` | excellent | none | critical, major, minor, and nits with medium impact at medium likelihood or more |
 
 A minor is **important by its impact** when its impact is high at medium or high likelihood, or medium at high likelihood. Risk is no part of the bar: it says how carefully to review, and working on a change doesn't lower it.
@@ -63,11 +65,11 @@ How the Claude Code skill `sylvra-fix` works on a change: review, fix, check, re
 | `maxRounds` | 1 to 10 | 3 |
 | `minors` | `none`, `important` (minors important by their impact), `all` | `important` |
 
-What the person asks for in the session wins, for example "max. 5 Runden" or "auch alle Minors". The loop always works on the verified critical and major findings, the signs of slop and needless comments in the changed lines.
+What the person asks for in the session wins, for example "at most 5 rounds" or "all minors too". The loop always works on the verified critical and major findings, the signs of slop and needless comments in the changed lines.
 
 ### `hints`
 
-Points every review pays particular attention to, on top of the usual review. Each hint gets an answer in the result. They are passed on like `sylvra review --hint "…"`. Keep each one short and give one point per hint.
+Points every review pays particular attention to, on top of the usual review: checks for the reviewers, not rules for the code (those belong in `AGENTS.md`). Each hint gets an answer in the result, shown as *Team hints* next to the reviewer's own. They are passed on like `sylvra review --hint "…"`. Keep each one short and give one point per hint.
 
 ### `ignore`
 
@@ -107,9 +109,10 @@ The language of the review's text: summary, findings, knowledge and the rating c
 
 ## Where the settings come from
 
-- **App**: from the pull request's checkout, so a pull request that changes `sylvra.yml` is reviewed with its own version. The change shows in the diff like any other.
-- **`sylvra review` and the skills**: from the working copy.
-- The result says which settings applied: section *Team settings* in the command line tool's result, `team` in its JSON. Anything Sylvra couldn't read, such as an unknown key, an invalid value or broken indentation, is listed there and shown in the app. It is never silently ignored, and it never stops a review.
+- **App**: from GitHub, on the branch the pull request goes into. These are the rules the team agreed on, not what the pull request under review says about itself: a pull request can't ignore its own files, lower its own bar or steer its own review. A pull request that changes `sylvra.yml` is reviewed like any other change, and the new version applies once it is merged.
+- **`sylvra review` and the skills**: from the working copy. There you review your own work.
+- The result says which settings applied: section *Team settings* in the command line tool's result, `team` in its JSON. Anything Sylvra couldn't read is listed there and shown in the app; it never stops a review. If `ignore` leaves none of the changed files, the review stops and says so instead of passing with nothing reviewed.
+- When the file can't be loaded at all (no network, no access), the review runs with the personal settings only.
 
 ## Creating the file
 

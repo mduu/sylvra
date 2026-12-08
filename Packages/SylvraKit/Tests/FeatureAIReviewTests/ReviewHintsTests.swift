@@ -37,7 +37,7 @@ struct ReviewHintsTests {
         #expect(reopened.hints(for: id).isEmpty)
     }
 
-    @Test func theMenuAndTheInspectorOpenTheSheetForThePullRequest() {
+    @Test func editHintsOpensTheSheetForThePullRequest() {
         let model = AIReviewModel(
             engine: ReviewEngine(provider: DemoAgentProvider(delay: .zero)), files: { _ in [] },
             workspace: { _ in nil }, defaults: UserDefaults(suiteName: "hints-\(UUID().uuidString)")!)

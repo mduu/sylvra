@@ -1,8 +1,9 @@
 import Foundation
 
-/// The small part of YAML that `.github/sylvra.yml` uses — top-level keys with a value, a list (`- item` lines or
-/// `[a, b]`) or a nested block of keys, quoted or plain scalars, `#` comments. Anything else is an error with
-/// its line, so a typo is shown instead of silently ignored. No dependency for a few lines of settings.
+/// The small part of YAML that `.github/sylvra.yml` uses — top-level keys with a value, a list (`- item` lines,
+/// indented or not, or `[a, b]`) or a nested block of keys, quoted or plain scalars, `#` comments. Multi-line
+/// strings, anchors and flow maps are not supported: anything else is an error with its line, so a typo is
+/// shown instead of silently ignored. No dependency for a few lines of settings.
 enum MiniYAML {
     indirect enum Node: Equatable {
         case scalar(String)
@@ -23,7 +24,9 @@ enum MiniYAML {
     }
 
     static func parse(_ text: String) throws -> [String: Node] {
-        let lines = text.components(separatedBy: .newlines).enumerated().compactMap { index, raw -> Line? in
+        // `\r\n` would count as two line breaks and shift the line numbers.
+        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let lines = normalized.components(separatedBy: "\n").enumerated().compactMap { index, raw -> Line? in
             let content = stripComment(raw)
             let trimmed = content.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty, trimmed != "---" else { return nil }
@@ -53,9 +56,12 @@ enum MiniYAML {
                 result[key] = try inline(rest, line: line.number)
             } else if index < lines.count, lines[index].indent > indent {
                 result[key] =
-                    lines[index].text.hasPrefix("-")
+                    isItem(lines[index].text)
                     ? .list(try items(lines, &index, indent: lines[index].indent))
                     : .map(try block(lines, &index, indent: lines[index].indent))
+            } else if index < lines.count, lines[index].indent == indent, isItem(lines[index].text) {
+                // `key:` with its `- item` lines not indented — common YAML too.
+                result[key] = .list(try items(lines, &index, indent: indent))
             } else {
                 result[key] = .list([])
             }
@@ -67,22 +73,44 @@ enum MiniYAML {
         var items: [String] = []
         while index < lines.count, lines[index].indent >= indent {
             let line = lines[index]
-            guard line.indent == indent, line.text.hasPrefix("-") else {
-                throw ParseError(line: line.number, message: "expected '- item'")
-            }
+            guard line.indent == indent else { throw ParseError(line: line.number, message: "expected '- item'") }
+            // The next key after a list that isn't indented.
+            guard isItem(line.text) else { break }
             items.append(unquote(String(line.text.dropFirst()).trimmingCharacters(in: .whitespaces)))
             index += 1
         }
         return items
     }
 
+    private static func isItem(_ text: String) -> Bool { text == "-" || text.hasPrefix("- ") }
+
     private static func inline(_ text: String, line: Int) throws -> Node {
         guard text.hasPrefix("[") else { return .scalar(unquote(text)) }
         guard text.hasSuffix("]") else { throw ParseError(line: line, message: "a list needs a closing ']'") }
         let inner = text.dropFirst().dropLast().trimmingCharacters(in: .whitespaces)
         guard !inner.isEmpty else { return .list([]) }
-        return .list(
-            inner.split(separator: ",").map { unquote($0.trimmingCharacters(in: .whitespaces)) })
+        return .list(splitOutsideQuotes(inner).map { unquote($0.trimmingCharacters(in: .whitespaces)) })
+    }
+
+    /// Splits at commas outside quotes: `"a, b", c` is two items.
+    private static func splitOutsideQuotes(_ text: String) -> [String] {
+        var parts: [String] = []
+        var current = ""
+        var quote: Character?
+        for character in text {
+            if let open = quote {
+                if character == open { quote = nil }
+            } else if character == "\"" || character == "'" {
+                quote = character
+            } else if character == "," {
+                parts.append(current)
+                current = ""
+                continue
+            }
+            current.append(character)
+        }
+        parts.append(current)
+        return parts
     }
 
     /// The colon ending the key, outside quotes and followed by a space or the end.

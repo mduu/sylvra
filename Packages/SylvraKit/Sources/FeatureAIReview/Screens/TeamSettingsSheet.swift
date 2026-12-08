@@ -103,7 +103,9 @@ struct TeamSettingsSheet: View {
                     Link("Documentation", destination: documentation)
                 }
                 Spacer()
+                // Closing can't stop a pull request on its way: wait for it.
                 Button(isOpened ? "Done" : "Cancel", action: close).keyboardShortcut(.cancelAction)
+                    .disabled(state == .opening)
                 if !isOpened {
                     Button("Open Pull Request") { open() }
                         .keyboardShortcut(.defaultAction)
@@ -170,9 +172,7 @@ struct TeamSettingsSheet: View {
             do {
                 state = .opened(try await creation.publisher.openPullRequest(repository: name, content: text))
             } catch TeamSettingsPublishError.exists(let url) {
-                state = .failed(
-                    String(localized: "\(name) already has \(TeamSettings.path)")
-                        + (url.map { ": \($0.absoluteString)" } ?? "."))
+                state = .failed(String(localized: "\(name) already has \(TeamSettings.path): \(url.absoluteString)"))
             } catch {
                 state = .failed(error.localizedDescription)
             }

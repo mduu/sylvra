@@ -72,7 +72,7 @@ struct LocalRoundTests {
         }
         #expect(focused.focus == ["Billing/**", "Auth/**"])
         #expect(
-            LocalReviewRunner.hints(focused, team: nil) == [
+            LocalReviewRunner.hints(focused) == [
                 "h",
                 "The author asks for extra care in these paths; review changes there with extra care: "
                     + "Billing/**, Auth/**",

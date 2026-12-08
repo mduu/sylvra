@@ -41,6 +41,15 @@ public struct TeamSettings: Hashable, Sendable, Codable {
 
     public init() {}
 
+    public enum Failure: Error, LocalizedError {
+        /// `ignore` leaves none of the changed files to review.
+        case everythingIgnored
+
+        public var errorDescription: String? {
+            String(localized: "Every changed file is ignored by \(TeamSettings.path): nothing to review.")
+        }
+    }
+
     /// The settings in `directory` (a checkout), or `nil` when the repository has none.
     public static func load(in directory: URL) -> TeamSettings? {
         guard let text = try? String(contentsOf: directory.appending(path: path), encoding: .utf8) else { return nil }
@@ -141,7 +150,8 @@ public struct TeamSettings: Hashable, Sendable, Codable {
     /// The review as the team wants it: ignored paths left out, the team's hints and language.
     public func apply(to input: inout ReviewEngine.Input) {
         input.files.removeAll { ignores($0.path) }
-        input.hints += reviewHints
+        // A hint the user gave too isn't asked twice.
+        input.hints += reviewHints.filter { !input.hints.contains($0) }
         input.settings = applied(to: input.settings)
     }
 

@@ -73,9 +73,9 @@ public struct LocalReviewRunner: Sendable {
             in: options.directory, base: options.base, committedOnly: options.committedOnly, runner: runner)
         let root = changes.root
         let setup = await setup(options, root: root, report: report)
-        let (team, settings) = (setup.team, setup.settings)
-        let files = ReviewableFiles.make(from: UnifiedDiffParser.parse(changes.diff))
-            .filter { team?.ignores($0.path) != true }
+        let team = setup.team
+        var input = reviewInput(options, changes, team: team)
+        let (files, settings) = (input.files, input.settings)
         guard !files.isEmpty else {
             return LocalReviewReport(
                 changes: changes, settings: settings, fileCount: 0, result: nil, failures: [], bar: setup.bar,
@@ -85,11 +85,7 @@ public struct LocalReviewRunner: Sendable {
             "Reviewing \(files.count) file(s) against \(changes.base) with "
                 + "\(settings.models.joined(separator: " + ")) (effort \(settings.effortSummary))"
                 + (options.hints.isEmpty ? "" : ", \(options.hints.count) hint(s)") + "…")
-        let context = await Task.detached { RepoContextDiscovery().documents(in: root) }.value
-        var input = ReviewEngine.Input(
-            files: files, title: options.title ?? Self.title(for: changes),
-            body: options.description ?? Self.body(for: changes), context: context, settings: settings,
-            workingDirectory: changes.root, hints: Self.hints(options, team: team))
+        input.context = await Task.detached { RepoContextDiscovery().documents(in: root) }.value
         // Kept for the next round: the files as reviewed now.
         let snapshot =
             options.round == nil ? [:] : await Self.contents(of: files.map(\.path), in: changes, runner: runner)
@@ -137,18 +133,30 @@ public struct LocalReviewRunner: Sendable {
     ) async -> Setup {
         let team = await Task.detached { TeamSettings.load(in: root) }.value
         for problem in team?.problems ?? [] { report("\(TeamSettings.path): \(problem)") }
-        var settings = options.settings(from: defaults())
-        if options.language == nil, let team { settings = team.applied(to: settings) }
         let personal = options.bar ?? bar()
         let applied = team?.bar(personal: personal) ?? personal
-        return Setup(team: team, settings: settings, bar: applied, isTeamBar: applied != personal)
+        return Setup(team: team, bar: applied, isTeamBar: applied != personal)
     }
 
     private struct Setup {
         let team: TeamSettings?
-        let settings: ReviewSettings
         let bar: ReadinessBar
         let isTeamBar: Bool
+    }
+
+    /// What to review and how: the changed files, the user's settings with the command line's, then the team's
+    /// settings applied the same way as in the app — the command line's language still wins.
+    @MainActor
+    private func reviewInput(
+        _ options: LocalReviewOptions, _ changes: LocalChanges, team: TeamSettings?
+    ) -> ReviewEngine.Input {
+        var input = ReviewEngine.Input(
+            files: ReviewableFiles.make(from: UnifiedDiffParser.parse(changes.diff)),
+            title: options.title ?? Self.title(for: changes), body: options.description ?? Self.body(for: changes),
+            settings: options.settings(from: defaults()), workingDirectory: changes.root, hints: Self.hints(options))
+        team?.apply(to: &input)
+        if let language = options.language { input.settings.agentLanguage = language }
+        return input
     }
 
     /// The round kept by the previous run (`--round`), with the agent's decisions (`--settle`); `nil` for the first.
@@ -214,9 +222,9 @@ public struct LocalReviewRunner: Sendable {
         return contents
     }
 
-    /// The command line's hints and paths to look at closely, then the team's.
-    static func hints(_ options: LocalReviewOptions, team: TeamSettings?) -> [String] {
-        options.hints + [TeamSettings.focusHint(options.focus)].compactMap { $0 } + (team?.reviewHints ?? [])
+    /// The command line's hints and the paths it asks to look at closely.
+    static func hints(_ options: LocalReviewOptions) -> [String] {
+        options.hints + [TeamSettings.focusHint(options.focus)].compactMap { $0 }
     }
 
     static func title(for changes: LocalChanges) -> String {

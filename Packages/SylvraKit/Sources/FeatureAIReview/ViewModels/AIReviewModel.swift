@@ -46,8 +46,9 @@ public final class AIReviewModel {
     public private(set) var runState: RunState = .idle
     public private(set) var runningPullRequest: PullRequestID?
     public private(set) var agentVersion: String?
-    /// Set when the checkout for repository context failed — the review then only sees the diff.
-    public internal(set) var workspaceWarning: String?
+    /// A warning shown with the review: the checkout for repository context failed (only the diff is reviewed),
+    /// or the team settings have problems.
+    public private(set) var workspaceWarning: String?
     private var runTask: Task<Void, Never>?
     public var selectedFindingID: UUID?
     public var tab: Tab = .findings
@@ -101,6 +102,8 @@ public final class AIReviewModel {
     }
     /// The pull request whose hints are being edited (the toolbar's AI review button presents the sheet).
     public var editingHintsFor: PullRequestID?
+    /// The repository's team settings on the branch the pull request goes into (wired by the app; `nil`: none).
+    public var teamSettings: @MainActor (PullRequestID) async -> TeamSettings? = { _ in nil }
     private let cache: JSONCache?
     private static let logger = SylvraLog.logger("ai-review")
 
@@ -221,11 +224,13 @@ public final class AIReviewModel {
             preparation = String(localized: "Reading the project's guidelines…")
             let root = directory
             let context = await Task.detached { root.map { RepoContextDiscovery().documents(in: $0) } ?? [] }.value
-            let team = await teamSettings(in: root)
+            let team = await loadTeamSettings(for: id)
             var input = ReviewEngine.Input(
                 files: reviewable, title: title, body: body, context: context, settings: settings(for: id),
                 workingDirectory: directory, hints: hints(for: id))
             team?.apply(to: &input)
+            // Nothing left to review: no run that would look like a clean result.
+            guard !input.files.isEmpty || reviewable.isEmpty else { throw TeamSettings.Failure.everythingIgnored }
             input.previousRound = await previousRound(id, previous, head: headSHA)
             preparation = nil
             let result = await engine.run(input) { [weak self] update in
@@ -369,9 +374,10 @@ extension AIReviewModel {
 }
 
 extension AIReviewModel {
-    /// The checkout's team settings (`.github/sylvra.yml`); what couldn't be read is shown with the review.
-    func teamSettings(in directory: URL?) async -> TeamSettings? {
-        let team = await Task.detached { directory.flatMap(TeamSettings.load(in:)) }.value
+    /// The team settings of the branch the pull request goes into; what couldn't be read is shown with the
+    /// review.
+    func loadTeamSettings(for id: PullRequestID) async -> TeamSettings? {
+        let team = await teamSettings(id)
         if let problems = team?.problems, !problems.isEmpty, workspaceWarning == nil {
             workspaceWarning = String(
                 localized: "\(TeamSettings.path) has problems: \(problems.joined(separator: "; "))")

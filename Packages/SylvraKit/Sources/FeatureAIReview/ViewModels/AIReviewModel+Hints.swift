@@ -10,9 +10,14 @@ extension AIReviewModel {
         hintsByPullRequest[id.description] ?? []
     }
 
-    /// Saves the hints (one per entry; empty ones dropped). No hints: the pull request is reviewed as usual.
+    /// Saves the hints (one per entry; empty and repeated ones dropped). No hints: the pull request is reviewed
+    /// as usual.
     public func setHints(_ hints: [String], for id: PullRequestID) {
-        let cleaned = hints.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        var cleaned: [String] = []
+        for hint in hints.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+        where !hint.isEmpty && !cleaned.contains(hint) {
+            cleaned.append(hint)
+        }
         hintsByPullRequest[id.description] = cleaned.isEmpty ? nil : cleaned
     }
 

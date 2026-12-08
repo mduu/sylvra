@@ -19,7 +19,7 @@ struct ReviewHintsLine: View {
                     Label("Your hints", systemImage: "text.bubble")
                         .aiFont(.caption2, weight: .semibold)
                         .foregroundStyle(.secondary)
-                    ForEach(hints, id: \.self) { hint in
+                    ForEach(Array(hints.enumerated()), id: \.offset) { _, hint in
                         Text(hint).aiFont(.caption).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -34,27 +34,37 @@ struct ReviewHintsLine: View {
     }
 }
 
-/// What the reviewers say about each hint (pure): the hint in the user's accent, the answers as AI output.
+/// What the reviewers say about each hint (pure): the user's own hints in their accent, the team's (from
+/// `.github/sylvra.yml`) apart, the answers as AI output.
 struct HintAnswersView: View {
     let answers: [HintAnswer]
+    /// The hints the user gave; the others came from the team settings.
+    let ownHints: [String]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Your hints", systemImage: "text.bubble")
+            section("Your hints", answers.filter { ownHints.contains($0.hint) }, isOwn: true)
+            section("Team hints", answers.filter { !ownHints.contains($0.hint) }, isOwn: false)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AIAccent.cardBackground, in: RoundedRectangle(cornerRadius: 10))
+        .aiOutline(cornerRadius: 10)
+    }
+
+    @ViewBuilder
+    private func section(_ title: LocalizedStringKey, _ answers: [HintAnswer], isOwn: Bool) -> some View {
+        if !answers.isEmpty {
+            Label(title, systemImage: isOwn ? "text.bubble" : "person.3")
                 .aiFont(.caption, weight: .semibold)
                 .foregroundStyle(.secondary)
-            ForEach(answers, id: \.hint) { answer in
+            ForEach(Array(answers.enumerated()), id: \.offset) { _, answer in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(answer.hint)
-                        .aiFont(.callout, weight: .semibold)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(UserAccent.bubbleBackground, in: RoundedRectangle(cornerRadius: 6))
-                        .userOutline(cornerRadius: 6)
+                    hint(answer.hint, isOwn: isOwn)
                     if answer.answers.isEmpty {
                         Text("No reviewer answered this hint.").aiFont(.caption).foregroundStyle(.secondary)
                     }
-                    ForEach(answer.answers, id: \.self) { reply in
+                    ForEach(Array(answer.answers.enumerated()), id: \.offset) { _, reply in
                         VStack(alignment: .leading, spacing: 2) {
                             if answer.answers.count > 1 {
                                 Text(reply.model.capitalized).aiFont(.caption2, weight: .semibold)
@@ -67,10 +77,22 @@ struct HintAnswersView: View {
                 }
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AIAccent.cardBackground, in: RoundedRectangle(cornerRadius: 10))
-        .aiOutline(cornerRadius: 10)
+    }
+
+    /// The user's hint in their accent; the team's plain.
+    @ViewBuilder
+    private func hint(_ text: String, isOwn: Bool) -> some View {
+        let label = Text(text)
+            .aiFont(.callout, weight: .semibold)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+        if isOwn {
+            label
+                .background(UserAccent.bubbleBackground, in: RoundedRectangle(cornerRadius: 6))
+                .userOutline(cornerRadius: 6)
+        } else {
+            label.background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+        }
     }
 }
 
@@ -141,14 +163,20 @@ struct ReviewHintsSheet: View {
     VStack(alignment: .leading, spacing: 16) {
         ReviewHintsLine(hints: []) {}
         ReviewHintsLine(hints: ["Could this be done with fewer changed files?", "Is the cache thread-safe?"]) {}
-        HintAnswersView(answers: [
-            HintAnswer(
-                hint: "Could this be done with fewer changed files?",
-                answers: [
-                    .init(model: "opus", text: "Yes: the three adapters could share one mapper; 4 files instead of 9."),
-                    .init(model: "fable", text: "Mostly: the migration and the API change belong together."),
-                ])
-        ])
+        HintAnswersView(
+            answers: [
+                HintAnswer(
+                    hint: "Could this be done with fewer changed files?",
+                    answers: [
+                        .init(
+                            model: "opus", text: "Yes: the three adapters could share one mapper; 4 files instead of 9."
+                        ),
+                        .init(model: "fable", text: "Mostly: the migration and the API change belong together."),
+                    ]),
+                HintAnswer(
+                    hint: "Check that every new endpoint has an authorization test",
+                    answers: [.init(model: "opus", text: "Both new endpoints have one.")]),
+            ], ownHints: ["Could this be done with fewer changed files?"])
     }
     .padding()
     .frame(width: 360)

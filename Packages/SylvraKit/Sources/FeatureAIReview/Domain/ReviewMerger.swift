@@ -228,7 +228,7 @@ public enum ReviewMerger {
     /// Word stems: words longer than three letters, cut to five letters, so "rounding" / "rounded" and
     /// "Rundung" / "Rundungen" match.
     static func stems(_ text: String) -> Set<Substring> {
-        // Accents folded: "Gebühr" and "Gebuehr" or a missing accent don't make two points.
+        // Accents folded: "Gebühr" and "Gebuhr" (a missing accent) don't make two points.
         let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         return Set(folded.split(whereSeparator: { !$0.isLetter }).filter { $0.count > 3 }.map { $0.prefix(5) })
     }
