@@ -295,12 +295,6 @@ public final class AIReviewModel {
 
     // MARK: Findings
 
-    /// The findings still to do (neither done nor dismissed), without the late small finds shown collapsed.
-    public func visibleFindings(for id: PullRequestID?) -> [ReviewFinding] {
-        guard let id else { return [] }
-        return (results[id]?.findings ?? []).filter { findingStatuses[$0.id] == nil && !$0.isLateSmallFind }
-    }
-
     /// Selects the next / previous finding (`J` / `K`) and returns it.
     @discardableResult
     public func selectFinding(offset: Int, for id: PullRequestID?) -> ReviewFinding? {
@@ -357,5 +351,15 @@ extension AIReviewModel {
         selectedFindingID = nil
         tab = .patterns
         findingRequest = UUID()
+    }
+}
+
+extension AIReviewModel {
+    /// The findings still to do (neither done nor dismissed), without the late small finds shown collapsed.
+    public func visibleFindings(for id: PullRequestID?) -> [ReviewFinding] {
+        guard let id else { return [] }
+        // Sorted again: reviews from before important minors were listed after the majors.
+        return (results[id]?.findings ?? []).filter { findingStatuses[$0.id] == nil && !$0.isLateSmallFind }
+            .sorted(by: ReviewFinding.listOrder)
     }
 }

@@ -48,10 +48,25 @@ public enum ReadinessBar: String, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// A finding below the blocking severities that blocks anyway, by its impact and likelihood (never for the
+    /// lenient and standard bars).
+    func weighsTooMuch(_ finding: ReviewFinding) -> Bool {
+        switch self {
+        case .lenient, .standard: false
+        case .strict: finding.isImportantByRisk
+        case .veryStrict: finding.isNotableByRisk
+        }
+    }
+
     /// What the bar asks for, in one line.
     public var requirements: String {
         let severities = blockingSeverities.map(\.rawValue).joined(separator: ", ")
-        return "Overall \(minimumOverall.label) or better, slop \(slopRequirement), no open \(severities) findings"
+        let base = "Overall \(minimumOverall.label) or better, slop \(slopRequirement), no open \(severities) findings"
+        switch self {
+        case .lenient, .standard: return base
+        case .strict: return base + ", nor minor ones with high impact"
+        case .veryStrict: return base + ", nor nits with medium or high impact"
+        }
     }
 
     /// `none`, or `some or less`.
@@ -86,6 +101,13 @@ public struct PostReadiness: Equatable, Sendable {
         for severity in bar.blockingSeverities {
             let count = open.filter { $0.severity == severity }.count
             if count > 0 { gaps.append("\(count) \(severity.rawValue) finding\(count == 1 ? "" : "s")") }
+        }
+        // Small by severity, but weighty by impact and likelihood.
+        for severity in [FindingSeverity.minor, .nit] where !bar.blockingSeverities.contains(severity) {
+            let count = open.filter { $0.severity == severity && bar.weighsTooMuch($0) }.count
+            if count > 0 {
+                gaps.append("\(count) \(severity.rawValue) finding\(count == 1 ? "" : "s") with high impact")
+            }
         }
         if result.isIncomplete == true { gaps.append("some agents failed: parts weren't reviewed") }
         self.gaps = gaps

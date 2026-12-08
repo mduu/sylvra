@@ -69,9 +69,9 @@ public enum LocalReviewOutput {
         report.result.flatMap { AIReviewRatingComment.markdown($0, models: report.settings.models) }
     }
 
-    /// Most severe first, then by file and line.
+    /// Most important first (important minors right after the majors), then by file and line.
     static func sorted(_ findings: [ReviewFinding]) -> [ReviewFinding] {
-        findings.sorted { ($0.severity, $0.path, $0.startLine) < ($1.severity, $1.path, $1.startLine) }
+        findings.sorted(by: ReviewFinding.listOrder)
     }
 
     public static func json(_ report: LocalReviewReport) throws -> String {

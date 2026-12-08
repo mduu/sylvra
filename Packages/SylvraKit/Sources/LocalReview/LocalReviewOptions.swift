@@ -222,7 +222,8 @@ public enum LocalReviewCommand: Equatable, Sendable {
 
         READY TO POST
           The result says whether the change meets the bar for posting its rating (default: Sylvra's setting,
-          strict: overall good or better, slop none, no open critical or major findings). Below it, keep working.
+          strict: overall good or better, slop none, no open critical or major findings, nor minor ones with high
+          impact). Below it, keep working.
           --bar <level>               lenient, standard, strict or very-strict
           --require-ready             Exit with 3 when the change is below the bar
 

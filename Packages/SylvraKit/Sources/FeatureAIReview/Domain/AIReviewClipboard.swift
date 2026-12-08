@@ -126,7 +126,9 @@ public enum AIReviewClipboard {
         let range =
             finding.startLine == finding.endLine
             ? "line \(finding.startLine)" : "lines \(finding.startLine)–\(finding.endLine)"
-        var facts = ["Severity: \(finding.severity.rawValue)"]
+        var facts = [
+            "Severity: \(finding.severity.rawValue)" + (finding.isImportantMinor ? " (important by its impact)" : "")
+        ]
         if !finding.category.isEmpty { facts.append("Category: \(finding.category)") }
         if let impact = finding.impact { facts.append("Impact: \(impact.rawValue)") }
         if let likelihood = finding.likelihood { facts.append("Likelihood: \(likelihood.rawValue)") }

@@ -41,7 +41,9 @@ struct PostReadinessTests {
         #expect(!PostReadiness(result(.good), bar: .veryStrict).isReady)
         #expect(PostReadiness(result(.excellent, findings: [.nit]), bar: .veryStrict).isReady)
         #expect(
-            ReadinessBar.strict.requirements == "Overall good or better, slop none, no open critical, major findings")
+            ReadinessBar.strict.requirements
+                == "Overall good or better, slop none, no open critical, major findings, nor minor ones with high impact"
+        )
     }
 
     @Test func settledFindingsDontCount() {
@@ -55,5 +57,31 @@ struct PostReadinessTests {
         #expect(ReadinessBar.saved(in: defaults) == .strict)
         defaults.set("very-strict", forKey: ReadinessBar.key)
         #expect(ReadinessBar.saved(in: defaults) == .veryStrict)
+    }
+
+    private func minor(_ impact: RiskLevel?, _ likelihood: RiskLevel?, title: String = "t") -> ReviewFinding {
+        ReviewFinding(
+            path: "a.swift", startLine: 1, endLine: 1, severity: .minor, category: "bug", title: title,
+            rationale: "r", impact: impact, likelihood: likelihood)
+    }
+
+    @Test func aMinorWithHighImpactCountsForTheStrictBar() {
+        #expect(minor(.high, .medium).isImportantMinor)
+        #expect(minor(.medium, .high).isImportantMinor)
+        #expect(!minor(.high, .low).isImportantMinor)
+        #expect(!minor(.medium, .medium).isImportantMinor)
+        #expect(!minor(nil, nil).isImportantMinor)
+        var result = result(.good)
+        result.findings = [minor(.high, .high), minor(.medium, .medium)]
+        #expect(PostReadiness(result, bar: .strict).gaps == ["1 minor finding with high impact"])
+        #expect(PostReadiness(result, bar: .standard).isReady)
+    }
+
+    @Test func importantMinorsAreListedRightAfterTheMajors() {
+        let major = ReviewFinding(
+            path: "z.swift", startLine: 1, endLine: 1, severity: .major, category: "bug", title: "major",
+            rationale: "r")
+        let findings = [minor(.low, .low, title: "plain"), minor(.high, .high, title: "important"), major]
+        #expect(findings.sorted(by: ReviewFinding.listOrder).map(\.title) == ["major", "important", "plain"])
     }
 }

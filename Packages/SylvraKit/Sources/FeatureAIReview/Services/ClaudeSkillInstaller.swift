@@ -194,7 +194,8 @@ public struct ClaudeSkillInstaller: Sendable {
         1. The other reasons for the overall rating and the risk, if the table's *Why* doesn't cover them, and \
         the signs of unreviewed code with their places (if any). Then what the reviewers say about each hint \
         (section *Reviewer hints*, if you passed any), then the findings, most severe first — short, with a \
-        severity emoji (🔴 critical, 🟠 major, 🟡 minor, ⚪ nit).
+        severity emoji (🔴 critical, 🟠 major, 🟡 minor, ⚪ nit); a minor marked *important by its impact* \
+        comes right after the majors with ⚠️ — it counts for the bar like a major.
         2. The findings are suggestions from AI reviewers. Check each one against the code before you act on it, \
         and say which you agree with and which not, and why.
         3. Don't change code because of the review unless the user asks. When asked to fix, fix only the findings \
@@ -204,7 +205,7 @@ public struct ClaudeSkillInstaller: Sendable {
 
         The user posts the rating for the human reviewers only once the change is good enough: the section \
         *Ready to post* of the result says whether it meets their bar (set in Sylvra; strict: overall good or \
-        better, slop none, no open critical or major findings).
+        better, slop none, no open critical or major findings, nor minor ones with high impact).
 
         **⛔ Not yet**: don't offer to post. Say in one line what keeps the change below the bar, then offer to \
         work on exactly that: the verified findings that block it and the signs of slop. Ask before changing \

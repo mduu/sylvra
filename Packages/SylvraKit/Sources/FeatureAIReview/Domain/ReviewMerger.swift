@@ -60,7 +60,7 @@ public enum ReviewMerger {
                         rationale: raw.rationale ?? ""))
             }
         }
-        findings.sort { ($0.severity, $0.path, $0.startLine) < ($1.severity, $1.path, $1.startLine) }
+        findings.sort(by: ReviewFinding.listOrder)
         var result = ReviewResult(
             summary: summaries.filter { !$0.isEmpty }.joined(separator: "\n\n"), findings: findings, patterns: patterns,
             history: Array(Set(history)).sorted(), readingOrder: readingOrder,

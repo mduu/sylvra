@@ -12,7 +12,8 @@ extension ClaudeSkillInstaller {
         ---
         name: \(fixSkillName)
         description: Work on the current branch's changes until Sylvra's AI review is satisfied — review, fix \
-        the verified critical and major findings, the signs of slop and needless comments, review again — up to \
+        the verified critical and major findings (and minors with high impact), the signs of slop and needless \
+        comments, review again — up to \
         3 rounds by default. Use when the user asks to fix Sylvra's findings automatically, to loop Sylvra \
         reviews and fixes, or to get the branch ready for review.
         ---
@@ -20,7 +21,8 @@ extension ClaudeSkillInstaller {
         # Sylvra fix loop
 
         The user asked you to work on their change until Sylvra's review meets their bar (*Ready to post*, set in \
-        Sylvra; strict: overall good or better, slop none, no open critical or major findings). This is their \
+        Sylvra; strict: overall good or better, slop none, no open critical or major findings, nor minor ones \
+        with high impact). This is their \
         go-ahead to change code for the findings below — unlike the `sylvra-review` skill, don't ask before each \
         fix. Never commit, push, stash or post anything: the changes stay in the working copy for the user to \
         look at. Change only what the work list below asks for; no refactoring beyond it, no follow-ups.
@@ -56,15 +58,16 @@ extension ClaudeSkillInstaller {
         **2. Done?** If the section *Ready to post* says ✅, stop and report (below).
 
         **3. Work list** — check each point against the code first; reviewers can be wrong:
-        - every **critical** and **major** finding: fix it if it holds; otherwise decide against it, with a \
-        one-sentence reason;
+        - every **critical** and **major** finding, and every **minor marked important by its impact** (*Severity: \
+        minor (important by its impact)*: high impact at medium or high likelihood, or medium impact at high \
+        likelihood): fix it if it holds; otherwise decide against it, with a one-sentence reason;
         - every **sign of slop** (section *Signs of unreviewed code*);
         - **comments**, in the lines this change adds or modifies, whether or not a reviewer named them: remove \
         comments that restate the code, outdated or wrong ones, doc comments longer than what they explain, \
         leftover TODO and debug notes. Keep comments that say why (a non-obvious decision, a constraint, a \
         workaround) and those the repository's conventions ask for (read its AGENTS.md or CLAUDE.md first, \
         e.g. doc comments on public API);
-        - **minor** findings only when the user asked for them.
+        - the other **minor** findings only when the user asked for them.
 
         **4. Fix and check.** Make the fixes, then run the repository's checks (build, tests, lint — what its \
         AGENTS.md, CLAUDE.md or README say). A check that fails because of your fixes must pass before the next \

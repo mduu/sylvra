@@ -16,6 +16,7 @@ struct FindingRowView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Circle().fill(finding.severity.color).frame(width: 8, height: 8)
                 Text(finding.title).aiFont(.callout, weight: .semibold).fixedSize(horizontal: false, vertical: true)
+                if finding.isImportantMinor { ImportantMinorBadge(finding: finding) }
                 Spacer(minLength: 4)
                 CopyButton("Copy for an agent") { AIReviewClipboard.finding(finding, pullRequest: pullRequest) }
                 if let dismiss {
@@ -78,6 +79,7 @@ public struct FindingDetailView: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(finding.severity.color.opacity(0.15), in: Capsule())
+                if finding.isImportantMinor { ImportantMinorBadge(finding: finding) }
                 Text(finding.title).aiFont(.callout, weight: .semibold)
                 Spacer(minLength: 4)
                 CopyButton("Copy for an agent") { AIReviewClipboard.finding(finding, pullRequest: pullRequest) }
@@ -286,6 +288,32 @@ struct AgentProgressRowView: View {
     }
 }
 
+/// Marks a minor that weighs more by its impact and likelihood (pure): listed after the majors, it counts for
+/// the bar of the strict review.
+struct ImportantMinorBadge: View {
+    let finding: ReviewFinding
+
+    var body: some View {
+        Label("High impact", systemImage: "exclamationmark.triangle.fill")
+            .labelStyle(.titleAndIcon)
+            .aiFont(.caption2, weight: .semibold)
+            .foregroundStyle(SylvraColor.statusWarning)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(SylvraColor.statusWarning.opacity(0.14), in: Capsule())
+            .fixedSize()
+            .help(help)
+    }
+
+    private var help: String {
+        let impact = finding.impact?.title ?? "–"
+        let likelihood = finding.likelihood?.title ?? "–"
+        return String(
+            localized:
+                "Minor by its severity, but impact \(impact) at likelihood \(likelihood): listed after the majors")
+    }
+}
+
 extension FindingSeverity {
     var color: Color {
         switch self {
@@ -313,4 +341,12 @@ extension PatternFinding.Verdict {
         case .introduced: SylvraColor.brandPrimary
         }
     }
+}
+
+#Preview("Important minor") {
+    let finding = ReviewFinding(
+        path: "Billing/Invoice.swift", startLine: 42, endLine: 44, severity: .minor, category: "bug",
+        title: "Rounding drops a cent on long invoices", rationale: "r", impact: .high, likelihood: .medium,
+        sources: [AgentSource(provider: "Claude Code", model: "opus", effort: "high")])
+    FindingRowView(finding: finding, isSelected: false).padding().frame(width: 380)
 }
