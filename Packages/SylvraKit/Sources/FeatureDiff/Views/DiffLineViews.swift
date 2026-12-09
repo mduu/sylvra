@@ -183,6 +183,8 @@ struct HunkHeaderView: View {
     var isExpanding = false
     /// Reveals more lines above (`nil`: all of them).
     var expand: ((Int?) -> Void)?
+    /// The hunk is noise, shown all the same: say so (and why it is shown when a finding lies in it).
+    var noise: NoiseFold?
 
     static let step = 20
 
@@ -222,6 +224,15 @@ struct HunkHeaderView: View {
                 Text(verbatim: "lines \(hunk.newStart)–\(hunk.newStart + max(hunk.newCount - 1, 0))")
                     .font(.system(size: 10.5).monospacedDigit())
                     .foregroundStyle(.secondary)
+                if let noise {
+                    RoleTag(role: .noise, reason: noise.reason)
+                    if noise.hasFinding {
+                        Label("A finding lies in it", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(SylvraColor.statusWarning)
+                            .help("Classified as noise, but the AI review found something here: shown on purpose")
+                    }
+                }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 3)

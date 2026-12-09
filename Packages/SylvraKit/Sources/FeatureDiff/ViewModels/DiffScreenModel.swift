@@ -17,7 +17,9 @@ public final class DiffScreenModel {
         case idle, loading, loaded, failed(String)
     }
 
-    public private(set) var diff: PullRequestDiff?
+    public private(set) var diff: PullRequestDiff? {
+        didSet { rolesGeneration += 1 }
+    }
     public private(set) var loadState: LoadState = .idle
     /// Side by side or inline, remembered per pull request (see `DiffLayoutMemory`); pull requests without
     /// a choice start with the last one made.
@@ -52,7 +54,7 @@ public final class DiffScreenModel {
     public var lineHighlights: [LineHighlight] = [] {
         didSet { highlightIndex = Dictionary(grouping: lineHighlights, by: \.path) }
     }
-    private var highlightIndex: [String: [LineHighlight]] = [:]
+    var highlightIndex: [String: [LineHighlight]] = [:]
     /// Called with a finding ID when the reviewer clicks its highlight in the diff (set by the app).
     @ObservationIgnored public var selectFinding: ((String) -> Void)?
     /// Last error of a background action (viewed sync, full-file loading), shown as a banner.
@@ -73,6 +75,7 @@ public final class DiffScreenModel {
         self.pollInterval = pollInterval
         self.defaults = defaults
         layout = defaults?.string(forKey: Self.layoutKey).flatMap(Layout.init(rawValue:)) ?? .sideBySide
+        focus = defaults?.string(forKey: Self.focusKey).flatMap(DiffFocus.init(rawValue:)) ?? .withoutNoise
     }
 
     public var files: [FileDiff] {
@@ -87,7 +90,9 @@ public final class DiffScreenModel {
     /// The commit shown on its own; `nil` shows all changes of the PR.
     public internal(set) var selectedCommit: Commit?
     /// Files changed by `selectedCommit`.
-    public internal(set) var commitFiles: [FileDiff]?
+    public internal(set) var commitFiles: [FileDiff]? {
+        didSet { rolesGeneration += 1 }
+    }
     public internal(set) var isLoadingCommit = false
 
     // MARK: - Since last review / new pushes
@@ -95,7 +100,9 @@ public final class DiffScreenModel {
     /// Head and last reviewed commit, refreshed when loading and while polling.
     public internal(set) var progress: ReviewProgress?
     /// Files changed between the last reviewed commit and head (scope `.sinceLastReview`).
-    public internal(set) var sinceReviewFiles: [FileDiff]?
+    public internal(set) var sinceReviewFiles: [FileDiff]? {
+        didSet { rolesGeneration += 1 }
+    }
     /// Files of the changes since the last review left out because only a rebase changed them
     /// (see `SinceReviewFilter`).
     public internal(set) var sinceReviewHiddenFiles = 0
@@ -115,19 +122,36 @@ public final class DiffScreenModel {
         return (index + 1, readingOrder[index])
     }
 
-    /// Files ordered for reviewing: AI reading order (if any and enabled), the rest, noise last.
+    // MARK: - Focus
+
+    /// Which roles the diff shows; the others fold to a line each. Remembered per user.
+    public var focus: DiffFocus = .withoutNoise {
+        didSet { if focus != oldValue { defaults?.set(focus.rawValue, forKey: Self.focusKey) } }
+    }
+    /// The AI review's roles and summary (set by the app from the review result).
+    public var aiFocus: ChangeFocus? {
+        didSet { if aiFocus != oldValue { rolesGeneration += 1 } }
+    }
+    /// Noise hunks the reviewer unfolded (`NoiseFold.key`).
+    public internal(set) var revealedNoise: Set<String> = []
+    /// Roles of the current files; rebuilt when the files or the AI's roles change (`rolesGeneration`).
+    @ObservationIgnored var roleCache: (key: String, roles: [String: FileRole])?
+    @ObservationIgnored var rolesGeneration = 0
+
+    /// Files ordered for reviewing: core, supporting, noise; each in the AI reading order (if any and enabled).
     public var orderedFiles: [FileDiff] {
-        var relevant = files.filter { !$0.kind.isNoise }
-        if usesReadingOrder, !readingOrder.isEmpty {
-            let rank = Dictionary(
-                readingOrder.enumerated().map { ($1.path, $0) }, uniquingKeysWith: { first, _ in first })
-            let original = Dictionary(
-                relevant.enumerated().map { ($1.path, $0) }, uniquingKeysWith: { first, _ in first })
-            relevant.sort {
-                (rank[$0.path] ?? Int.max, original[$0.path] ?? 0) < (rank[$1.path] ?? Int.max, original[$1.path] ?? 0)
-            }
+        let roles = roles
+        let rank =
+            usesReadingOrder
+            ? Dictionary(readingOrder.enumerated().map { ($1.path, $0) }, uniquingKeysWith: { first, _ in first })
+            : [:]
+        let original = Dictionary(files.enumerated().map { ($1.path, $0) }, uniquingKeysWith: { first, _ in first })
+        let role: (FileDiff) -> ChangeRole = { roles[$0.path]?.role ?? .core }
+        return files.sorted { lhs, rhs in
+            if role(lhs) != role(rhs) { return role(lhs) < role(rhs) }
+            return (rank[lhs.path] ?? Int.max, original[lhs.path] ?? 0)
+                < (rank[rhs.path] ?? Int.max, original[rhs.path] ?? 0)
         }
-        return relevant + files.filter(\.kind.isNoise)
     }
 
     public var viewedCount: Int { files.count { isViewed($0.path) } }
@@ -140,7 +164,8 @@ public final class DiffScreenModel {
         // A file shown in full is shown on its own: the reviewer chose it.
         if isShowingSingleFile { return false }
         if collapsedPaths.contains(file.path) { return true }
-        return (isViewed(file.path) || file.kind.isNoise || file.isBinary) && !expandedPaths.contains(file.path)
+        let isFolded = isViewed(file.path) || file.kind.isNoise || file.isBinary || isOutOfFocus(file)
+        return isFolded && !expandedPaths.contains(file.path)
     }
 
     /// Moves the selection to the next / previous file in review order (`]` / `[`).
@@ -172,6 +197,7 @@ public final class DiffScreenModel {
         var target = line
         if let file = files.first(where: { $0.path == path }) {
             if isCollapsed(file) { toggleExpanded(path) }
+            revealNoise(path: path, line: line)
             target = Self.nearestShownLine(to: line, in: hunks(for: file)) ?? line
         }
         selectedPath = path
@@ -213,17 +239,17 @@ public final class DiffScreenModel {
     /// request a change).
     public internal(set) var headerRequest: (path: String, id: UUID)?
 
-    /// Changed files as a folder tree (noise last).
+    /// Changed files as a folder tree, in a group per role (core, supporting, noise); a plain tree when every
+    /// file is core.
     public var fileTree: [FileTreeNode] {
-        let tree = FileTreeNode.build(files.filter { !$0.kind.isNoise })
-        let noise = files.filter(\.kind.isNoise)
-        return noise.isEmpty
-            ? tree
-            : tree + [
-                FileTreeNode(
-                    path: "#noise", name: String(localized: "Generated & lockfiles"),
-                    file: nil, children: FileTreeNode.build(noise))
-            ]
+        let roles = roles
+        let byRole = Dictionary(grouping: files) { roles[$0.path]?.role ?? .core }
+        guard byRole.keys.contains(where: { $0 != .core }) else { return FileTreeNode.build(files) }
+        return ChangeRole.allCases.compactMap { role in
+            guard let files = byRole[role], !files.isEmpty else { return nil }
+            return FileTreeNode(
+                path: Self.roleGroup(role), name: role.title, file: nil, children: FileTreeNode.build(files))
+        }
     }
 
     /// The chevron on a file header: opens a collapsed file, collapses an open one.
@@ -352,6 +378,7 @@ extension DiffScreenModel {
         sinceReviewFiles = nil
         sinceReviewHiddenFiles = 0
         revealedContext = [:]
+        revealedNoise = []
         headLines = [:]
         selectedCommit = nil
         commitFiles = nil

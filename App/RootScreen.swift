@@ -42,7 +42,7 @@ struct RootScreen: View {
     @State var isInboxFloating = false
     /// Compact layout: the pull request column lists the inbox instead of the pull request.
     @State var isInboxListed = false
-    /// Screenshots: `--hint` / `--edit-hints` were applied to the first selected pull request.
+    /// Screenshots: `--hint` / `--edit-hints` / `--open-visuals` were applied to the first selected pull request.
     @State private var hintsApplied = false
 
     /// The layout in effect (automatic resolves by window width).
@@ -92,6 +92,9 @@ struct RootScreen: View {
                     hintsApplied = true
                     if let hint = environment.initialHint { environment.aiReview.setHints([hint], for: selection.id) }
                     if environment.editsHints { environment.aiReview.editHints(for: selection.id) }
+                    if let page = environment.opensVisuals {
+                        environment.aiReview.openVisuals(for: selection.id, page: page)
+                    }
                 }
                 guard environment.autoRunsAIReview else { return }
                 await environment.aiReview.run(selection.id, title: selection.title, body: "")
@@ -172,6 +175,11 @@ struct RootScreen: View {
 
     var aiReadingOrder: [ReadingStep] {
         selection.flatMap { environment.aiReview.results[$0.id]?.readingOrder } ?? []
+    }
+
+    /// The AI review's view of what the pull request is about, for the diff's focus.
+    var aiFocus: ChangeFocus? {
+        selection.flatMap { environment.aiReview.results[$0.id]?.focus }
     }
 
 }

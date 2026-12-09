@@ -130,16 +130,8 @@ public struct DiffScreen<LineAccessory: View>: View {
                                         .transition(.opacity.combined(with: .move(edge: .top)))
                                 }
                             } header: {
-                                DiffFileHeaderView(
-                                    file: file,
-                                    isViewed: model.isViewed(file.path),
-                                    isCollapsed: model.isCollapsed(file),
-                                    toggleCollapsed: { withAnimation(.snappy) { model.toggleExpanded(file.path) } },
-                                    toggleViewed: { Task { await model.markViewedAndContinue(file.path) } },
-                                    select: { withAnimation(.snappy) { model.selectInNavigator(file.path) } },
-                                    readingStep: model.readingStep(for: file.path)
-                                )
-                                .id(file.path)
+                                fileHeader(file)
+                                    .id(file.path)
                             }
                         }
                     }
@@ -149,6 +141,8 @@ public struct DiffScreen<LineAccessory: View>: View {
                     // the previous mode (and animations between modes) left files rendered in a mix of modes.
                     .id(renderMode)
                     .animation(.snappy, value: model.revealedContext)
+                    .animation(.snappy, value: model.focus)
+                    .animation(.snappy, value: model.revealedNoise)
                     .coordinateSpace(.named(DiffTextSelectionController.coordinateSpace))
                     // One hover handler for all rows (see `DiffTextSelectionController.hover(at:)`).
                     .onContinuousHover(
@@ -309,6 +303,21 @@ extension DiffScreen {
 
     private var isCommitMode: Bool { model.selectedCommit != nil }
 
+    /// A file's sticky header, with its role and whether the focus folds it.
+    fileprivate func fileHeader(_ file: FileDiff) -> some View {
+        DiffFileHeaderView(
+            file: file,
+            isViewed: model.isViewed(file.path),
+            isCollapsed: model.isCollapsed(file),
+            toggleCollapsed: { withAnimation(.snappy) { model.toggleExpanded(file.path) } },
+            toggleViewed: { Task { await model.markViewedAndContinue(file.path) } },
+            select: { withAnimation(.snappy) { model.selectInNavigator(file.path) } },
+            readingStep: model.readingStep(for: file.path),
+            role: model.role(of: file),
+            isOutOfFocus: model.isOutOfFocus(file)
+        )
+    }
+
     /// Everything that changes what a row shows for the same line.
     private var renderMode: String {
         "\(model.layout)|\(model.scope)|\(model.selectedCommit?.sha ?? "")"
@@ -325,9 +334,10 @@ extension DiffScreen {
         let expand: ((Int, Int?) -> Void)? =
             commitMode ? nil : { hunk, count in Task { await model.expandContext(file, hunk: hunk, by: count) } }
         let hidden: [Int] = model.scope == .fullFile || commitMode ? [] : model.hiddenAbove(file)
+        let hunks = model.hunks(for: file)
         return DiffFileBodyView(
             path: file.path,
-            hunks: model.hunks(for: file),
+            hunks: hunks,
             layout: model.layout,
             accessory: { (location: CodeLocation) -> LineAccessory? in
                 commitMode ? nil : lineAccessory(location)
@@ -336,7 +346,12 @@ extension DiffScreen {
             onComment: comment,
             hiddenAbove: hidden,
             expand: expand,
-            isExpanding: model.expandingPaths.contains(file.path)
+            isExpanding: model.expandingPaths.contains(file.path),
+            noise: model.noiseFolds(for: file, hunks: hunks),
+            revealNoise: { index in
+                guard hunks.indices.contains(index) else { return }
+                withAnimation(.snappy) { model.revealNoise(path: file.path, hunk: hunks[index]) }
+            }
         )
     }
 }

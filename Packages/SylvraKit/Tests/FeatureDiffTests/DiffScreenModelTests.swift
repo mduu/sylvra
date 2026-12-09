@@ -137,12 +137,12 @@ struct SinceLastReviewTests {
         let model = DiffScreenModel(loader: DemoDiffLoader())
         await model.load(id, headSHA: "e08b5a1")
         #expect(model.progress?.hasChangesSinceReview == true)
-        #expect(model.files.count == 6)
+        #expect(model.files.count == 7)
         await model.setScope(.sinceLastReview)
         #expect(!model.isLoadingScope)
         #expect(model.files.map(\.path) == ["Sources/Billing/Invoice.swift", "Sources/Export/CSVEncoder.swift"])
         await model.setScope(.focused)
-        #expect(model.files.count == 6)
+        #expect(model.files.count == 7)
     }
 
     @Test func detectsNewPushes() async throws {

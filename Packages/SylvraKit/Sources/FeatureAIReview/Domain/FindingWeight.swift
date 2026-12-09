@@ -31,3 +31,28 @@ extension ReviewFinding {
         (lhs.listRank, lhs.path, lhs.startLine) < (rhs.listRank, rhs.path, rhs.startLine)
     }
 }
+
+extension AgentSource {
+    /// Fable judges risk best: its risk, impact and likelihood count over other models' when several rated.
+    public var ratesRisk: Bool { Self.ratesRisk(model) }
+
+    static func ratesRisk(_ model: String) -> Bool { model.lowercased().contains("fable") }
+}
+
+extension ReviewFinding {
+    /// Takes the ratings of `other`, the same problem reported by another agent (before its sources are added):
+    /// Fable's when only one of the two has Fable among its sources, otherwise the higher of both.
+    mutating func adoptRatings(of other: ReviewFinding) {
+        switch (sources.contains(where: \.ratesRisk), other.sources.contains(where: \.ratesRisk)) {
+        case (false, true):
+            impact = other.impact ?? impact
+            likelihood = other.likelihood ?? likelihood
+        case (true, false):
+            impact = impact ?? other.impact
+            likelihood = likelihood ?? other.likelihood
+        default:
+            impact = [impact, other.impact].compactMap { $0 }.max()
+            likelihood = [likelihood, other.likelihood].compactMap { $0 }.max()
+        }
+    }
+}

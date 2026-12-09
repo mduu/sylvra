@@ -59,6 +59,18 @@ public struct DemoAgentProvider: AgentProvider {
           {"path": "Sources/Export/CSVEncoder.swift", "reason": "CSV output: escaping", "risky": true},
           {"path": "Tests/BillingTests/InvoiceServiceTests.swift", "reason": "Tests for the export"}
          ],
+         "focus": {"summary": "The core is the per-line rounding in InvoiceService and the new CSV export; the \
+        test supports it, and Dunning.swift is only reformatted.",
+          "files": [
+           {"path": "Sources/Billing/InvoiceService.swift", "role": "core", "reason": "Rounding per line, export \
+        by format"},
+           {"path": "Sources/Billing/Invoice.swift", "role": "core", "reason": "New quantity"},
+           {"path": "Sources/Export/CSVEncoder.swift", "role": "core", "reason": "New CSV encoder"},
+           {"path": "Sources/Export/ExportFormat.swift", "role": "core", "reason": "New export API"},
+           {"path": "Tests/BillingTests/InvoiceServiceTests.swift", "role": "supporting", "reason": "Test for the \
+        CSV export"},
+           {"path": "Sources/Reports/Dunning.swift", "role": "noise", "reason": "Formatting only"}
+          ]},
          "findings": [
           {"path": "Sources/Billing/InvoiceService.swift", "startLine": 9, "endLine": 9, "severity": "major",
            "category": "bug", "title": "Rounding per line item changes invoice totals",
@@ -92,6 +104,89 @@ public struct DemoAgentProvider: AgentProvider {
         "ExportFormat and CSVEncoder both list the formats; keeping them in ExportFormat would make adding one a \
         one-file change."}
          ],
+         "visuals": {
+          "flows": [
+           {"title": "Invoice total", "kind": "data", "summary": "Items are now rounded one by one before \
+        summing, instead of rounding the sum once.",
+            "nodes": [
+             {"id": "items", "label": "Invoice.items", "kind": "data", "change": "changed", "detail": "new quantity", \
+        "path": "Sources/Billing/Invoice.swift", "line": 5},
+             {"id": "total", "label": "InvoiceService.total", "kind": "function", "change": "changed", \
+        "path": "Sources/Billing/InvoiceService.swift", "line": 7},
+             {"id": "line", "label": "round each line", "kind": "function", "change": "added", \
+        "path": "Sources/Billing/InvoiceService.swift", "line": 9},
+             {"id": "sum", "label": "round the sum", "kind": "function", "change": "removed"},
+             {"id": "pdf", "label": "Invoice PDF", "kind": "external", "change": "unchanged"}
+            ],
+            "edges": [
+             {"from": "items", "to": "total", "label": "price × quantity", "change": "changed"},
+             {"from": "total", "to": "line", "label": "per item", "change": "added"},
+             {"from": "total", "to": "sum", "label": "once", "change": "removed"},
+             {"from": "line", "to": "pdf", "label": "total", "change": "added"},
+             {"from": "sum", "to": "pdf", "label": "total", "change": "removed"}
+            ]},
+           {"title": "Export encoders", "kind": "interface", "summary": "InvoiceService no longer encodes JSON \
+        itself: it requires ExportEncoding, which the JSON and the new CSV encoder provide.",
+            "nodes": [
+             {"id": "service", "label": "InvoiceService", "kind": "component", "change": "changed", \
+        "path": "Sources/Billing/InvoiceService.swift", "line": 13},
+             {"id": "encoding", "label": "ExportEncoding", "kind": "interface", "change": "added", \
+        "path": "Sources/Export/ExportFormat.swift", "line": 1},
+             {"id": "json", "label": "JSONExportEncoder", "kind": "component", "change": "changed"},
+             {"id": "csv", "label": "CSVEncoder", "kind": "component", "change": "added", \
+        "path": "Sources/Export/CSVEncoder.swift", "line": 3}
+            ],
+            "edges": [
+             {"from": "service", "to": "encoding", "label": "encode(_:)", "change": "added", "relation": "requires"},
+             {"from": "json", "to": "encoding", "change": "added", "relation": "provides"},
+             {"from": "csv", "to": "encoding", "change": "added", "relation": "provides"}
+            ]}
+          ],
+          "sequences": [
+           {"title": "Export an invoice", "summary": "The service asks ExportFormat for the encoder instead of \
+        always encoding JSON.",
+            "participants": [
+             {"id": "caller", "label": "ExportController", "kind": "entry", "change": "unchanged"},
+             {"id": "service", "label": "InvoiceService", "kind": "component", "change": "changed", \
+        "path": "Sources/Billing/InvoiceService.swift", "line": 13},
+             {"id": "format", "label": "ExportFormat", "kind": "function", "change": "added", \
+        "path": "Sources/Export/ExportFormat.swift", "line": 1},
+             {"id": "encoder", "label": "Encoder", "kind": "component", "change": "unchanged"}
+            ],
+            "messages": [
+             {"from": "caller", "to": "service", "label": "export(as: format)", "kind": "call", "change": "changed", \
+        "detail": "takes the format", "path": "Sources/Billing/InvoiceService.swift", "line": 13},
+             {"from": "service", "to": "service", "label": "total(for:)", "kind": "call", "change": "unchanged"},
+             {"from": "service", "to": "encoder", "label": "JSONEncoder().encode", "kind": "call", \
+        "change": "removed"},
+             {"from": "service", "to": "format", "label": "encoder", "kind": "call", "change": "added", \
+        "path": "Sources/Billing/InvoiceService.swift", "line": 14},
+             {"from": "format", "to": "service", "label": "ExportEncoding", "kind": "reply", "change": "added"},
+             {"from": "service", "to": "encoder", "label": "encode(invoice)", "kind": "call", "change": "added"},
+             {"from": "encoder", "to": "service", "label": "Data", "kind": "reply", "change": "unchanged"},
+             {"from": "service", "to": "caller", "label": "Data", "kind": "reply", "change": "unchanged"}
+            ]}
+          ],
+          "moves": [
+           {"kind": "module", "from": "Billing", "to": "Export", "items": ["JSON export"], \
+        "reason": "Encoding moves out of billing into its own module."}
+          ],
+          "contracts": [
+           {"name": "ExportEncoding", "kind": "interface", "summary": "New: one encoder per export format.", \
+        "breaking": false, "consumers": ["InvoiceService"], "path": "Sources/Export/ExportFormat.swift", \
+        "line": 1, "members": [
+             {"name": "encode", "change": "added", "after": "func encode(_ invoice: Invoice) throws -> Data"},
+             {"name": "fileExtension", "change": "added", "after": "var fileExtension: String { get }"}]},
+           {"name": "InvoiceService.export", "kind": "interface", "summary": "Takes the format to export.", \
+        "breaking": true, "consumers": ["ExportController"], "path": "Sources/Billing/InvoiceService.swift", \
+        "line": 13, "members": [
+             {"name": "export", "change": "changed", "before": "func export() -> Data", \
+        "after": "func export(as format: ExportFormat) -> Data", "breaking": true}]},
+           {"name": "Invoice.Item", "kind": "schema", "summary": "Items carry a quantity.", "breaking": false, \
+        "path": "Sources/Billing/Invoice.swift", "line": 5, "members": [
+             {"name": "quantity", "change": "added", "after": "let quantity: Int"}]}
+          ]
+         },
          "history": ["#812 “Fix VAT rounding” changed the same total calculation — this PR partly reverts it."]}
         """
 

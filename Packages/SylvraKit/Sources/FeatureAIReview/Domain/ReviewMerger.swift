@@ -64,11 +64,13 @@ public enum ReviewMerger {
         var result = ReviewResult(
             summary: summaries.filter { !$0.isEmpty }.joined(separator: "\n\n"), findings: findings, patterns: patterns,
             history: Array(Set(history)).sorted(), readingOrder: readingOrder,
-            risk: overallRisk(outputs.compactMap(\.0.risk)))
+            risk: overallRisk(outputs.compactMap { output, source in output.risk.map { ($0, source) } }))
         result.overall = overall
         result.mergeability = overallMergeability(outputs.compactMap(\.0.mergeability))
         result.slop = overallSlop(outputs.compactMap(\.0.slop), files: byPath)
         result.knowledge = overallKnowledge(outputs.compactMap(\.0.knowledge))
+        result.visuals = ChangeVisuals.merged(outputs.compactMap(\.0.visuals), files: files)
+        result.focus = focus(outputs.compactMap(\.0.focus), files: files)
         return result
     }
 
@@ -78,12 +80,10 @@ public enum ReviewMerger {
             findings.append(finding)
             return
         }
+        findings[index].adoptRatings(of: finding)
         for source in finding.sources where !findings[index].sources.contains(source) {
             findings[index].sources.append(source)
         }
-        // Agents that agree on a finding may rate it differently: keep the higher rating.
-        findings[index].impact = higher(findings[index].impact, finding.impact)
-        findings[index].likelihood = higher(findings[index].likelihood, finding.likelihood)
     }
 
     /// Evidence only in files of the pull request, so a click on it can show it in the diff.
@@ -113,8 +113,11 @@ public enum ReviewMerger {
             evidence: patterns[index].evidence + added)
     }
 
-    /// The highest rating of all shards and models; its reasons first, at most four, without repeats.
-    static func overallRisk(_ risks: [AgentReviewOutput.Risk]) -> RiskAssessment? {
+    /// The highest rating of all shards; with several models, Fable's when it rated (it judges risk best),
+    /// otherwise the highest of all. Its reasons first, at most four, without repeats.
+    static func overallRisk(_ rated: [(AgentReviewOutput.Risk, AgentSource)]) -> RiskAssessment? {
+        let byRater = rated.filter { $0.1.ratesRisk }.map(\.0)
+        let risks = byRater.isEmpty ? rated.map(\.0) : byRater
         guard let level = risks.map(\.level).max() else { return nil }
         var reasons: [String] = []
         for risk in risks.sorted(by: { $0.level > $1.level }) {
@@ -174,10 +177,6 @@ public enum ReviewMerger {
             }
         }
         return SlopAssessment(level: level, signs: Array(signs.prefix(8)))
-    }
-
-    private static func higher(_ lhs: RiskLevel?, _ rhs: RiskLevel?) -> RiskLevel? {
-        [lhs, rhs].compactMap { $0 }.max()
     }
 
     /// Re-anchors findings outside the diff to the nearest visible line, or marks them unanchored.

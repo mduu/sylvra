@@ -102,6 +102,10 @@ public final class AIReviewModel {
     }
     /// The pull request whose hints are being edited (the toolbar's AI review button presents the sheet).
     public var editingHintsFor: PullRequestID?
+    /// The pull request whose change visuals open large once drawn (screenshots, `--open-visuals`).
+    var openingVisualsFor: PullRequestID?
+    /// Which part opens: a diagram's number, `moves` or `contracts` (empty: the first).
+    var openingVisualsPage = ""
     /// The repository's team settings on the branch the pull request goes into (wired by the app; `nil`: none).
     public var teamSettings: @MainActor (PullRequestID) async -> TeamSettings? = { _ in nil }
     private let cache: JSONCache?
@@ -300,28 +304,6 @@ public final class AIReviewModel {
     public func isOutdated(_ id: PullRequestID?) -> Bool {
         guard let id, let reviewed = results[id]?.headSHA, let current = currentHeadSHA(id) else { return false }
         return reviewed != current
-    }
-
-    // MARK: Findings
-
-    /// Selects the next / previous finding (`J` / `K`) and returns it.
-    @discardableResult
-    public func selectFinding(offset: Int, for id: PullRequestID?) -> ReviewFinding? {
-        let findings = visibleFindings(for: id)
-        guard !findings.isEmpty else { return nil }
-        let current = findings.firstIndex { $0.id == selectedFindingID } ?? (offset > 0 ? -1 : findings.count)
-        let finding = findings[min(max(current + offset, 0), findings.count - 1)]
-        showFinding(finding.id)
-        return finding
-    }
-
-    /// Anchored, not dismissed findings — done ones included (for the diff).
-    public func findings(for id: PullRequestID?) -> [ReviewFinding] {
-        listedFindings(for: id).filter(\.isAnchored)
-    }
-
-    public func findings(in path: String, for id: PullRequestID?) -> [ReviewFinding] {
-        listedFindings(for: id).filter { $0.path == path && $0.isAnchored }
     }
 
     /// Puts a result in place (tests).

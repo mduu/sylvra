@@ -21,6 +21,12 @@ extension AIReviewModel {
         hintsByPullRequest[id.description] = cleaned.isEmpty ? nil : cleaned
     }
 
+    /// Opens the change visuals large for the pull request once its review drew them (screenshots).
+    public func openVisuals(for id: PullRequestID, page: String = "") {
+        openingVisualsFor = id
+        openingVisualsPage = page
+    }
+
     /// Opens the hints sheet for the pull request.
     public func editHints(for id: PullRequestID) {
         editingHintsFor = id

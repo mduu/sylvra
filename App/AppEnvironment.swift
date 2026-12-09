@@ -33,7 +33,9 @@ import SylvraCore
 ///   (`--draft=text` prefills it)
 /// - `--terminal`: show the terminal panel with one tab; `--commands`: show the Commands list
 /// - `--ask=question`: ask the AI chat this question once a PR is selected (screenshots)
-/// - `--hint=text`: a hint for the reviewers of the first selected PR; `--edit-hints`: open the hints sheet (only
+/// - `--hint=text`: a hint for the reviewers of the first selected PR; `--edit-hints`: open the hints sheet;
+///   `--open-visuals[=n|moves|contracts]`: open the change visuals large once the review drew them (on diagram
+///   n, or that tab) (only
 ///   with `--demo`, for screenshots)
 /// - `--derive-follow-ups`: derive the follow-ups for the repository once a review is there (with
 ///   `--ai-tab=followUps` for screenshots)
@@ -54,6 +56,8 @@ final class AppEnvironment {
     /// Screenshots: a hint for the reviewers of the selected PR (`--hint=…`), and the hints sheet (`--edit-hints`).
     let initialHint: String?
     let editsHints: Bool
+    /// Screenshots: the change visuals open large (`--open-visuals`).
+    let opensVisuals: String?
     /// Screenshots: review this commit (1-based) on its own (`--commit=2`).
     let initialCommit: Int?
     /// Screenshots: open the report of the first failing check (`--open-check`).
@@ -103,6 +107,8 @@ final class AppEnvironment {
         initialQuestion = Self.value(of: "--ask", in: arguments)
         initialHint = Self.value(of: "--hint", in: arguments)
         editsHints = arguments.contains("--edit-hints")
+        opensVisuals =
+            Self.value(of: "--open-visuals", in: arguments) ?? (arguments.contains("--open-visuals") ? "" : nil)
         initialCommit = Self.value(of: "--commit", in: arguments).flatMap(Int.init)
         opensFailingCheck = arguments.contains("--open-check")
         initialFinding = Self.value(of: "--select-finding", in: arguments).flatMap(Int.init)
@@ -197,10 +203,7 @@ final class AppEnvironment {
         }
         if arguments.contains("--terminal") { terminal.show() }
         if arguments.contains("--commands") { bottomPanel.showsCommands = true }
-        if Self.value(of: "--layout", in: arguments) == "inline" { diff.layout = .inline }
-        if let scope = Self.value(of: "--scope", in: arguments).flatMap(DiffScreenModel.Scope.init(rawValue:)) {
-            diff.scope = scope
-        }
+        Self.applyDiffArguments(arguments, to: diff)
         if let tab = Self.value(of: "--ai-tab", in: arguments).flatMap(AIReviewModel.Tab.init(rawValue:)) {
             aiReview.tab = tab
         }
@@ -294,6 +297,17 @@ final class AppEnvironment {
 
     /// `--flag=value` (preferred: a separate bare value would be opened as a document by AppKit, and the
     /// main window would not appear) or `--flag value`.
+    /// `--layout inline`, `--scope <scope>` and `--diff-focus <focus>` (screenshots).
+    private static func applyDiffArguments(_ arguments: [String], to diff: DiffScreenModel) {
+        if value(of: "--layout", in: arguments) == "inline" { diff.layout = .inline }
+        if let scope = value(of: "--scope", in: arguments).flatMap(DiffScreenModel.Scope.init(rawValue:)) {
+            diff.scope = scope
+        }
+        if let focus = value(of: "--diff-focus", in: arguments).flatMap(DiffFocus.init(rawValue:)) {
+            diff.focus = focus
+        }
+    }
+
     private static func value(of flag: String, in arguments: [String]) -> String? {
         if let inline = arguments.first(where: { $0.hasPrefix(flag + "=") }) {
             return String(inline.dropFirst(flag.count + 1))

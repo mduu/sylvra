@@ -48,6 +48,9 @@ public struct ReviewEngine: Sendable {
         public let model: String
         /// The pass across shards: the shards the other agents review (`shard` holds all their files).
         public var acrossShards: [ShardPlanner.Shard]?
+        /// Draws the flows, moves and contracts: the pass across shards, which sees the whole change, otherwise
+        /// the first model of each shard (the other models would draw the same).
+        public var drawsVisuals = false
     }
 
     /// What the agents returned, for the steps after them.
@@ -88,17 +91,26 @@ public struct ReviewEngine: Sendable {
     }
 
     /// Jobs (shard × model) in the order they will run. With several shards and `acrossShards`, the pass across
-    /// shards comes first (with the first model): it reads the most and would otherwise finish last.
+    /// shards comes first: it reads the most and would otherwise finish last. It rates the whole change's risk, so
+    /// it runs with Fable when Fable is selected (it judges risk best), otherwise with the first model.
     public static func jobs(shards: [ShardPlanner.Shard], models: [String], acrossShards: Bool = false) -> [Job] {
+        let across = acrossShards && shards.count > 1
         let perShard = shards.enumerated().flatMap { index, shard in
-            models.map { model in Job(id: "\(index)#\(model)", shard: shard, model: model) }
+            models.map { model in
+                var job = Job(id: "\(index)#\(model)", shard: shard, model: model)
+                job.drawsVisuals = !across && model == models.first
+                return job
+            }
         }
-        guard acrossShards, shards.count > 1, let model = models.first else { return perShard }
-        let across = Job(
+        guard across, let model = models.first(where: { AgentSource.ratesRisk($0) }) ?? models.first else {
+            return perShard
+        }
+        var job = Job(
             id: "across#\(model)",
             shard: ShardPlanner.Shard(name: String(localized: "Across shards"), files: shards.flatMap(\.files)),
             model: model, acrossShards: shards)
-        return [across] + perShard
+        job.drawsVisuals = true
+        return [job] + perShard
     }
 
     public func run(_ input: Input, progress: @escaping @MainActor @Sendable (Progress) -> Void) async -> ReviewResult {
@@ -163,6 +175,7 @@ public struct ReviewEngine: Sendable {
             request.hints = input.hints
         }
         request.previousRound = input.previousRound
+        request.drawsVisuals = job.drawsVisuals
         do {
             let output = try await provider.review(request)
             await progress(Progress(id: job.id, title: label, state: .done, tokens: output.tokens))

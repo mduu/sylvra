@@ -33,7 +33,7 @@ struct RiskTests {
         let result = ReviewMerger.merge(
             [
                 (try output(finding("medium", "high")), AgentSource(provider: "c", model: "opus", effort: "m")),
-                (try output(finding("high", "low")), AgentSource(provider: "c", model: "fable", effort: "m")),
+                (try output(finding("high", "low")), AgentSource(provider: "c", model: "sonnet", effort: "m")),
             ], files: [file])
         #expect(result.findings.count == 1)
         #expect(result.findings.first?.impact == .high)

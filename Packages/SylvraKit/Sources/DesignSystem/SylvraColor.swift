@@ -56,6 +56,11 @@ public enum SylvraColor {
     /// Removed lines (soft coral).
     public static let diffRemoved = dynamic(light: 0xD8435E, dark: 0xF2738A)
 
+    /// Focus: what a pull request needs along with its core (tests, wiring); the core itself is `brandPrimary`.
+    public static let focusSupporting = dynamic(light: 0x3B82C4, dark: 0x6FB1EA)
+    /// Focus: what merely comes with a pull request (formatting, renames followed through, lockfiles); muted.
+    public static let focusNoise = dynamic(light: 0xA9A2BC, dark: 0x6A6283)
+
     /// What the user writes (questions, comments, inputs): start of the user accent (green), see `UserAccent`.
     public static let userAccentStart = dynamic(light: 0x2BB673, dark: 0x5ED89A)
     /// End of the user accent (turquoise).

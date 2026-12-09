@@ -13,7 +13,8 @@ public struct FindingConsolidator: Sendable {
     private let model: String
     private static let logger = SylvraLog.logger("ai-review")
 
-    public init(provider: any AgentProvider, model: String = "sonnet") {
+    /// Fable groups the findings: it weighs which reports are the same problem, and their risk, best.
+    public init(provider: any AgentProvider, model: String = "fable") {
         self.provider = provider
         self.model = model
     }
@@ -226,15 +227,14 @@ public struct FindingConsolidator: Sendable {
                 used.subtract(group)
                 continue
             }
-            // The most severe wording leads; the others add their sources and higher ratings.
+            // The most severe wording leads; the others add their sources and ratings (see `adoptRatings`).
             guard let leadIndex = group.min(by: { findings[$0].severity.rank < findings[$1].severity.rank }) else {
                 continue
             }
             var lead = findings[leadIndex]
-            for member in members {
+            for (index, member) in zip(group, members) where index != leadIndex {
+                lead.adoptRatings(of: member)
                 for source in member.sources where !lead.sources.contains(source) { lead.sources.append(source) }
-                lead.impact = [lead.impact, member.impact].compactMap { $0 }.max()
-                lead.likelihood = [lead.likelihood, member.likelihood].compactMap { $0 }.max()
             }
             replacements[leadIndex] = lead
         }

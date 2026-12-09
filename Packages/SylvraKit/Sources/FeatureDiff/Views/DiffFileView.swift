@@ -19,6 +19,9 @@ struct DiffFileBodyView<Accessory: View>: View {
     var isExpanding = false
     /// Puts copied code on the clipboard (right-click menu of a line).
     var copy: (String) -> Void = { DiffCopy.toClipboard($0) }
+    /// Noise hunks by index: folded ones show one line instead of their lines; shown ones say they are noise.
+    var noise: [Int: NoiseFold] = [:]
+    var revealNoise: (Int) -> Void = { _ in }
     @Environment(\.diffSearchQuery) private var searchQuery
     @Environment(\.diffCurrentMatch) private var currentMatch
     @Environment(\.diffIsWide) private var diffIsWide
@@ -34,18 +37,30 @@ struct DiffFileBodyView<Accessory: View>: View {
     }
 
     var body: some View {
-        let rows = identifiedRows
+        let folded = Set(noise.filter(\.value.isFolded).keys)
+        let rows =
+            folded.isEmpty
+            ? identifiedRows
+            : identifiedRows.filter { entry in
+                if case .header = entry.row { return true }
+                return !folded.contains(entry.row.hunkIndex)
+            }
         let lastRows = Self.lastRows(rows)
         // No own stack: the rows are built lazily by the diff's LazyVStack, even for 10k-line files.
         ForEach(rows, id: \.id) { entry in
             Group {
                 switch entry.row {
                 case .header(let index, let hunk):
-                    HunkHeaderView(
-                        hunk: hunk,
-                        hiddenLines: hiddenAbove.indices.contains(index) ? hiddenAbove[index] : 0,
-                        isExpanding: isExpanding,
-                        expand: expand.map { expand in { count in expand(index, count) } })
+                    if let fold = noise[index], fold.isFolded {
+                        NoiseFoldRow(fold: fold) { revealNoise(index) }
+                    } else {
+                        HunkHeaderView(
+                            hunk: hunk,
+                            hiddenLines: hiddenAbove.indices.contains(index) ? hiddenAbove[index] : 0,
+                            isExpanding: isExpanding,
+                            expand: expand.map { expand in { count in expand(index, count) } },
+                            noise: noise[index])
+                    }
                 case .inline(let hunkIndex, let rowIndex, let line, let continuation):
                     VStack(spacing: 0) {
                         InlineLineView(

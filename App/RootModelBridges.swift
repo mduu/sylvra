@@ -52,6 +52,9 @@ struct RootModelBridges: View {
             .onChange(of: aiReadingOrder, initial: true) { _, order in
                 withAnimation(.snappy) { environment.diff.readingOrder = order }
             }
+            .onChange(of: root.aiFocus, initial: true) { _, focus in
+                withAnimation(.snappy) { environment.diff.aiFocus = focus }
+            }
             .onChange(of: aiHighlights) { _, highlights in
                 withAnimation(.snappy) { environment.diff.lineHighlights = highlights }
             }

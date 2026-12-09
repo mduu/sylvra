@@ -16,10 +16,15 @@ struct AcrossShardsTests {
         ShardPlanner.Shard(name: "Billing", files: [file("Billing/Invoice.swift")]),
     ]
 
-    @Test func runsFirstWithTheFirstModelOnlyWhenThePullRequestIsSplit() {
+    @Test func runsFirstOnlyWhenThePullRequestIsSplit() {
         let jobs = ReviewEngine.jobs(shards: Self.shards, models: ["opus", "fable"], acrossShards: true)
-        #expect(jobs.map(\.id) == ["across#opus", "0#opus", "0#fable", "1#opus", "1#fable"])
+        // With Fable selected, Fable rates the whole change.
+        #expect(jobs.map(\.id) == ["across#fable", "0#opus", "0#fable", "1#opus", "1#fable"])
         #expect(jobs.first?.shard.files.map(\.path) == ["Api/Export.swift", "Billing/Invoice.swift"])
+        // Without Fable, the first model.
+        #expect(
+            ReviewEngine.jobs(shards: Self.shards, models: ["opus", "sonnet"], acrossShards: true).first?.id
+                == "across#opus")
         #expect(ReviewEngine.jobs(shards: [Self.shards[0]], models: ["opus"], acrossShards: true).count == 1)
         #expect(ReviewEngine.jobs(shards: Self.shards, models: ["opus"], acrossShards: false).count == 2)
     }

@@ -93,7 +93,7 @@ extension DiffScreenModel {
     /// Starts of changed blocks in review order, in expanded files.
     public var changeTargets: [ChangeTarget] {
         orderedFiles.filter { !isCollapsed($0) }.flatMap { file in
-            Self.changeLines(in: hunks(for: file)).map { ChangeTarget(path: file.path, line: $0) }
+            Self.changeLines(in: unfoldedHunks(for: file)).map { ChangeTarget(path: file.path, line: $0) }
         }
     }
 

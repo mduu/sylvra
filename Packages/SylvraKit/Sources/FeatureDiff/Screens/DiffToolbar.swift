@@ -19,6 +19,7 @@ public struct DiffToolbar: ToolbarContent {
             if !model.commits.isEmpty {
                 commitMenu
             }
+            DiffFocusMenu(focus: model.focus) { focus in withAnimation(.snappy) { model.focus = focus } }
             DiffLayoutControl(layout: model.layout) { model.layout = $0 }
         }
     }

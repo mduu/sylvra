@@ -15,6 +15,10 @@ struct DiffFileHeaderView: View {
     var readingStep: (number: Int, step: ReadingStep)?
     /// Puts text on the clipboard (path or file name).
     var copy: (String) -> Void = { DiffCopy.toClipboard($0) }
+    /// Its role in the pull request; supporting files and noise say so.
+    var role: FileRole?
+    /// Folded by the focus: the header is all there is of it, so it says how much it folds.
+    var isOutOfFocus = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -58,6 +62,15 @@ struct DiffFileHeaderView: View {
             if file.status == .added { Badge("new", tint: SylvraColor.diffAdded) }
             if file.status == .deleted { Badge("deleted", tint: SylvraColor.diffRemoved) }
             if file.isBinary { Badge("binary", tint: .secondary) }
+            if let role, role.role != .core {
+                RoleTag(role: role.role, reason: role.reason, isFromAI: role.isFromAI)
+            }
+            if isOutOfFocus, isCollapsed {
+                Text("folded by focus")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .help("Outside the diff's focus. Click the chevron to show it, or change the focus.")
+            }
             Spacer(minLength: 8)
             ChangeSummaryView(additions: file.additions, deletions: file.deletions)
             ViewedPill(isViewed: isViewed, toggle: toggleViewed)

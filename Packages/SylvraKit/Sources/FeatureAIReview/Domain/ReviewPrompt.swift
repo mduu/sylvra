@@ -21,6 +21,9 @@ public struct ReviewRequest: Sendable {
     /// Set for the pass across shards: the shards other agents reviewed. `shard` then holds all files, and the
     /// agent looks only for problems that span shards.
     public var acrossShards: [ShardPlanner.Shard]?
+    /// This agent also draws the change's flows, moves and contracts (one agent per shard, or the pass across
+    /// shards: the others would draw the same).
+    public var drawsVisuals = false
 
     public init(
         pullRequestTitle: String, pullRequestBody: String, shard: ShardPlanner.Shard,
@@ -111,13 +114,18 @@ public struct ReviewRequest: Sendable {
             details the findings already carry, and praise — but nothing essential.
 
             Write summary, titles, rationales, risk and mergeability reasons, slop signs, knowledge takeaways, \
-            reading-order reasons, \
-            overall points and pattern explanations in \
+            reading-order reasons, overall points, pattern explanations, the focus' summary and reasons, and the \
+            visuals' titles, summaries, edge labels and reasons in \
             \(language). Keep code, identifiers and \
             suggestions unchanged.
             """)
+        if drawsVisuals { parts += [Self.focusTask, Self.visualsTask] }
         parts.append("## Pull request\n\nTitle: \(pullRequestTitle)\n\n\(pullRequestBody.prefix(4000))")
         if !hints.isEmpty { parts.append(Self.hintsSection(hints)) }
+        let renamed = shard.files.compactMap { file in file.previousPath.map { "- \($0) → \(file.path)" } }
+        if !renamed.isEmpty {
+            parts.append("## Files renamed or moved by this change\n\n" + renamed.joined(separator: "\n"))
+        }
         if let section = previousRound?.promptSection(for: shard.files.map(\.path)) { parts.append(section) }
         if !repositoryContext.isEmpty {
             let documents = repositoryContext.map { "### \($0.path)\n\n\($0.content)" }.joined(separator: "\n\n")
@@ -204,49 +212,6 @@ public struct ReviewRequest: Sendable {
         """ + hints.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
     }
 
-    /// JSON schema of the structured output.
-    public static let outputSchema = """
-        {"type":"object","required":["summary","risk","mergeability","slop","knowledge","findings","overall","patterns"],"properties":{\
-        "summary":{"type":"string"},\
-        "risk":{"type":"object","required":["level","reasons"],"properties":{\
-        "level":{"type":"string","enum":["low","medium","high"]},"reasons":{"type":"array","items":{"type":"string"}}}},\
-        "mergeability":{"type":"object","required":["level","reasons"],"properties":{\
-        "level":{"type":"string","enum":["excellent","good","acceptable","notMergeable"]},\
-        "reasons":{"type":"array","items":{"type":"string"}}}},\
-        "knowledge":{"type":"object","required":["level","takeaways"],"properties":{\
-        "level":{"type":"string","enum":["notable","minor","routine"]},\
-        "takeaways":{"type":"array","items":{"type":"object","required":["kind","text"],"properties":{\
-        "kind":{"type":"string","enum":["domain","technical"]},"text":{"type":"string"}}}}}},\
-        "slop":{"type":"object","required":["level","signs"],"properties":{\
-        "level":{"type":"string","enum":["none","some","many"]},\
-        "signs":{"type":"array","items":{"type":"object","required":["title","rationale","evidence"],"properties":{\
-        "title":{"type":"string"},"rationale":{"type":"string"},"evidence":{"type":"array","items":{"type":"object",\
-        "required":["path","startLine","endLine"],\
-        "properties":{"path":{"type":"string"},"startLine":{"type":"integer"},"endLine":{"type":"integer"}}}}}}}}},\
-        "findings":{"type":"array","items":{"type":"object",\
-        "required":["path","startLine","endLine","severity","category","title","rationale","confidence","impact",\
-        "likelihood"],"properties":{\
-        "path":{"type":"string"},"startLine":{"type":"integer"},"endLine":{"type":"integer"},\
-        "severity":{"type":"string","enum":["critical","major","minor","nit"]},\
-        "category":{"type":"string","enum":["bug","security","performance","concurrency","design","tests","style","pattern"]},\
-        "title":{"type":"string"},"rationale":{"type":"string"},"suggestion":{"type":"string"},\
-        "confidence":{"type":"number"},"impact":{"type":"string","enum":["low","medium","high"]},\
-        "likelihood":{"type":"string","enum":["low","medium","high"]}}}},\
-        "overall":{"type":"array","items":{"type":"object","required":["kind","title","rationale"],"properties":{\
-        "kind":{"type":"string","enum":["simpler","tooMuchCode","scattered","other"]},"title":{"type":"string"},\
-        "rationale":{"type":"string"}}}},\
-        "patterns":{"type":"array","items":{"type":"object","required":["name","verdict","rationale","evidence"],\
-        "properties":{\
-        "name":{"type":"string"},"verdict":{"type":"string","enum":["followed","violated","introduced"]},\
-        "rationale":{"type":"string"},"evidence":{"type":"array","minItems":1,"items":{"type":"object",\
-        "required":["path","startLine","endLine"],\
-        "properties":{"path":{"type":"string"},"startLine":{"type":"integer"},"endLine":{"type":"integer"}}}}}}},\
-        "readingOrder":{"type":"array","items":{"type":"object","required":["path","reason"],"properties":{\
-        "path":{"type":"string"},"reason":{"type":"string"},"risky":{"type":"boolean"}}}},\
-        "history":{"type":"array","items":{"type":"string"}},\
-        "hints":{"type":"array","items":{"type":"object","required":["hint","answer"],"properties":{\
-        "hint":{"type":"string"},"answer":{"type":"string"}}}}}}
-        """
 }
 
 /// A repository document passed as context.
@@ -347,4 +312,9 @@ public struct AgentReviewOutput: Decodable, Sendable {
     let patterns: [Pattern]?
     let history: [String]?
     let hints: [Hint]?
+    /// What the change does to the structure, drawn (asked of one agent per shard, see `drawsVisuals`).
+    let visuals: Visuals?
+    /// What the change is about and what is noise (asked of the same agents as `visuals`).
+    let focus: Focus?
+
 }

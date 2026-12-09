@@ -97,3 +97,27 @@ extension AIReviewModel {
             })
     }
 }
+
+// MARK: Findings
+
+extension AIReviewModel {
+    /// Selects the next / previous finding (`J` / `K`) and returns it.
+    @discardableResult
+    public func selectFinding(offset: Int, for id: PullRequestID?) -> ReviewFinding? {
+        let findings = visibleFindings(for: id)
+        guard !findings.isEmpty else { return nil }
+        let current = findings.firstIndex { $0.id == selectedFindingID } ?? (offset > 0 ? -1 : findings.count)
+        let finding = findings[min(max(current + offset, 0), findings.count - 1)]
+        showFinding(finding.id)
+        return finding
+    }
+
+    /// Anchored, not dismissed findings — done ones included (for the diff).
+    public func findings(for id: PullRequestID?) -> [ReviewFinding] {
+        listedFindings(for: id).filter(\.isAnchored)
+    }
+
+    public func findings(in path: String, for id: PullRequestID?) -> [ReviewFinding] {
+        listedFindings(for: id).filter { $0.path == path && $0.isAnchored }
+    }
+}

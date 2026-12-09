@@ -45,14 +45,22 @@ public enum LocalReviewOutput {
         } else {
             parts.append(AIReviewClipboard.findings(sorted(result.findings), overall: result.overall))
         }
+        parts += appendix(report, result)
+        return parts.joined(separator: "\n\n") + "\n"
+    }
+
+    /// After the findings: patterns, the change's pictures, follow-ups and failed agents.
+    private static func appendix(_ report: LocalReviewReport, _ result: ReviewResult) -> [String] {
+        var parts: [String] = []
         if !result.patterns.isEmpty { parts.append(AIReviewClipboard.patterns(result.patterns)) }
+        if let visuals = result.visuals { parts.append(AIReviewClipboard.visuals(visuals)) }
         if !report.followUps.isEmpty { parts.append(FollowUpText.markdown(report.followUps)) }
         if !report.failures.isEmpty {
             parts.append(
                 "## Agents that failed\n\nTheir part is missing from this review.\n"
                     + report.failures.map { "- \($0)" }.joined(separator: "\n"))
         }
-        return parts.joined(separator: "\n\n") + "\n"
+        return parts
     }
 
     /// The repository's team settings that applied, and what couldn't be read.

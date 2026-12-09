@@ -6,6 +6,15 @@ enum DiffRow: Identifiable {
     case inline(Int, Int, DiffLine, HalfContinuation)
     case sideBySide(Int, Int, SideBySideRow, ConnectorSegment?, DiffRowContinuation)
 
+    /// The hunk the row belongs to.
+    var hunkIndex: Int {
+        switch self {
+        case .header(let hunk, _): hunk
+        case .inline(let hunk, _, _, _): hunk
+        case .sideBySide(let hunk, _, _, _, _): hunk
+        }
+    }
+
     var id: String {
         switch self {
         case .header(let hunk, _): "h\(hunk)"

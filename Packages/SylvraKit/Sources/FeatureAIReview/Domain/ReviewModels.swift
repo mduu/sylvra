@@ -180,6 +180,10 @@ public struct ReviewResult: Hashable, Sendable, Codable {
     public var settledEarlier: [SettledFinding] = []
     /// The repository's team settings the review used (`.github/sylvra.yml`; `nil`: none).
     public var team: TeamSettings?
+    /// Flows, moves and contracts the change alters, drawn (`nil`: none, or an older review).
+    public var visuals: ChangeVisuals?
+    /// What the change is about and what is noise, per file (`nil`: not classified, or an older review).
+    public var focus: ChangeFocus?
 
     public init(
         summary: String = "", findings: [ReviewFinding] = [], patterns: [PatternFinding] = [], history: [String] = [],
@@ -195,7 +199,8 @@ public struct ReviewResult: Hashable, Sendable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case summary, findings, patterns, overall, history, readingOrder, headSHA, reviewedAt, risk, hints
-        case duration, tokens, mergeability, slop, knowledge, round, isIncomplete, settledEarlier, team
+        case duration, tokens, mergeability, slop, knowledge, round, isIncomplete, settledEarlier, team, visuals
+        case focus
     }
 
     // Results cached before reading orders (or head commits) were recorded decode without them.
@@ -220,6 +225,8 @@ public struct ReviewResult: Hashable, Sendable, Codable {
         isIncomplete = try container.decodeIfPresent(Bool.self, forKey: .isIncomplete)
         settledEarlier = try container.decodeIfPresent([SettledFinding].self, forKey: .settledEarlier) ?? []
         team = try container.decodeIfPresent(TeamSettings.self, forKey: .team)
+        visuals = try container.decodeIfPresent(ChangeVisuals.self, forKey: .visuals)
+        focus = try container.decodeIfPresent(ChangeFocus.self, forKey: .focus)
     }
 }
 
@@ -231,6 +238,8 @@ public struct ReviewableFile: Hashable, Sendable {
     /// Lines visible in the diff (added + context) — findings may anchor here.
     public let visibleNewLines: Set<Int>
     public let isNoise: Bool
+    /// Where Git says the file was before (renamed or moved; `nil`: same place, or new).
+    public var previousPath: String?
 
     public init(path: String, patch: String, changedNewLines: Set<Int>, visibleNewLines: Set<Int>, isNoise: Bool) {
         self.path = path

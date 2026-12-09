@@ -70,7 +70,8 @@ public struct DemoDiffLoader: DiffLoading {
             case "9a1f04c": ["Sources/Export/CSVEncoder.swift"]
             case "3be7d12": ["Sources/Export/ExportFormat.swift", "Sources/Billing/InvoiceService.swift"]
             case "c40e9a8": ["Sources/Billing/Invoice.swift"]
-            default: ["Tests/BillingTests/InvoiceServiceTests.swift", "Package.resolved"]
+            default:
+                ["Tests/BillingTests/InvoiceServiceTests.swift", "Sources/Reports/Dunning.swift", "Package.resolved"]
             }
         return UnifiedDiffParser.parse(Self.diff).filter { paths.contains($0.path) }
     }
@@ -173,6 +174,19 @@ public struct DemoDiffLoader: DiffLoading {
         +        let data = try service.export(.sample, as: .csv)
         +        #expect(String(decoding: data, as: UTF8.self).hasPrefix("name,price"))
         +    }
+         }
+        diff --git a/Sources/Reports/Dunning.swift b/Sources/Reports/Dunning.swift
+        index bbbbbbb..ccccccc 100644
+        --- a/Sources/Reports/Dunning.swift
+        +++ b/Sources/Reports/Dunning.swift
+        @@ -10,6 +10,6 @@ struct Dunning {
+             let days: Int
+        \u{20}
+        -    func remind(_ invoice:Invoice, after days:Int) -> Reminder {
+        -        Reminder(invoice:invoice,dueIn:days)
+        +    func remind(_ invoice: Invoice, after days: Int) -> Reminder {
+        +        Reminder(invoice: invoice, dueIn: days)
+             }
          }
         diff --git a/Package.resolved b/Package.resolved
         index 9999999..aaaaaaa 100644

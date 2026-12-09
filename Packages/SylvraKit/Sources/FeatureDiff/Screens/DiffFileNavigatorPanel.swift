@@ -1,5 +1,6 @@
 import DesignSystem
 import SwiftUI
+import SylvraCore
 
 /// A file or folder row of the navigator (for app-provided context menu items).
 public enum NavigatorItem: Hashable, Sendable {
@@ -47,6 +48,8 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
                 }
                 .frame(height: 120)
 
+                ChangeFocusPanel(model: model)
+
                 HStack {
                     header("Files")
                     Spacer()
@@ -81,6 +84,7 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
                 }
             }
             .animation(.snappy, value: model.collapsedFolders)
+            .animation(.snappy, value: model.focus)
             .animation(.snappy, value: style)
         }
     }
@@ -96,12 +100,13 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
                     select: { model.selectedPath = file.path },
                     toggleViewed: { Task { await model.toggleViewed(file.path) } },
                     menu: itemMenu(.file(path: file.path)),
-                    readingNumber: model.readingStep(for: file.path)?.number
+                    readingNumber: model.readingStep(for: file.path)?.number,
+                    role: model.role(of: file)
                 )
                 .padding(.leading, CGFloat(depth) * 14)
                 .id(Self.rowID(file.path)))
         }
-        let isCollapsed = model.collapsedFolders.contains(node.path)
+        let isCollapsed = model.isFolderCollapsed(node.path)
         let files = node.files
         let viewed = files.count { model.isViewed($0.path) }
         return AnyView(
@@ -110,6 +115,8 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
                     node: node,
                     isCollapsed: isCollapsed,
                     viewedCount: viewed,
+                    role: model.groupRole(node.path),
+                    isFocused: model.groupRole(node.path).map(model.focus.shows) ?? true,
                     toggle: { model.toggleFolder(node.path) },
                     setViewed: { value in
                         Task {
@@ -128,8 +135,14 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
     }
 
     @ViewBuilder private var groupedRows: some View {
+        let groups = groups
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(groups, id: \.folder) { group in
+            ForEach(groups, id: \.id) { group in
+                if let role = group.startsRole {
+                    RoleGroupHeader(
+                        role: role, fileCount: groups.filter { $0.role == role }.reduce(0) { $0 + $1.files.count },
+                        isFocused: model.focus.shows(role))
+                }
                 FolderRowView(
                     folder: group.folder,
                     allViewed: group.files.allSatisfy { model.isViewed($0.path) },
@@ -144,7 +157,8 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
                         select: { model.selectedPath = file.path },
                         toggleViewed: { Task { await model.toggleViewed(file.path) } },
                         menu: itemMenu(.file(path: file.path)),
-                        readingNumber: model.readingStep(for: file.path)?.number
+                        readingNumber: model.readingStep(for: file.path)?.number,
+                        role: model.role(of: file)
                     )
                     .id(Self.rowID(file.path))
                 }
@@ -156,14 +170,21 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
         Text(title).font(.caption.weight(.semibold)).textCase(.uppercase).foregroundStyle(.secondary)
     }
 
-    private var groups: [(folder: String, files: [FileDiff])] {
-        var order: [String] = []
-        var byFolder: [String: [FileDiff]] = [:]
+    /// Files by folder within their role, in the diff's order; `startsRole` on each role's first folder when
+    /// the files have more than one role.
+    private var groups: [FolderGroup] {
+        var order: [FolderGroup.Key] = []
+        var byKey: [FolderGroup.Key: [FileDiff]] = [:]
         for file in model.orderedFiles {
-            if byFolder[file.directory] == nil { order.append(file.directory) }
-            byFolder[file.directory, default: []].append(file)
+            let key = FolderGroup.Key(role: model.role(of: file).role, folder: file.directory)
+            if byKey[key] == nil { order.append(key) }
+            byKey[key, default: []].append(file)
         }
-        return order.map { ($0, byFolder[$0] ?? []) }
+        let hasRoles = order.contains { $0.role != .core }
+        return order.enumerated().map { index, key in
+            let starts = hasRoles && (index == 0 || order[index - 1].role != key.role)
+            return FolderGroup(key: key, files: byKey[key] ?? [], startsRole: starts ? key.role : nil)
+        }
     }
 
     private var tiles: [ChangeMapView.Tile] { ChangeMapView.tiles(for: model.orderedFiles) }
@@ -197,112 +218,36 @@ extension DiffFileNavigatorPanel where ItemMenu == EmptyView {
     }
 }
 
-private struct FolderRowView<Menu: View>: View {
-    let folder: String
-    let allViewed: Bool
-    let setViewed: (Bool) -> Void
-    let menu: Menu
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "folder").foregroundStyle(.secondary)
-            Text(folder.isEmpty ? "/" : folder).font(.caption.weight(.medium)).lineLimit(1).truncationMode(.head)
-            Spacer()
-        }
-        .padding(.top, 4)
-        .contextMenu {
-            Button("Mark all as viewed") { setViewed(true) }
-            Button("Mark all as not viewed") { setViewed(false) }
-            menu
-        }
+private struct FolderGroup {
+    struct Key: Hashable {
+        let role: ChangeRole
+        let folder: String
     }
+
+    let key: Key
+    let files: [FileDiff]
+    let startsRole: ChangeRole?
+
+    var id: Key { key }
+    var role: ChangeRole { key.role }
+    var folder: String { key.folder }
 }
+/// What the pull request is about, and the focus (container), e.g. at the top of the PR overview.
+public struct ChangeFocusPanel: View {
+    private let model: DiffScreenModel
 
-private struct FileRowView<Menu: View>: View {
-    let file: FileDiff
-    let isViewed: Bool
-    let isSelected: Bool
-    let select: () -> Void
-    let toggleViewed: () -> Void
-    let menu: Menu
-    var readingNumber: Int?
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Toggle("Viewed", isOn: Binding(get: { isViewed }, set: { _ in toggleViewed() }))
-                .toggleStyle(.checkbox)
-                .labelsHidden()
-            FileKindIcon(kind: file.kind)
-            Text(file.fileName).lineLimit(1).foregroundStyle(isViewed ? .secondary : .primary)
-            if let readingNumber {
-                Text(verbatim: "\(readingNumber)")
-                    .font(.system(size: 9, weight: .bold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .frame(minWidth: 14, minHeight: 14)
-                    .background(AIAccent.border, in: Circle())
-                    .help("Suggested reading order (AI)")
-            }
-            Spacer(minLength: 4)
-            Text(verbatim: "+\(file.additions) −\(file.deletions)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-        }
-        .font(.callout)
-        .padding(.leading, 14)
-        .padding(.vertical, 3)
-        .padding(.trailing, 6)
-        .background(isSelected ? SylvraColor.brandPrimary.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
-        .contentShape(Rectangle())
-        .onTapGesture(perform: select)
-        .contextMenu {
-            Button(isViewed ? "Mark as not viewed" : "Mark as viewed", action: toggleViewed)
-            menu
-        }
+    public init(model: DiffScreenModel) {
+        self.model = model
     }
-}
 
-/// A folder in the tree: chevron, name, file count, aggregated +/− and an all-viewed checkbox (pure).
-private struct TreeFolderRowView<Menu: View>: View {
-    let node: FileTreeNode
-    let isCollapsed: Bool
-    let viewedCount: Int
-    let toggle: () -> Void
-    let setViewed: (Bool) -> Void
-    let menu: Menu
-
-    var body: some View {
-        let fileCount = node.files.count
-        HStack(spacing: 6) {
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.semibold))
-                .rotationEffect(.degrees(isCollapsed ? 0 : 90))
-                .frame(width: 10)
-                .foregroundStyle(.secondary)
-            Image(systemName: isCollapsed ? "folder" : "folder.fill")
-                .foregroundStyle(SylvraColor.brandPrimary.opacity(0.8))
-            Text(node.name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-            Text("\(fileCount)")
-                .font(.caption2.weight(.semibold).monospacedDigit())
-                .padding(.horizontal, 5)
-                .background(.quaternary, in: Capsule())
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 4)
-            Text(verbatim: "+\(node.additions) −\(node.deletions)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-            Toggle("All viewed", isOn: Binding(get: { viewedCount == fileCount }, set: { setViewed($0) }))
-                .toggleStyle(.checkbox)
-                .labelsHidden()
-                .help("\(viewedCount) of \(fileCount) viewed")
-        }
-        .padding(.vertical, 4)
-        .padding(.trailing, 6)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: toggle)
-        .contextMenu {
-            Button("Mark all as viewed") { setViewed(true) }
-            Button("Mark all as not viewed") { setViewed(false) }
-            menu
+    public var body: some View {
+        if !model.files.isEmpty {
+            ChangeFocusView(
+                shares: model.focusShares, summary: model.aiFocus?.summary, focus: model.focus,
+                unviewedNoise: model.unviewedNoise.count,
+                setFocus: { focus in withAnimation(.snappy) { model.focus = focus } },
+                markNoiseViewed: { Task { await model.markNoiseViewed() } },
+                selectRole: { role in Task { await model.showRole(role) } })
         }
     }
 }

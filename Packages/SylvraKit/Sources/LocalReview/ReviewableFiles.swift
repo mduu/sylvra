@@ -27,10 +27,12 @@ public enum ReviewableFiles {
                     }
                 }
             }
-            return ReviewableFile(
+            var reviewable = ReviewableFile(
                 path: file.path, patch: patch.joined(separator: "\n"), changedNewLines: changed,
                 visibleNewLines: visible,
-                isNoise: file.kind.isNoise)
+                isNoise: file.kind.isNoise || file.isFormattingOnly)
+            reviewable.previousPath = file.status == .renamed ? file.previousPath : nil
+            return reviewable
         }
     }
 }
