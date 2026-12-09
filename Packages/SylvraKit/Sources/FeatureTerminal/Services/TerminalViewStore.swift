@@ -84,8 +84,12 @@ private final class SessionDelegate: LocalProcessTerminalViewDelegate {
     nonisolated func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
 
     nonisolated func bellRang(source: LocalProcessTerminalView, style: BellStyle) {
-        if style.playsSound { source.playDefaultBell() }
-        Task { @MainActor in self.model?.ringBell(self.id, appIsActive: NSApp.isActive) }
+        // SwiftTerm may report the bell from its parse thread: beep (what `playDefaultBell` does) on the main actor.
+        let playsSound = style.playsSound
+        Task { @MainActor in
+            if playsSound { NSSound.beep() }
+            self.model?.ringBell(self.id, appIsActive: NSApp.isActive)
+        }
     }
 
     nonisolated func processTerminated(source: TerminalView, exitCode: Int32?) {

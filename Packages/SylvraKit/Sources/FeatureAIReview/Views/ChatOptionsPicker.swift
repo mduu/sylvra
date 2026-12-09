@@ -39,6 +39,6 @@ struct ChatOptionsPicker: View {
     }
 
     private func binding(_ value: String, set: @escaping (String) -> Void) -> Binding<String> {
-        Binding(get: { value }, set: set)
+        Binding(get: { value }, set: { set($0) })
     }
 }

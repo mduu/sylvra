@@ -68,7 +68,7 @@ public struct LocalReviewRunner: Sendable {
     public func run(
         _ options: LocalReviewOptions, report: @escaping @MainActor @Sendable (String) -> Void
     ) async throws -> LocalReviewReport {
-        await report("Collecting the changes…")
+        report("Collecting the changes…")
         let changes = try await LocalChanges.load(
             in: options.directory, base: options.base, committedOnly: options.committedOnly, runner: runner)
         let root = changes.root
@@ -81,7 +81,7 @@ public struct LocalReviewRunner: Sendable {
                 changes: changes, settings: settings, fileCount: 0, result: nil, failures: [], bar: setup.bar,
                 team: team, isTeamBar: setup.isTeamBar)
         }
-        await report(
+        report(
             "Reviewing \(files.count) file(s) against \(changes.base) with "
                 + "\(settings.models.joined(separator: " + ")) (effort \(settings.effortSummary))"
                 + (options.hints.isEmpty ? "" : ", \(options.hints.count) hint(s)") + "…")

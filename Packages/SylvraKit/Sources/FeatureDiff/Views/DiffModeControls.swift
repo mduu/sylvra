@@ -6,7 +6,7 @@ struct DiffLayoutControl: View {
     let setLayout: (DiffScreenModel.Layout) -> Void
 
     var body: some View {
-        Picker("Layout", selection: Binding(get: { layout }, set: setLayout)) {
+        Picker("Layout", selection: Binding(get: { layout }, set: { setLayout($0) })) {
             ForEach(DiffScreenModel.Layout.allCases) { option in
                 Label(option.title, systemImage: option.icon).tag(option)
             }
