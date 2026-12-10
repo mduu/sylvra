@@ -17,6 +17,7 @@ public final class InboxScreenModel {
     public private(set) var snapshot = InboxSnapshot(sections: [:], loadedAt: .distantPast)
     /// Called after a refresh with pull requests where someone acted after the reviewer's last comment
     /// (wired by the app for notifications).
+    @ObservationIgnored var linkedSearchCache: (query: String, ids: Set<String>)?
     @ObservationIgnored public var onNewActivity: (([PullRequestSummary]) -> Void)?
     /// Called after a refresh with what happened on the user's own pull requests (wired by the app for
     /// notifications).
@@ -328,16 +329,6 @@ public final class InboxScreenModel {
             await refresh()
             try? await Task.sleep(for: interval)
         }
-    }
-
-    func matchesSearch(_ pullRequest: PullRequestSummary) -> Bool {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return true }
-        // Links (also a whole chat message holding them) find the pull requests they name.
-        let linked = PullRequestReference.links(in: query)
-        if !linked.isEmpty { return linked.contains(pullRequest.id) }
-        return [pullRequest.title, pullRequest.id.description, pullRequest.author.login, pullRequest.headRefName]
-            .contains { $0.localizedCaseInsensitiveContains(query) }
     }
 
     private static func message(for error: any Error) -> String {

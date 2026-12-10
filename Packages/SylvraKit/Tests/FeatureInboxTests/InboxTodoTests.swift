@@ -134,5 +134,41 @@ struct InboxLinkTodoTests {
         #expect(await model.addTodos(linkedIn: "https://github.com/acme/billing/pull/99999") == nil)
         #expect(model.linkStatus == .failed("Not found on GitHub: acme/billing#99999"))
         #expect(await model.addTodos(linkedIn: "no link here") == nil)
+        #expect(model.linkStatus == .failed("No links to pull requests on the clipboard"))
+    }
+
+    /// GitHub ignores the case of owner and repository: the to-do opened is the one GitHub names.
+    @Test func aLinkInAnotherCaseOpensThePullRequestAsGitHubNamesIt() async {
+        let canonical = PullRequestID(owner: "acme", repository: "billing", number: 7)
+        let model = InboxScreenModel(loader: DemoInboxLoader(), repositoryLoader: CaseInsensitiveLoader())
+        let first = await model.addTodos(linkedIn: "https://github.com/Acme/Billing/pull/7")
+        #expect(first == canonical)
+        #expect(model.isTodo(canonical))
+    }
+
+    @Test func aLinkInTheSearchFindsItsPullRequestInAnyCase() async throws {
+        let model = InboxScreenModel(loader: DemoInboxLoader())
+        await model.refresh()
+        let target = try #require(model.visibleSections.first?.pullRequests.first)
+        let id = target.id
+        model.searchText =
+            "Bitte reviewen: https://github.com/\(id.owner.uppercased())/\(id.repository)/pull/\(id.number)\n"
+        #expect(model.visibleSections.flatMap(\.pullRequests).map(\.id) == [id])
+    }
+}
+
+/// Finds any pull request, named in lowercase as GitHub would.
+private struct CaseInsensitiveLoader: RepositoryPullRequestLoading {
+    func openPullRequestCounts(for repositories: [InboxRepository]) async throws -> [String: Int] { [:] }
+
+    func loadPullRequests(_ query: PullRequestQuery, after cursor: String?) async throws -> RepositoryPullRequestPage {
+        RepositoryPullRequestPage(pullRequests: [], totalCount: 0, nextCursor: nil)
+    }
+
+    func pullRequest(_ id: PullRequestID) async throws -> PullRequestSummary? {
+        PullRequestSummary(
+            id: PullRequestID(owner: id.owner.lowercased(), repository: id.repository.lowercased(), number: id.number),
+            title: "t", author: UserRef(login: "a"), createdAt: .distantPast, updatedAt: .distantPast, additions: 1,
+            deletions: 0, headRefName: "h", baseRefName: "main")
     }
 }

@@ -15,11 +15,16 @@ extension InboxScreenModel {
     }
 
     /// Looks up the pull requests linked in `text` (whatever their state or repository) and puts them on the
-    /// to-do list. Returns the first one, to select it; `nil` when the text links none or none was found.
+    /// to-do list. Returns the first one as GitHub names it, to select it; `nil` when the text links none (also
+    /// reported) or none was found.
     @discardableResult
     public func addTodos(linkedIn text: String) async -> PullRequestID? {
         let ids = PullRequestReference.links(in: text)
-        guard !ids.isEmpty, let repositoryLoader else { return nil }
+        guard let repositoryLoader else { return nil }
+        guard !ids.isEmpty else {
+            linkStatus = .failed(String(localized: "No links to pull requests on the clipboard"))
+            return nil
+        }
         linkStatus = .adding(count: ids.count)
         var added: [PullRequestID] = []
         var missing: [PullRequestID] = []
@@ -37,7 +42,7 @@ extension InboxScreenModel {
                     continue
                 }
                 addTodo(summary)
-                added.append(id)
+                added.append(summary.id)
             } catch {
                 failure = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
             }
@@ -55,5 +60,24 @@ extension InboxScreenModel {
 
     public func dismissLinkStatus() {
         linkStatus = nil
+    }
+
+    func matchesSearch(_ pullRequest: PullRequestSummary) -> Bool {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return true }
+        // Links (also a whole chat message holding them) find the pull requests they name.
+        let linked = linkedInSearch(query)
+        if !linked.isEmpty { return linked.contains(pullRequest.id.description.lowercased()) }
+        return [pullRequest.title, pullRequest.id.description, pullRequest.author.login, pullRequest.headRefName]
+            .contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+
+    /// The pull requests the search text links to (owner and repository in lowercase, as GitHub ignores their
+    /// case), detected once per text rather than per pull request.
+    private func linkedInSearch(_ query: String) -> Set<String> {
+        if let cached = linkedSearchCache, cached.query == query { return cached.ids }
+        let ids = Set(PullRequestReference.links(in: query).map { $0.description.lowercased() })
+        linkedSearchCache = (query, ids)
+        return ids
     }
 }

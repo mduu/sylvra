@@ -39,11 +39,13 @@ extension RootScreen {
     }
 
     /// Puts the pull requests linked in the clipboard's text on the to-do list and opens the first; the inbox
-    /// shows progress and what wasn't found.
+    /// shows progress and what wasn't found. While the reviewer types (a comment, the search), it doesn't switch
+    /// away from what they're writing.
     func addFromClipboard() {
-        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        let isTyping = NSApp.keyWindow?.firstResponder is NSText
         Task {
-            if let first = await environment.inbox.addTodos(linkedIn: text) { selectedID = first }
+            if let first = await environment.inbox.addTodos(linkedIn: text), !isTyping { selectedID = first }
         }
     }
 
