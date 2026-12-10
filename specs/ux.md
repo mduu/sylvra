@@ -174,7 +174,8 @@ If GitHub reports `X-GitHub-SSO: partial-results`, the sidebar explains that the
 
 - Status dot: unread / updated since my last review / reviewed.
 - Badges only for meaningful states: draft, conflicts, CI failing, blocked, *AI-authored*, *changes since my review*.
-- Search (title, number, author, branch; a number or link is also looked up on GitHub) and filter chips (see above).
+- Search (title, number, author, branch; a number or link is also looked up on GitHub) and filter chips (see above). A link may come with the chat message around it: every pull request link in the text counts, Microsoft Defender Safe Links (Teams, Outlook) included, whatever the repository or state. Found pull requests the inbox doesn't list show below the sections (*On GitHub*), each with a *+ To-Do* button.
+- **Links from a chat**: *File › Add Pull Requests from Clipboard* (⇧⌘V, anywhere in the app; also in the command palette), ⌘V on the inbox list (not in the search field) or dropping links on it puts the linked pull requests on the to-do list and opens the first — a review request sent in Teams lands in the inbox in one step. While they are looked up a line at the bottom says so; links GitHub doesn't know are reported there.
 - **Stacks**: the layers of a stack stay together in a section, bottom first, where the first of them would be; each row shows `⧉ 2/4`. GitHub's stacks come from a separate small query (the inbox still loads if it fails); for other stacks the listed pull requests are linked by their branches (base = another one's head, same author, one candidate on each branch) and the badge shows only the symbol, since layers outside the inbox are unknown.
 
 ## 6. PR column

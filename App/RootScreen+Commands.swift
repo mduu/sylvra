@@ -33,8 +33,18 @@ extension RootScreen {
             showShortcuts: { overlay = .shortcuts },
             find: { if !TerminalFind.showIfFocused() { environment.diff.isSearchPresented = true } },
             nextCommit: { Task { await environment.diff.selectCommit(offset: 1) } },
-            previousCommit: { Task { await environment.diff.selectCommit(offset: -1) } }
+            previousCommit: { Task { await environment.diff.selectCommit(offset: -1) } },
+            addFromClipboard: addFromClipboard
         )
+    }
+
+    /// Puts the pull requests linked in the clipboard's text on the to-do list and opens the first; the inbox
+    /// shows progress and what wasn't found.
+    func addFromClipboard() {
+        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        Task {
+            if let first = await environment.inbox.addTodos(linkedIn: text) { selectedID = first }
+        }
     }
 
     enum Overlay: String, Identifiable {
@@ -80,6 +90,12 @@ extension RootScreen {
             },
             .init(id: "github", title: String(localized: "Open on GitHub"), subtitle: "⌘⇧G", icon: "safari") {
                 actions.openOnGitHub()
+            },
+            .init(
+                id: "clipboard", title: String(localized: "Add pull requests from clipboard"), subtitle: "⌘⇧V",
+                icon: "doc.on.clipboard"
+            ) {
+                actions.addFromClipboard()
             },
             .init(id: "shortcuts", title: String(localized: "Keyboard shortcuts"), subtitle: "?", icon: "keyboard") {
                 actions.showShortcuts()

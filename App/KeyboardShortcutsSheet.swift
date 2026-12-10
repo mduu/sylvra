@@ -25,6 +25,7 @@ struct KeyboardShortcutsSheet: View {
                 ("⌘⇧E / ⌘⇧K", String(localized: "Rephrase / shorten comment")),
                 ("⌘↩", String(localized: "Add comment to review")),
                 ("⌘⇧G", String(localized: "Open on GitHub")),
+                ("⌘⇧V", String(localized: "Add pull requests linked in the clipboard to To-Do")),
             ]
         ),
         (String(localized: "Help"), [("?", String(localized: "This overview"))]),

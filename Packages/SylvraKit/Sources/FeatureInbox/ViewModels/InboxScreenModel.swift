@@ -68,6 +68,8 @@ public final class InboxScreenModel {
 
     /// Pull requests the reviewer put on their to-do list, in their order (persisted).
     public internal(set) var todos = InboxTodoList()
+    /// Pull request links pasted or dropped on the inbox, while they are looked up (or why that failed).
+    public internal(set) var linkStatus: LinkStatus?
 
     /// Sidebar sections the user collapsed (section raw values and `repositories`; persisted).
     public private(set) var collapsedSections: Set<String> = []
@@ -329,8 +331,11 @@ public final class InboxScreenModel {
     }
 
     func matchesSearch(_ pullRequest: PullRequestSummary) -> Bool {
-        let query = searchText.trimmingCharacters(in: .whitespaces)
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return true }
+        // Links (also a whole chat message holding them) find the pull requests they name.
+        let linked = PullRequestReference.links(in: query)
+        if !linked.isEmpty { return linked.contains(pullRequest.id) }
         return [pullRequest.title, pullRequest.id.description, pullRequest.author.login, pullRequest.headRefName]
             .contains { $0.localizedCaseInsensitiveContains(query) }
     }

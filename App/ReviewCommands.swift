@@ -18,6 +18,7 @@ struct ReviewActions {
     var find: () -> Void = {}
     var nextCommit: () -> Void = {}
     var previousCommit: () -> Void = {}
+    var addFromClipboard: () -> Void = {}
 }
 
 extension FocusedValues {
@@ -29,6 +30,11 @@ struct ReviewCommands: Commands {
     @FocusedValue(\.reviewActions) private var actions
 
     var body: some Commands {
+        // Review requests sent as a link in a chat: copy the link (or the whole message), then ⇧⌘V anywhere.
+        CommandGroup(after: .newItem) {
+            Button("Add Pull Requests from Clipboard") { actions?.addFromClipboard() }
+                .keyboardShortcut("v", modifiers: [.command, .shift])
+        }
         CommandMenu("Review") {
             Button("Command Palette…") { actions?.showPalette() }.keyboardShortcut("k", modifiers: .command)
             Button("Find…") { actions?.find() }.keyboardShortcut("f", modifiers: .command)

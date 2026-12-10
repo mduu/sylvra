@@ -47,9 +47,13 @@ struct GitHubSearchContent<RowMenu: View>: View {
                     .selectionDisabled()
                 }
                 ForEach(results) { pullRequest in
-                    InboxRowView(pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id))
-                        .tag(pullRequest.id)
-                        .contextMenu { rowMenu(pullRequest) }
+                    HStack(alignment: .center, spacing: 6) {
+                        InboxRowView(pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id))
+                        // Named by a link from elsewhere: one click keeps it in the inbox.
+                        if mode == .namedPullRequests { addTodoButton(pullRequest) }
+                    }
+                    .tag(pullRequest.id)
+                    .contextMenu { rowMenu(pullRequest) }
                 }
                 if mode == .replacesSections, search.canLoadMore { loadMore }
             }
@@ -61,6 +65,21 @@ struct GitHubSearchContent<RowMenu: View>: View {
                 Text(title)
             }
         }
+    }
+
+    private func addTodoButton(_ pullRequest: PullRequestSummary) -> some View {
+        Button {
+            withAnimation(.snappy) { model.addTodo(pullRequest) }
+        } label: {
+            Label("To-Do", systemImage: "plus")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(SylvraColor.brandPrimary.opacity(0.15), in: Capsule())
+                .foregroundStyle(SylvraColor.brandPrimary)
+        }
+        .buttonStyle(.plain)
+        .help("Add to To-Do: keeps it at the top of the inbox until you check it off")
     }
 
     private var title: String {

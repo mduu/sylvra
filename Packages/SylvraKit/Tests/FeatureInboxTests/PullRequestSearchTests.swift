@@ -109,3 +109,36 @@ struct PullRequestSearchTests {
         #expect(model.browserGroups.map(\.title) == ["Closed & merged"])
     }
 }
+
+/// Links from a chat: whole messages, Safe Links, several at once.
+struct PullRequestLinkTests {
+    private let id = PullRequestID(owner: "acme", repository: "billing", number: 812)
+
+    @Test func findsLinksInAMessage() {
+        let message = """
+            Kannst du das reviewen? https://github.com/acme/billing/pull/812/files#diff-1 und
+            <https://github.com/acme/web/pull/7>. Danke! https://github.com/acme/billing/pull/812
+            """
+        #expect(
+            PullRequestReference.links(in: message)
+                == [id, PullRequestID(owner: "acme", repository: "web", number: 7)])
+        #expect(PullRequestReference.names(message))
+        #expect(!PullRequestReference.names("export rounding"))
+        #expect(PullRequestReference.links(in: "https://github.com/acme/billing/issues/812").isEmpty)
+    }
+
+    @Test func unwrapsSafeLinks() {
+        let wrapped =
+            "https://eur02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgithub.com%2Facme%2Fbilling%2Fpull%2F812"
+            + "&data=05%7C02&reserved=0"
+        #expect(PullRequestReference.links(in: wrapped) == [id])
+        #expect(PullRequestReference(wrapped) == .pullRequest(id))
+    }
+
+    @Test func aLinkWithNewlinesStillNamesItsPullRequest() {
+        #expect(PullRequestReference("https://github.com/acme/billing/pull/812\n") == .pullRequest(id))
+        #expect(
+            PullRequestQuery(repositories: [], text: "see https://github.com/acme/billing/pull/812").namedPullRequests
+                == [id])
+    }
+}

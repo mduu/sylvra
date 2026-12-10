@@ -112,3 +112,27 @@ struct InboxTodoModelTests {
         #expect(!model.isClosed(open.id))
     }
 }
+
+/// Links pasted or dropped on the inbox go on the to-do list.
+@MainActor
+struct InboxLinkTodoTests {
+    @Test func linkedPullRequestsGoOnTheToDoListWhateverTheirState() async throws {
+        let model = InboxScreenModel(loader: DemoInboxLoader(), repositoryLoader: DemoRepositoryPullRequestLoader())
+        await model.refresh()
+        let closed = try #require(
+            DemoRepositoryPullRequestLoader.closedPullRequests(in: InboxRepository(owner: "acme", name: "billing"))
+                .first)
+        let message = "Kannst du das reviewen? https://github.com/\(closed.id.owner)/billing/pull/\(closed.id.number)"
+        let first = await model.addTodos(linkedIn: message)
+        #expect(first == closed.id)
+        #expect(model.isTodo(closed.id))
+        #expect(model.linkStatus == nil)
+    }
+
+    @Test func unknownPullRequestsAreReported() async {
+        let model = InboxScreenModel(loader: DemoInboxLoader(), repositoryLoader: DemoRepositoryPullRequestLoader())
+        #expect(await model.addTodos(linkedIn: "https://github.com/acme/billing/pull/99999") == nil)
+        #expect(model.linkStatus == .failed("Not found on GitHub: acme/billing#99999"))
+        #expect(await model.addTodos(linkedIn: "no link here") == nil)
+    }
+}

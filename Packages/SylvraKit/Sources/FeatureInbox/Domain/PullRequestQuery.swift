@@ -62,7 +62,7 @@ public struct PullRequestQuery: Equatable, Sendable {
         case .pullRequest(let id): [id]
         case .number(let number):
             repositories.map { PullRequestID(owner: $0.owner, repository: $0.name, number: number) }
-        case nil: []
+        case nil: PullRequestReference.links(in: text)
         }
     }
 
@@ -98,7 +98,8 @@ public enum PullRequestReference: Equatable, Sendable {
     case pullRequest(PullRequestID)
 
     public init?(_ text: String) {
-        let text = text.trimmingCharacters(in: .whitespaces)
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("<"), text.hasSuffix(">") { text = String(text.dropFirst().dropLast()) }
         let digits = text.hasPrefix("#") ? String(text.dropFirst()) : text
         if !digits.isEmpty, digits.allSatisfy(\.isASCII), let number = Int(digits), number > 0 {
             self = .number(number)
@@ -111,10 +112,43 @@ public enum PullRequestReference: Equatable, Sendable {
         }
     }
 
+    /// The text names pull requests: a number, `owner/repo#1234`, or links to pull requests anywhere in it.
+    public static func names(_ text: String) -> Bool {
+        Self(text) != nil || !links(in: text).isEmpty
+    }
+
+    /// The pull requests linked anywhere in a text, e.g. a chat message pasted as a whole ("can you review
+    /// https://github.com/…/pull/12?"), in order and without repeats.
+    public static func links(in text: String) -> [PullRequestID] {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else {
+            return []
+        }
+        let range = NSRange(text.startIndex..., in: text)
+        var ids: [PullRequestID] = []
+        for match in detector.matches(in: text, range: range) {
+            guard let url = match.url, let id = pullRequest(url: url), !ids.contains(id) else { continue }
+            ids.append(id)
+        }
+        return ids
+    }
+
     /// `https://github.com/owner/repo/pull/1234` (with or without a tab such as `/files`; any host, so GitHub
     /// Enterprise links work too).
     private static func pullRequest(link: String) -> PullRequestID? {
-        guard let url = URL(string: link), url.scheme == "https" || url.scheme == "http" else { return nil }
+        URL(string: link).flatMap { pullRequest(url: $0) }
+    }
+
+    /// A pull request link, also wrapped by Microsoft Defender's Safe Links (Teams, Outlook): the real link is
+    /// its `url` parameter.
+    private static func pullRequest(url: URL) -> PullRequestID? {
+        guard url.scheme == "https" || url.scheme == "http" else { return nil }
+        if url.host()?.contains("safelinks") == true,
+            let wrapped = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                .first(where: { $0.name == "url" })?.value.flatMap(URL.init(string:)),
+            wrapped.host()?.contains("safelinks") != true
+        {
+            return pullRequest(url: wrapped)
+        }
         let parts = url.pathComponents.filter { $0 != "/" }
         guard parts.count >= 4, parts[2] == "pull", let number = Int(parts[3]), number > 0 else { return nil }
         return PullRequestID(owner: parts[0], repository: parts[1], number: number)

@@ -5,7 +5,7 @@ import SylvraCore
 /// The inbox sidebar (container): owns loading and periodic refresh.
 public struct InboxScreen: View {
     @Bindable var model: InboxScreenModel
-    @Binding private var selection: PullRequestID?
+    @Binding var selection: PullRequestID?
     /// To-dos just checked off: they stay a moment, checked, before they leave the list.
     @State var completing: Set<PullRequestID> = []
 
@@ -29,6 +29,8 @@ public struct InboxScreen: View {
             }
         }
         .task(id: model.gitHubSearchKey) { await model.searchOnGitHub() }
+        .onPasteCommand(of: [.url, .plainText], perform: pasteLinks)
+        .dropDestination(for: URL.self) { urls, _ in dropLinks(urls) }
         .listStyle(.sidebar)
         .environment(\.inboxSelection, selection)
         .scrollContentBackground(.hidden)
@@ -49,6 +51,7 @@ public struct InboxScreen: View {
         .overlay { overlay }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
+                linkStatusView
                 if case .failed = model.loadState, !model.snapshot.isEmpty {
                     Label("Offline — showing the last loaded pull requests", systemImage: "wifi.exclamationmark")
                         .font(.caption)

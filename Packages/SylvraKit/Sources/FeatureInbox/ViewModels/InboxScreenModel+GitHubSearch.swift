@@ -41,7 +41,7 @@ extension InboxScreenModel {
     public var gitHubSearchMode: GitHubSearchMode? {
         guard browser == nil, gitHubSearch != nil else { return nil }
         if filter.state != .open { return .replacesSections }
-        return PullRequestReference(searchText) == nil ? nil : .namedPullRequests
+        return PullRequestReference.names(searchText) ? .namedPullRequests : nil
     }
 
     /// The pull requests found on GitHub, as listed: filtered, and without those on the to-do list or (below the
