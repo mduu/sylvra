@@ -40,4 +40,10 @@ struct SuggestionBlockTests {
     @Test func rationaleOnlyWithoutCode() {
         #expect(SuggestionBlock.commentBody(rationale: "Why?", code: nil, replacing: "x") == "Why?")
     }
+
+    /// Prose wraps in the composer; a suggestion keeps its long lines and scrolls sideways.
+    @Test func theComposerWrapsProseButNotCode() {
+        #expect(CommentComposerView.wrapsLines(of: "Rounding per line loses cents."))
+        #expect(!CommentComposerView.wrapsLines(of: "Try:\n" + SuggestionBlock.make(code: "let a = 1")))
+    }
 }

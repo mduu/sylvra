@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Sideways scrolling for the diff's code: the rows are in a vertical lazy stack, so horizontal wheel and
 /// trackpad events (also ⇧ + mouse wheel) are taken while the pointer is over the diff and shift all code
-/// together, leaving the gutters in place.
+/// together, leaving the gutters in place. What scrolls sideways itself under the pointer (a comment with a
+/// long code line, a code block) keeps its events.
 struct HorizontalWheelScrolling: ViewModifier {
     let scroll: (CGFloat) -> Void
     @State private var monitor = WheelMonitor()
@@ -29,12 +30,30 @@ private final class WheelMonitor {
         stop()
         token = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             guard let self, self.isPointerInside,
-                abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
+                abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY),
+                !Self.scrollsSidewaysItself(at: event)
             else { return event }
             let factor: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 12
             scroll(-event.scrollingDeltaX * factor)
             return nil
         }
+    }
+
+    /// A scroll view under the pointer whose content is wider than it.
+    private static func scrollsSidewaysItself(at event: NSEvent) -> Bool {
+        guard let contentView = event.window?.contentView else { return false }
+        let point = contentView.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow
+        var view = contentView.hitTest(point)
+        while let current = view {
+            if let scrollView = current as? NSScrollView, scrollView.hasHorizontalScroller,
+                let document = scrollView.documentView,
+                document.frame.width > scrollView.contentView.bounds.width + 1
+            {
+                return true
+            }
+            view = current.superview
+        }
+        return false
     }
 
     func stop() {

@@ -27,7 +27,7 @@ struct CommentComposerView: View {
     var undoRewrite: (() -> Void)?
 
     @State private var isPreviewing = false
-    @FocusState private var isFocused: Bool
+    @State private var isFocused = false
 
     private var toneIssues: [ToneCheck.Issue] { isPreviewing ? [] : ToneCheck.issues(in: text) }
 
@@ -74,20 +74,20 @@ struct CommentComposerView: View {
                             .padding(8)
                     }
                 } else {
-                    TextEditor(text: $text)
-                        .font(.system(size: 12, design: .monospaced))
-                        .scrollContentBackground(.hidden)
-                        .focused($isFocused)
-                        .padding(4)
-                        .overlay(alignment: .topLeading) {
-                            if text.isEmpty {
-                                Text("Leave a comment — Markdown supported")
-                                    .foregroundStyle(.tertiary)
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 4)
-                                    .allowsHitTesting(false)
-                            }
+                    CommentTextEditor(
+                        text: $text, wrapsLines: Self.wrapsLines(of: text), focusesOnAppear: true,
+                        isFocused: $isFocused
+                    )
+                    .padding(4)
+                    .overlay(alignment: .topLeading) {
+                        if text.isEmpty {
+                            Text("Leave a comment — Markdown supported")
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .allowsHitTesting(false)
                         }
+                    }
                 }
             }
             .frame(minHeight: 80, maxHeight: 220)
@@ -136,6 +136,9 @@ struct CommentComposerView: View {
     }
 
     private var lineLabel: String { ReviewThreadView.lineLabel(location) }
+
+    /// Prose wraps; code (a suggestion or any fenced block) keeps its lines and scrolls sideways.
+    static func wrapsLines(of text: String) -> Bool { !text.contains("```") }
 
     static func progressTitle(_ style: CommentRewriteStyle, language: String?) -> String {
         switch style {
