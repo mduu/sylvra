@@ -134,6 +134,7 @@ final class AppEnvironment {
             loader: diffLoader, pollInterval: isDemo ? .seconds(2) : .seconds(60), defaults: isDemo ? nil : .standard)
         // AI agents read a per-PR worktree (never the shared IDE worktree, which may switch PRs meanwhile).
         let checkout: CheckoutService? = isDemo ? nil : CheckoutService()
+        diff.symbolSearcher = Self.symbolSearch(diffLoader: diffLoader, checkout: checkout)
         // The subscription's limits come with every Claude Code call (toolbar rings).
         let usage = ClaudeUsageModel(usage: isDemo ? .demo : nil)
         claudeUsage = usage

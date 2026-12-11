@@ -34,7 +34,9 @@ extension RootScreen {
             find: { if !TerminalFind.showIfFocused() { environment.diff.isSearchPresented = true } },
             nextCommit: { Task { await environment.diff.selectCommit(offset: 1) } },
             previousCommit: { Task { await environment.diff.selectCommit(offset: -1) } },
-            addFromClipboard: addFromClipboard
+            addFromClipboard: addFromClipboard,
+            goBack: environment.diff.goBack,
+            goForward: environment.diff.goForward
         )
     }
 

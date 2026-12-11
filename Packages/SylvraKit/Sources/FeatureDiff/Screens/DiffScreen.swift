@@ -10,7 +10,7 @@ import SylvraCore
 /// - `onAskAI` opens a chat about code selected with the mouse (location and selected text),
 /// - `openInIDE` opens a line in the reviewer's IDE (gutter button on hover, right-click menu).
 public struct DiffScreen<LineAccessory: View>: View {
-    @Bindable private var model: DiffScreenModel
+    @Bindable var model: DiffScreenModel
     private let pullRequestID: PullRequestID?
     private let headSHA: String?
     private let lineAccessory: (CodeLocation) -> LineAccessory
@@ -23,13 +23,13 @@ public struct DiffScreen<LineAccessory: View>: View {
     /// banner offers *Refresh*.
     private let refreshesAutomatically: () -> Bool
     @State private var diffIsWide = true
-    @State private var diffWidth = DiffWidth()
+    @State var diffWidth = DiffWidth()
     @State private var rowCache = DiffRowCache()
     @State private var commentAnchor: CodeLocation?
-    @State private var textSelection = DiffTextSelectionController()
+    @State var textSelection = DiffTextSelectionController()
     /// Only used to scroll while a selection is dragged past an edge (offsets, no IDs: see below).
-    @State private var scrollPosition = ScrollPosition()
-    @State private var scrollGeometry: ScrollGeometry?
+    @State var scrollPosition = ScrollPosition()
+    @State var scrollGeometry: ScrollGeometry?
 
     public init(
         model: DiffScreenModel,
@@ -62,6 +62,7 @@ public struct DiffScreen<LineAccessory: View>: View {
                 }
             }
             .animation(.snappy, value: model.isSearchPresented)
+            .overlay(alignment: .top) { SymbolLookupPanel(model: model, openInIDE: openInIDE) }
             .safeAreaInset(edge: .top) {
                 if let commit = model.selectedCommit, let position = model.commitPosition {
                     CommitModeBar(
@@ -121,118 +122,130 @@ public struct DiffScreen<LineAccessory: View>: View {
     @ViewBuilder private var content: some View {
         if model.diff != nil {
             ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                        ForEach(model.shownFiles) { file in
-                            Section {
-                                if !model.isCollapsed(file) {
-                                    fileBody(file)
-                                        .transition(.opacity.combined(with: .move(edge: .top)))
+                HStack(spacing: 0) {
+                    ScrollView {
+                        LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                            ForEach(model.shownFiles) { file in
+                                Section {
+                                    if !model.isCollapsed(file) {
+                                        fileBody(file)
+                                            .transition(.opacity.combined(with: .move(edge: .top)))
+                                    }
+                                } header: {
+                                    fileHeader(file)
+                                        .id(file.path)
                                 }
-                            } header: {
-                                fileHeader(file)
-                                    .id(file.path)
+                            }
+                        }
+                        // No `scrollPosition(id:)`: with pinned file headers the remembered top row was often a
+                        // header, and every re-render (e.g. a refresh) jumped back to the top of that file.
+                        // A new layout, scope or commit builds all rows from scratch: rows the lazy stack kept from
+                        // the previous mode (and animations between modes) left files rendered in a mix of modes.
+                        .id(renderMode)
+                        .animation(.snappy, value: model.revealedContext)
+                        .animation(.snappy, value: model.focus)
+                        .animation(.snappy, value: model.revealedNoise)
+                        .coordinateSpace(.named(DiffTextSelectionController.coordinateSpace))
+                        // One hover handler for all rows (see `DiffTextSelectionController.hover(at:)`).
+                        .onContinuousHover(
+                            coordinateSpace: .named(DiffTextSelectionController.coordinateSpace), perform: trackHover
+                        )
+                        // On the whole diff, not on a row: the lazy stack drops rows scrolled out while dragging.
+                        .simultaneousGesture(
+                            DragGesture(
+                                minimumDistance: 3, coordinateSpace: .named(DiffTextSelectionController.coordinateSpace)
+                            )
+                            .onChanged { value in
+                                textSelection.drag(
+                                    from: value.startLocation, to: value.location,
+                                    horizontalOffset: min(
+                                        model.horizontalOffset, model.maxHorizontalOffset(diffWidth: diffWidth.value)))
+                            }
+                            .onEnded { _ in textSelection.endDrag() }
+                        )
+                        .simultaneousGesture(
+                            SpatialTapGesture(coordinateSpace: .named(DiffTextSelectionController.coordinateSpace))
+                                .modifiers(.command)
+                                .onEnded { lookUpSymbol(at: $0.location) }
+                        )
+                    }
+                    .scrollPosition($scrollPosition)
+                    // The overview ruler beside it is the scroll bar.
+                    .scrollIndicators(.never, axes: .vertical)
+                    .onScrollGeometryChange(for: ScrollGeometry.self) {
+                        $0
+                    } action: { _, geometry in
+                        scrollGeometry = geometry
+                        textSelection.visibleRect = geometry.visibleRect
+                    }
+                    .onChange(of: renderMode) {
+                        textSelection.resetHover()
+                        textSelection.clear()
+                        guard let path = model.selectedPath else { return }
+                        Task { @MainActor in proxy.scrollTo(path, anchor: .top) }
+                    }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.width
+                    } action: { width in
+                        if diffWidth.value != width { diffWidth.value = width }
+                        let isWide = width >= 760  // room for two thread lanes of ~320 pt
+                        if diffIsWide != isWide { diffIsWide = isWide }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if model.isLoadingScope { DiffLoadingBadge().padding(10) }
+                    }
+                    .horizontalWheelScrolling { model.scrollHorizontally(by: $0, diffWidth: diffWidth.value) }
+                    .diffCopyShortcut { textSelection.copySelection() }
+                    .overlay(alignment: .bottom) { DiffHorizontalIndicator(model: model, width: diffWidth) }
+                    .modifier(DiffHorizontalOffsetEnvironment(model: model, width: diffWidth))
+                    .environment(\.diffIsWide, diffIsWide)
+                    .environment(\.diffTextSelection, textSelection)
+                    .onAppear(perform: connectTextSelection)
+                    .environment(\.diffRowCache, rowCache)
+                    .onChange(of: pullRequestID) {
+                        textSelection.resetHover()
+                        textSelection.clear()
+                        rowCache.removeAll()
+                    }
+                    .environment(
+                        \.diffSelectFinding,
+                        isCommitMode
+                            ? nil
+                            : model.selectFinding.map {
+                                DiffFindingSelection(owner: ObjectIdentifier(model), select: $0)
+                            }
+                    )
+                    .environment(\.diffOpenInIDE, openInIDE)
+                    .environment(\.diffSearchQuery, model.isSearchPresented ? model.searchQuery : "")
+                    .environment(
+                        \.diffCurrentMatch,
+                        model.currentSearchMatch.map { DiffScreenModel.lineAnchor(path: $0.path, line: $0.line) }
+                    )
+                    .onChange(of: model.selectedPath) { _, path in
+                        // Selected from its own header: the file is already in view.
+                        if model.keepsDiffPosition {
+                            model.keepsDiffPosition = false
+                            return
+                        }
+                        guard let path, model.focusedLine?.path != path else { return }
+                        withAnimation(.snappy) { proxy.scrollTo(path, anchor: .top) }
+                    }
+                    .onChange(of: model.headerRequest?.id) {
+                        guard let path = model.headerRequest?.path else { return }
+                        withAnimation(.snappy) { proxy.scrollTo(path, anchor: .top) }
+                    }
+                    .onChange(of: model.focusedLine?.token) {
+                        guard let target = model.focusedLine else { return }
+                        // Straight to the line: rows are identified by their anchors, so the lazy stack finds lines
+                        // it hasn't built yet. (Scrolling to the file first made the diff jump to the file's top.)
+                        Task { @MainActor in
+                            withAnimation(.smooth(duration: 0.35)) {
+                                proxy.scrollTo(
+                                    DiffScreenModel.lineAnchor(path: target.path, line: target.line), anchor: .center)
                             }
                         }
                     }
-                    // No `scrollPosition(id:)`: with pinned file headers the remembered top row was often a
-                    // header, and every re-render (e.g. a refresh) jumped back to the top of that file.
-                    // A new layout, scope or commit builds all rows from scratch: rows the lazy stack kept from
-                    // the previous mode (and animations between modes) left files rendered in a mix of modes.
-                    .id(renderMode)
-                    .animation(.snappy, value: model.revealedContext)
-                    .animation(.snappy, value: model.focus)
-                    .animation(.snappy, value: model.revealedNoise)
-                    .coordinateSpace(.named(DiffTextSelectionController.coordinateSpace))
-                    // One hover handler for all rows (see `DiffTextSelectionController.hover(at:)`).
-                    .onContinuousHover(
-                        coordinateSpace: .named(DiffTextSelectionController.coordinateSpace), perform: trackHover
-                    )
-                    // On the whole diff, not on a row: the lazy stack drops rows scrolled out while dragging.
-                    .simultaneousGesture(
-                        DragGesture(
-                            minimumDistance: 3, coordinateSpace: .named(DiffTextSelectionController.coordinateSpace)
-                        )
-                        .onChanged { value in
-                            textSelection.drag(
-                                from: value.startLocation, to: value.location,
-                                horizontalOffset: min(
-                                    model.horizontalOffset, model.maxHorizontalOffset(diffWidth: diffWidth.value)))
-                        }
-                        .onEnded { _ in textSelection.endDrag() }
-                    )
-                }
-                .scrollPosition($scrollPosition)
-                .onScrollGeometryChange(for: ScrollGeometry.self) {
-                    $0
-                } action: { _, geometry in
-                    scrollGeometry = geometry
-                    textSelection.visibleRect = geometry.visibleRect
-                }
-                .onChange(of: renderMode) {
-                    textSelection.resetHover()
-                    textSelection.clear()
-                    guard let path = model.selectedPath else { return }
-                    Task { @MainActor in proxy.scrollTo(path, anchor: .top) }
-                }
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.width
-                } action: { width in
-                    if diffWidth.value != width { diffWidth.value = width }
-                    let isWide = width >= 760  // room for two thread lanes of ~320 pt
-                    if diffIsWide != isWide { diffIsWide = isWide }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if model.isLoadingScope { DiffLoadingBadge().padding(10) }
-                }
-                .horizontalWheelScrolling { model.scrollHorizontally(by: $0, diffWidth: diffWidth.value) }
-                .diffCopyShortcut { textSelection.copySelection() }
-                .overlay(alignment: .bottom) { DiffHorizontalIndicator(model: model, width: diffWidth) }
-                .modifier(DiffHorizontalOffsetEnvironment(model: model, width: diffWidth))
-                .environment(\.diffIsWide, diffIsWide)
-                .environment(\.diffTextSelection, textSelection)
-                .onAppear(perform: connectTextSelection)
-                .environment(\.diffRowCache, rowCache)
-                .onChange(of: pullRequestID) {
-                    textSelection.resetHover()
-                    textSelection.clear()
-                    rowCache.removeAll()
-                }
-                .environment(
-                    \.diffSelectFinding,
-                    isCommitMode
-                        ? nil
-                        : model.selectFinding.map { DiffFindingSelection(owner: ObjectIdentifier(model), select: $0) }
-                )
-                .environment(\.diffOpenInIDE, openInIDE)
-                .environment(\.diffSearchQuery, model.isSearchPresented ? model.searchQuery : "")
-                .environment(
-                    \.diffCurrentMatch,
-                    model.currentSearchMatch.map { DiffScreenModel.lineAnchor(path: $0.path, line: $0.line) }
-                )
-                .onChange(of: model.selectedPath) { _, path in
-                    // Selected from its own header: the file is already in view.
-                    if model.keepsDiffPosition {
-                        model.keepsDiffPosition = false
-                        return
-                    }
-                    guard let path, model.focusedLine?.path != path else { return }
-                    withAnimation(.snappy) { proxy.scrollTo(path, anchor: .top) }
-                }
-                .onChange(of: model.headerRequest?.id) {
-                    guard let path = model.headerRequest?.path else { return }
-                    withAnimation(.snappy) { proxy.scrollTo(path, anchor: .top) }
-                }
-                .onChange(of: model.focusedLine?.token) {
-                    guard let target = model.focusedLine else { return }
-                    // Straight to the line: rows are identified by their anchors, so the lazy stack finds lines
-                    // it hasn't built yet. (Scrolling to the file first made the diff jump to the file's top.)
-                    Task { @MainActor in
-                        withAnimation(.smooth(duration: 0.35)) {
-                            proxy.scrollTo(
-                                DiffScreenModel.lineAnchor(path: target.path, line: target.line), anchor: .center)
-                        }
-                    }
+                    overviewRuler(proxy)
                 }
             }
         } else {
@@ -262,8 +275,10 @@ public struct DiffScreen<LineAccessory: View>: View {
             }
         }
     }
+}
 
-    private func startComment(path: String, side: CodeLocation.Side, line: Int, extends: Bool) {
+extension DiffScreen {
+    fileprivate func startComment(path: String, side: CodeLocation.Side, line: Int, extends: Bool) {
         var location = CodeLocation(path: path, line: line, side: side)
         if extends, let anchor = commentAnchor, anchor.path == path, anchor.side == side {
             let lines = anchor.lines

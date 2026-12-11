@@ -58,6 +58,9 @@ struct RootModelBridges: View {
             .onChange(of: aiHighlights) { _, highlights in
                 withAnimation(.snappy) { environment.diff.lineHighlights = highlights }
             }
+            .onChange(of: environment.review.threads.map(\.location), initial: true) { _, locations in
+                environment.diff.commentLocations = locations
+            }
             .onChange(of: environment.aiReview.preparation) {
                 if environment.aiReview.runState == .running { environment.activity.start(aiReviewJob) }
             }

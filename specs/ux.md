@@ -251,7 +251,7 @@ The diff must feel like the best diff one has ever used: fast, beautiful and ins
 - **Animated context expansion**: "⋯ 24 unchanged lines ⋯" unfolds smoothly (a small spinner replaces the buttons while the file loads for the first expansion).
 - **Focus lens**: unchanged code is slightly dimmed in focused mode; the change is in the light.
 - **Moved code** shown with a neutral tint and an animated link to its origin.
-- **Overview ruler / minimap** with a heat strip of changes, comments and AI findings; click to jump.
+- **Overview ruler** as the diff's scroll bar (in place of the system one): along the whole diff (in *Full file* the whole file), added lines in green, removed in red, replaced in gold on the left; AI findings in the AI accent and comment threads as violet dots on the right; the visible part as a thumb. Clicking a mark goes to its line, clicking elsewhere scrolls there, dragging scrolls. Marks are placed by row, so tall rows (threads, finding cards) shift them slightly; collapsed files and folded noise take one row each.
 - **Sticky file and scope headers** (current type / function).
 - **120 fps** scrolling, even on huge files.
 
@@ -272,6 +272,16 @@ The diff must feel like the best diff one has ever used: fast, beautiful and ins
 ### 7.4 Threads in the diff
 
 Existing threads inline (collapsible) with reply, resolve / unresolve, reactions, edit / delete own comments, *Open on GitHub*. Outdated threads are marked and collapsed.
+
+### 7.5 Code navigation
+
+Search-based, like GitHub's code navigation — no language server, no build (Sylvra is no IDE):
+
+- **⌘-click a name** in the diff: Sylvra looks for lines declaring it — after a declaring keyword (`func`, `class`, `def`, `fn`, `let`, `const`, `type` …), as a member after modifiers and its type (`public decimal Total {`), a Go method, a TypeScript method, a Python or Go assignment at the start of a line. First in the pull request's own lines, then in the whole repository at the head with `git grep` in the per-PR worktree the AI agents read (never the user's clone; demo: the demo files). One declaration: the diff goes there. Several, or none: a list below the toolbar — declarations first, then the clicked file, the pull request's files, the rest; each with its line of code.
+- **⌘-click on a declaration** lists its usages instead (like JetBrains).
+- **A hit the diff doesn't show** (another file, unchanged code) opens as a preview of the lines around it, with *Show in Full File* (files of the pull request) and *Open in <IDE>*.
+- **Back / forward** (`⌃⌘←` / `⌃⌘→`, Review menu) between where a name was clicked and where it led, like Xcode.
+- Without types, members of the same name in different types are all found; the reviewer picks from the list.
 
 ## 8. Commenting
 
@@ -427,6 +437,8 @@ Sylvra updates itself from the GitHub Releases of `mduu/sylvra` (no Sparkle, no 
 | Quick open (PR or file) | `⌘P` |
 | Command palette | `⌘K` |
 | Find in diff | `⌘F` or `/` |
+| Go to declaration (on a declaration: its usages) | `⌘`-click a name |
+| Go back / forward (after ⌘-click) | `⌃⌘←` / `⌃⌘→` |
 | Keyboard shortcuts overview (Help menu) | `?` or `⌘/` |
 
 Built single-key shortcuts (active whenever no text is being edited — composer, chat, search and the terminal keep their keys): `j`/`k` next/previous file, `n`/`p` next/previous change, `.`/`,` next/previous AI finding, `v` toggle viewed, `i` AI inspector, `/` find, `?` shortcuts. Reactions on comments post to GitHub immediately on click (an explicit action, like on github.com).

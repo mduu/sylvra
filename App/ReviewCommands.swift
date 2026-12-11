@@ -19,6 +19,8 @@ struct ReviewActions {
     var nextCommit: () -> Void = {}
     var previousCommit: () -> Void = {}
     var addFromClipboard: () -> Void = {}
+    var goBack: () -> Void = {}
+    var goForward: () -> Void = {}
 }
 
 extension FocusedValues {
@@ -45,6 +47,10 @@ struct ReviewCommands: Commands {
             Button("Previous Change  (p)") { actions?.previousChange() }
             Button("Next Commit") { actions?.nextCommit() }.keyboardShortcut("]", modifiers: .option)
             Button("Previous Commit") { actions?.previousCommit() }.keyboardShortcut("[", modifiers: .option)
+            // After ⌘-click on a name: back to where it was clicked, like Xcode.
+            Button("Go Back") { actions?.goBack() }.keyboardShortcut(.leftArrow, modifiers: [.control, .command])
+            Button("Go Forward") { actions?.goForward() }.keyboardShortcut(
+                .rightArrow, modifiers: [.control, .command])
             Divider()
             Button("Next AI Finding") { actions?.nextFinding() }.keyboardShortcut(
                 .downArrow, modifiers: [.command, .option])

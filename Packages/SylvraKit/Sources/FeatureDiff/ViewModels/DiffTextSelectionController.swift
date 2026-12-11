@@ -204,6 +204,22 @@ final class DiffTextSelectionController {
         return true
     }
 
+    /// The name under a click (content coordinates) and its line: for ⌘-click navigation. Side by side, the
+    /// left half is the old version.
+    func symbol(at point: CGPoint, horizontalOffset: CGFloat, hunks: (String) -> [Hunk])
+        -> DiffSymbol?
+    {
+        guard let key = row(containing: point), let info = rows[key] else { return nil }
+        let column = Int(((point.x - info.frame.minX + horizontalOffset) / Self.characterWidth).rounded(.down))
+        let fileHunks = hunks(key.path)
+        guard fileHunks.indices.contains(key.hunk) else { return nil }
+        let lines = DiffTextSelection.lines(of: fileHunks[key.hunk], lane: key.lane)
+        guard lines.indices.contains(key.row), let line = lines[key.row],
+            let symbol = SymbolNavigation.identifier(in: line.text, at: column)
+        else { return nil }
+        return DiffSymbol(name: symbol.name, line: line, path: key.path)
+    }
+
     private func position(at point: CGPoint, in key: RowKey, horizontalOffset: CGFloat) -> DiffTextPosition? {
         guard let info = rows[key] else { return nil }
         let column = Int(((point.x - info.frame.minX + horizontalOffset) / Self.characterWidth).rounded())
@@ -223,4 +239,11 @@ final class DiffTextSelectionController {
     private func distance(_ y: CGFloat, _ frame: CGRect) -> CGFloat {
         y < frame.minY ? frame.minY - y : (y >= frame.maxY ? y - frame.maxY + 0.5 : 0)
     }
+}
+
+/// A name in the diff's code and the line it is on.
+struct DiffSymbol {
+    let name: String
+    let line: DiffLine
+    let path: String
 }

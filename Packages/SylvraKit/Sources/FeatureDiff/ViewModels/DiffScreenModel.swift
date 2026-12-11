@@ -57,6 +57,13 @@ public final class DiffScreenModel {
     var highlightIndex: [String: [LineHighlight]] = [:]
     /// Called with a finding ID when the reviewer clicks its highlight in the diff (set by the app).
     @ObservationIgnored public var selectFinding: ((String) -> Void)?
+    /// ⌘-click on a name: what was found (see `lookUp`); places visited for back and forward.
+    public internal(set) var symbolLookup: SymbolLookup?
+    public internal(set) var navigationHistory = NavigationHistory()
+    /// Searches the repository beyond the pull request's lines (`nil`: only those).
+    @ObservationIgnored public var symbolSearcher: (any SymbolSearching)?
+    /// Where the pull request's comment threads are (for the overview ruler).
+    public var commentLocations: [CodeLocation] = []
     /// Last error of a background action (viewed sync, full-file loading), shown as a banner.
     public var lastError: String?
 

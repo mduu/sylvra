@@ -14,6 +14,8 @@ struct KeyboardShortcutsSheet: View {
                 (". / ,", String(localized: "Next / previous AI finding")),
                 ("⌘K", String(localized: "Command palette")),
                 ("⌘F  /", String(localized: "Find in diff")),
+                ("⌘-click", String(localized: "Go to declaration (on a declaration: its usages)")),
+                ("⌃⌘← / ⌃⌘→", String(localized: "Go back / forward")),
             ]
         ),
         (

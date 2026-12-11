@@ -56,8 +56,11 @@ public struct DemoDiffLoader: DiffLoading {
             nodeID: "demo")
     }
 
+    /// The files whose whole content the demo has (full file, ⌘-click search).
+    public static let pathsWithContent = ["Sources/Billing/InvoiceService.swift"]
+
     public func loadFileContent(for id: PullRequestID, path: String, ref: String) async throws -> String {
-        guard path == "Sources/Billing/InvoiceService.swift" else { return "" }
+        guard Self.pathsWithContent.contains(path) else { return "" }
         return Self.invoiceServiceHead
     }
 
