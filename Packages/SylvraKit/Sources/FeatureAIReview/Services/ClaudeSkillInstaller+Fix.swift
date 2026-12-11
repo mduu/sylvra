@@ -49,8 +49,8 @@ extension ClaudeSkillInstaller {
 
         ```bash
         round="${TMPDIR:-/tmp}/sylvra-round-$(basename "$(git rev-parse --show-toplevel)").json"
-        "\(path)" review -o "${TMPDIR:-/tmp}/sylvra-review.md" --round "$round" \\
-          --rating-comment "${TMPDIR:-/tmp}/sylvra-rating.md"
+        rating="${TMPDIR:-/tmp}/sylvra-rating-$(basename "$(git rev-parse --show-toplevel)").md"
+        "\(path)" review -o "${TMPDIR:-/tmp}/sylvra-review.md" --round "$round" --rating-comment "$rating"
         ```
 
         `--round` keeps each review for the next one: the reviewers then know what you fixed and what you \
@@ -112,7 +112,8 @@ extension ClaudeSkillInstaller {
         `sylvra-review` skill describes in *Ready to post — or keep working* \
         (`~/.claude/skills/\(skillName)/SKILL.md`) — only on the user's yes. The rating names the reviewed \
         commit only without uncommitted changes: after committing and pushing, one more review gives the \
-        reviewers a rating of exactly what they see.
+        reviewers a rating of exactly what they see. Below the bar, or when the user wants to wait: they can \
+        have the last round's rating posted later (*Post the rating later* in the same skill).
         """
     }
     // swiftlint:enable function_body_length

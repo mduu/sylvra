@@ -30,12 +30,12 @@ extension ClaudeSkillInstaller {
         holds only the progress:
 
         ```bash
-        "\(path)" review -o "${TMPDIR:-/tmp}/sylvra-review.md" \\
-          --rating-comment "${TMPDIR:-/tmp}/sylvra-rating.md"
+        rating="${TMPDIR:-/tmp}/sylvra-rating-$(basename "$(git rev-parse --show-toplevel)").md"
+        "\(path)" review -o "${TMPDIR:-/tmp}/sylvra-review.md" --rating-comment "$rating"
         ```
 
-        `--rating-comment` also writes the rating and knowledge as a pull request comment, for the step \
-        *Post the rating to the pull request* below (it posts nothing itself).
+        `--rating-comment` also writes the rating and knowledge as a pull request comment, one file per \
+        repository, for posting it to the pull request — now or later (below; it posts nothing itself).
 
         ## Show the progress
 
@@ -163,7 +163,7 @@ extension ClaudeSkillInstaller {
 
         **✅ Ready**: check whether the branch has an open pull request on GitHub: \
         `gh pr view --json number,url,state` (skip this without a word if `gh` isn't there, there is no open \
-        pull request, or the review wrote no `sylvra-rating.md`). If there is one, ask the user once: \
+        pull request, or the review wrote no rating file). If there is one, ask the user once: \
         "Post the rating and knowledge as a comment on pull request #<number>?" — never post without their yes; \
         the comment is visible to everyone with access to the repository. If the review included uncommitted \
         or unpushed changes, say so: the pull request doesn't have them yet, and the comment names the reviewed \
@@ -174,18 +174,37 @@ extension ClaudeSkillInstaller {
         the app does):
 
         ```bash
+        rating="${TMPDIR:-/tmp}/sylvra-rating-$(basename "$(git rev-parse --show-toplevel)").md"
         export SYLVRA_ME=$(gh api user --jq .login)
         id=$(gh api "repos/{owner}/{repo}/issues/<number>/comments" --paginate \\
           --jq '.[] | select(.user.login == env.SYLVRA_ME and (.body | contains("\(AIReviewRatingComment.marker)"))) | .id' \\
           | tail -1)
         if [ -n "$id" ]; then
-          gh api -X PATCH "repos/{owner}/{repo}/issues/comments/$id" -F body=@"${TMPDIR:-/tmp}/sylvra-rating.md"
+          gh api -X PATCH "repos/{owner}/{repo}/issues/comments/$id" -F body=@"$rating"
         else
-          gh pr comment <number> --body-file "${TMPDIR:-/tmp}/sylvra-rating.md"
+          gh pr comment <number> --body-file "$rating"
         fi
         ```
 
-        Post the file as it is (don't rewrite it), then give the user the link to the comment.
+        Post the file as it is (don't rewrite it), then give the user the link to the comment. When the user \
+        says no for now, tell them they can have it posted later.
+
+        ## Post the rating later
+
+        The user may ask for the rating afterwards ("post the rating to the PR", "poste die Einschätzung"): \
+        after fixing and pushing, after a `sylvra-fix` loop, in a later session. Asking for it is their yes, \
+        also below the bar. Post the last review's rating of this repository — never write one yourself:
+
+        1. **Find it**: the rating file above. Missing (the review ran without `--rating-comment`, or the temp \
+        folder was cleared): say so and offer to review again.
+        2. **Still current?** Show its heading line (`grep -m1 '^### ' "$rating"`: the rating and the reviewed \
+        commit) and when it was written (`date -r "$rating"`). If commits came after it \
+        (`git log -1 --format=%cd`), or the commit in the heading isn't the pull request's head, say that it \
+        rates an older state and offer to review again first; post the older one only if the user still wants \
+        it. A heading without a commit: the review included uncommitted changes.
+        3. **Which pull request**: the one the user names, else the branch's open one \
+        (`gh pr view --json number,url,state`); none open: say so and post nothing.
+        4. **Post** it with the snippet above (it updates Sylvra's earlier rating comment), then give the link.
 
         ## Change visuals
 

@@ -68,7 +68,10 @@ struct ClaudeSkillInstallerTests {
 struct ClaudeSkillRatingCommentTests {
     @Test func theSkillAsksBeforePostingTheRatingAndUpdatesAnEarlierOne() throws {
         let skill = ClaudeSkillInstaller.skill(commandLineTool: "/usr/local/bin/sylvra")
-        #expect(skill.contains("--rating-comment \"${TMPDIR:-/tmp}/sylvra-rating.md\""))
+        #expect(skill.contains("--rating-comment \"$rating\""))
+        #expect(skill.contains("sylvra-rating-$(basename"))
+        #expect(skill.contains("## Post the rating later"))
+        #expect(skill.contains("Asking for it is their yes"))
         #expect(skill.contains("## Ready to post — or keep working"))
         #expect(skill.contains("**⛔ Not yet**: don't offer to post."))
         #expect(skill.contains("run the review again with the same command"))
@@ -79,7 +82,9 @@ struct ClaudeSkillRatingCommentTests {
         // A shell line continuation, not two lines joined by the Swift string.
         #expect(skill.contains("--paginate \\\n"))
         // The rendered shell snippet must parse.
-        let start = try #require(skill.range(of: "export SYLVRA_ME"))
+        let posting = try #require(skill.range(of: "update Sylvra's earlier rating comment"))
+        let start = try #require(
+            skill.range(of: "rating=\"${TMPDIR:-/tmp}/sylvra-rating-", range: posting.upperBound..<skill.endIndex))
         let end = try #require(skill.range(of: "fi\n", range: start.upperBound..<skill.endIndex))
         let script = String(skill[start.lowerBound..<end.upperBound])
         let process = Process()
@@ -114,7 +119,9 @@ struct ClaudeFixSkillTests {
         #expect(skill.contains("at most 3"))
         #expect(
             skill.contains(
-                "\"/usr/local/bin/sylvra\" review -o \"${TMPDIR:-/tmp}/sylvra-review.md\" --round \"$round\" \\\n"))
+                "\"/usr/local/bin/sylvra\" review -o \"${TMPDIR:-/tmp}/sylvra-review.md\" --round \"$round\" "
+                    + "--rating-comment \"$rating\"\n"))
+        #expect(skill.contains("*Post the rating later*"))
         #expect(skill.contains("--settle \"${TMPDIR:-/tmp}/sylvra-settle.json\""))
         #expect(skill.contains("every **critical** and **major** finding"))
         #expect(skill.contains("every **sign of slop**"))
