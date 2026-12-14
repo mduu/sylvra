@@ -110,15 +110,7 @@ struct AISummaryCardView: View {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                     if isExpanded { details }
-                    if !readingOrder.isEmpty {
-                        DisclosureGroup(isExpanded: $showsReadingOrder) {
-                            ReadingOrderView(steps: readingOrder) { openFile($0.path) }
-                                .padding(.top, 4)
-                        } label: {
-                            Text("Reading order (\(readingOrder.count) files)").aiFont(.caption).foregroundStyle(
-                                .secondary)
-                        }
-                    }
+                    readingOrderDisclosure
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) {
@@ -128,6 +120,8 @@ struct AISummaryCardView: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            // When it scrolls, text at the edges fades out instead of being cut off mid-line.
+            .mask { ScrollFade(isActive: contentHeight > Self.maxExpandedHeight) }
             .frame(height: min(max(contentHeight, 1), Self.maxExpandedHeight))
             if let footer { footer }
         }
@@ -135,6 +129,17 @@ struct AISummaryCardView: View {
         .background(AIAccent.lineGradient(opacity: 0.12), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(AIAccent.border.opacity(0.45)))
         .copyMenu(text: copyText)
+    }
+
+    @ViewBuilder private var readingOrderDisclosure: some View {
+        if !readingOrder.isEmpty {
+            DisclosureGroup(isExpanded: $showsReadingOrder) {
+                ReadingOrderView(steps: readingOrder) { openFile($0.path) }
+                    .padding(.top, 4)
+            } label: {
+                Text("Reading order (\(readingOrder.count) files)").aiFont(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 
     /// The reasons behind the badges (expanded), each where a badge's click scrolls to.
@@ -192,12 +197,13 @@ struct AISummaryCardView: View {
         _ section: Section, hasDetails: Bool, show: @escaping (Section) -> Void, @ViewBuilder label: () -> some View
     ) -> some View {
         if hasDetails {
+            // A chevron shows it opens something; brighter on hover.
             Button {
                 show(section)
             } label: {
-                label()
+                label().environment(\.verdictChipOpensDetails, true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(BadgeButtonStyle())
             .pointerStyle(.link)
         } else {
             label()
@@ -257,5 +263,43 @@ extension Takeaway {
     /// "Domain: Invoices now round VAT per invoice." in the badge's tooltip.
     fileprivate var tooltipLine: String {
         kind.map { "\($0.title): \(text)" } ?? text
+    }
+}
+
+/// Fades the top and bottom edge of a scrolling area (pure); opaque when it doesn't scroll.
+private struct ScrollFade: View {
+    let isActive: Bool
+    private let edge: CGFloat = 10
+
+    var body: some View {
+        if isActive {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: edge)
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: edge)
+            }
+        } else {
+            Rectangle()
+        }
+    }
+}
+
+/// A clickable badge: brighter while hovered, dimmed while pressed.
+private struct BadgeButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Hovering(isPressed: configuration.isPressed) { configuration.label }
+    }
+
+    private struct Hovering<Label: View>: View {
+        let isPressed: Bool
+        @ViewBuilder let label: () -> Label
+        @State private var isHovered = false
+
+        var body: some View {
+            label()
+                .brightness(isHovered ? 0.08 : 0)
+                .opacity(isPressed ? 0.7 : 1)
+                .onHover { isHovered = $0 }
+        }
     }
 }

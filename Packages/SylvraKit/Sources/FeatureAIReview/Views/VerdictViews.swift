@@ -173,6 +173,7 @@ struct VerdictChip: View {
     let symbol: String
     let title: String
     let tint: Color
+    @Environment(\.verdictChipOpensDetails) private var opensDetails
 
     var body: some View {
         HStack(spacing: 5) {
@@ -181,12 +182,24 @@ struct VerdictChip: View {
         }
         .aiFont(.caption2, weight: .bold)
         .foregroundStyle(tint)
-        .padding(.horizontal, 8)
+        .padding(.leading, 8)
+        .padding(.trailing, opensDetails ? 15 : 8)
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .trailing) {
+            if opensDetails {
+                Image(systemName: "chevron.right").font(.system(size: 8, weight: .heavy)).foregroundStyle(.secondary)
+                    .padding(.trailing, 7)
+            }
+        }
         .background(tint.opacity(0.15), in: Capsule())
         .contentShape(Capsule())
     }
+}
+
+extension EnvironmentValues {
+    /// The chip is a button that shows its reasons: it ends in a chevron.
+    @Entry var verdictChipOpensDetails = false
 }
 
 /// "Good" capsule with the merge verdict for the AI summary (pure).
@@ -216,24 +229,21 @@ struct SlopSignsView: View {
     var copyFindings: (() -> String)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(slop.level.advice).aiFont(.caption, weight: .semibold)
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(slop.signs, id: \.self) { sign in
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: "· \(sign.title)").aiFont(.caption, weight: .medium)
+                        .foregroundStyle(.secondary)
                     if !sign.rationale.isEmpty {
-                        Text(sign.rationale).aiFont(.caption).padding(.leading, 8)
+                        Text(sign.rationale).aiFont(.caption).foregroundStyle(.secondary).padding(.leading, 8)
                     }
-                    if !sign.evidence.isEmpty {
-                        HStack(spacing: 6) {
-                            ForEach(sign.evidence, id: \.self) { location in
-                                Button(location.description) { openLocation(location) }
-                                    .buttonStyle(.link)
-                                    .aiFont(.caption2)
-                            }
-                        }
-                        .padding(.leading, 8)
+                    // One place per row: long file names stay on one line instead of wrapping inside the link.
+                    ForEach(sign.evidence, id: \.self) { location in
+                        SlopPlaceLink(location: location) { openLocation(location) }
+                            .padding(.leading, 8)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -250,7 +260,32 @@ struct SlopSignsView: View {
                 .help("All findings as Markdown, for the author or their coding agent")
             }
         }
-        .foregroundStyle(.secondary)
+    }
+}
+
+/// A sign of slop's place (pure): clearly a link — an arrow, the brand color, underlined on hover.
+private struct SlopPlaceLink: View {
+    let location: CodeLocationText
+    let open: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.right.circle.fill").imageScale(.small)
+                Text(location.description)
+                    .underline(isHovered)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(SylvraColor.brandPrimary)
+        .aiFont(.caption, weight: .medium)
+        .pointerStyle(.link)
+        .onHover { isHovered = $0 }
+        .help("Show in the diff — marked below the line, with a comment to start from")
     }
 }
 
