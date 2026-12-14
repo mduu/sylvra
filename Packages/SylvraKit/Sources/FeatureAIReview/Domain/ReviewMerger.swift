@@ -167,6 +167,19 @@ public enum ReviewMerger {
         return DescriptionAssessment(fit: worst.fit, reason: worst.reason ?? "")
     }
 
+    /// The same sign in other words: similar titles, or somewhat similar ones at a place both name (two agents
+    /// describing the comments on the same lines).
+    static func isSameSign(_ sign: SlopSign, title: String, evidence: [CodeLocationText]) -> Bool {
+        let similarity = overlap(stems(sign.title), stems(title))
+        guard similarity < 0.6 else { return true }
+        let sharesPlace = sign.evidence.contains { known in
+            evidence.contains {
+                $0.path == known.path && $0.startLine <= known.endLine && known.startLine <= $0.endLine
+            }
+        }
+        return sharesPlace && similarity >= 0.3
+    }
+
     /// The highest slop level of all shards and models; signs named in other words by another agent are merged
     /// (more evidence), evidence only on lines the diff shows, at most eight signs.
     static func overallSlop(_ slops: [AgentReviewOutput.Slop], files: [String: ReviewableFile]) -> SlopAssessment? {
@@ -183,7 +196,7 @@ public enum ReviewMerger {
                 guard let first = shown.min(), let last = shown.max() else { return nil }
                 return CodeLocationText(path: path, startLine: first, endLine: last)
             }
-            if let index = signs.firstIndex(where: { overlap(stems($0.title), stems(raw.title)) >= 0.6 }) {
+            if let index = signs.firstIndex(where: { isSameSign($0, title: raw.title, evidence: evidence) }) {
                 signs[index].evidence += evidence.filter { !signs[index].evidence.contains($0) }
                 if signs[index].comment == nil { signs[index].comment = raw.comment }
             } else {

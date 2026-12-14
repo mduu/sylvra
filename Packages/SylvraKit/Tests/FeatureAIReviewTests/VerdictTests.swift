@@ -46,6 +46,22 @@ struct VerdictTests {
             ])
     }
 
+    @Test func theSameSignInOtherWordsAtTheSamePlaceIsOneSign() throws {
+        let first = try output(
+            #""slop":{"level":"some","signs":[{"title":"Derselbe Begründungssatz in fünf Kommentaren","rationale":"r","#
+                + #""evidence":[{"path":"A.swift","startLine":6,"endLine":8}]}]}"#)
+        let second = try output(
+            #""slop":{"level":"some","signs":[{"title":"Dieselbe Begründung steht in mehreren Kommentaren","#
+                + #""rationale":"r2","evidence":[{"path":"A.swift","startLine":8,"endLine":8}]},"#
+                + #"{"title":"Tests prüfen nur den Header","rationale":"r3","#
+                + #""evidence":[{"path":"A.swift","startLine":8,"endLine":8}]}]}"#)
+        let slop = try #require(ReviewMerger.merge([(first, opus), (second, opus)], files: [file]).slop)
+        // Somewhat similar at a shared place: one sign; a different sign at the same place stays its own.
+        #expect(
+            slop.signs.map(\.title) == ["Derselbe Begründungssatz in fünf Kommentaren", "Tests prüfen nur den Header"])
+        #expect(slop.signs.first?.evidence.count == 2)
+    }
+
     @Test func reviewsWithoutVerdictsStillLoad() throws {
         let json = #"{"summary":"s","findings":[],"patterns":[],"history":[]}"#
         let result = try JSONDecoder().decode(ReviewResult.self, from: Data(json.utf8))

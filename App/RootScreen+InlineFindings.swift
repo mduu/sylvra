@@ -62,11 +62,12 @@ extension RootScreen {
         .animation(.snappy, value: environment.aiReview.selectedFindingID)
     }
 
-    /// Signs of slop whose place ends on this line.
+    /// Signs of slop whose place ends on this line, as one line however many there are.
+    @ViewBuilder
     private func slopLines(at location: CodeLocation) -> some View {
         let marks = environment.aiReview.slopMarks(endingAt: location.path, line: location.line, for: selectedID)
-        return ForEach(marks) { mark in
-            SlopMarkLine(mark: mark) { startComment(from: mark) }
+        if !marks.isEmpty {
+            SlopMarkLine(marks: marks) { startComment(from: $0) }
                 .padding(.vertical, 3)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: 520, alignment: .leading)
