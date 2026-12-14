@@ -33,7 +33,7 @@ public struct WorktreesSettingsPane: View {
             } footer: {
                 Text(
                     // swiftlint:disable:next line_length
-                    "Sylvra checks pull requests out in its own worktrees, never in your working copy. Worktrees of merged or closed pull requests and worktrees unused for a week are removed automatically (every 15 minutes); worktrees in use or with changed files stay."
+                    "Sylvra checks pull requests out in its own worktrees, never in your working copy; repositories you give the AI chat as context too, at their default branch. Worktrees of merged or closed pull requests and worktrees unused for a week are removed automatically (every 15 minutes); worktrees in use (a chat's context included) or with changed files stay. Without a clone of yours, Sylvra keeps its own (shallow for context) and removes it once no worktree needs it."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)

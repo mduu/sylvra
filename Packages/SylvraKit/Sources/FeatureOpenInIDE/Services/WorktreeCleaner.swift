@@ -37,7 +37,8 @@ public struct WorktreeCleaner: Sendable {
         // A follow-up's worktree belongs to its build: removed when the pull request is open or the build is
         // discarded. The builds' worktrees are in use (see `cleanUp`); one no build knows any more (e.g. after a
         // crash while publishing) goes by age, unless it has changes (`hasChanges`).
-        if record.purpose == .followUp {
+        // A chat's context repository isn't tied to a pull request; the chats using it keep it (`openDirectories`).
+        if record.purpose == .followUp || record.purpose == .context {
             return now.timeIntervalSince(record.lastUsedAt) > retention ? .unused : nil
         }
         if isOpen == false { return .pullRequestClosed }
@@ -94,7 +95,7 @@ public struct WorktreeCleaner: Sendable {
         /// Due for removal but kept: files in them were changed.
         public var keptWithChanges: [WorktreeRecord] = []
         public var failed: [WorktreeRecord] = []
-        /// Sylvra's own clones (`repos/<owner>/<repo>`) no worktree used any more.
+        /// Sylvra's own clones (`repos/` and `context-repos/<owner>/<repo>`) no worktree used any more.
         public var removedClones: [String] = []
     }
 
@@ -129,7 +130,8 @@ public struct WorktreeCleaner: Sendable {
     /// space is precious. Returns the removed `owner/repo`s.
     public func removeUnusedCacheClones() async -> [String] {
         var removed: [String] = []
-        for clone in folders(in: storageRoot.appending(path: "repos"), depth: 2) {
+        let clones = ["repos", "context-repos"].flatMap { folders(in: storageRoot.appending(path: $0), depth: 2) }
+        for clone in clones {
             let parts = clone.pathComponents.suffix(2)
             let repository = parts.joined(separator: "/")
             let isRemoved: Bool =
@@ -150,7 +152,8 @@ public struct WorktreeCleaner: Sendable {
 
     // MARK: Disk
 
-    /// `worktrees/<owner>/<repo>` (IDE) and `agent-worktrees/<owner>/<repo>/pr-<n>` (AI).
+    /// `worktrees/<owner>/<repo>` (IDE), `agent-worktrees/<owner>/<repo>/pr-<n>` (AI) and
+    /// `context-worktrees/<owner>/<repo>` (chat context).
     private func discoverOnDisk() -> [WorktreeRecord] {
         let ide = folders(in: storageRoot.appending(path: "worktrees"), depth: 2).map {
             record(at: $0, purpose: .ide, pullRequest: nil)
@@ -163,7 +166,10 @@ public struct WorktreeCleaner: Sendable {
             }
             return record(at: url, purpose: .agent, pullRequest: id)
         }
-        return (ide + agent).filter { FileManager.default.fileExists(atPath: $0.path + "/.git") }
+        let context = folders(in: storageRoot.appending(path: "context-worktrees"), depth: 2).map {
+            record(at: $0, purpose: .context, pullRequest: nil)
+        }
+        return (ide + agent + context).filter { FileManager.default.fileExists(atPath: $0.path + "/.git") }
     }
 
     private func folders(in root: URL, depth: Int) -> [URL] {
@@ -198,7 +204,9 @@ public struct WorktreeCleaner: Sendable {
     /// Removes the now empty `<owner>/<repo>` folders above a removed worktree.
     private func removeEmptyParents(of url: URL) {
         var folder = url.deletingLastPathComponent()
-        let roots = ["worktrees", "agent-worktrees", "followup-worktrees", "repos"].map {
+        let roots = [
+            "worktrees", "agent-worktrees", "followup-worktrees", "context-worktrees", "repos", "context-repos",
+        ].map {
             storageRoot.appending(path: $0).path
         }
         while folder.path.hasPrefix(storageRoot.path + "/"), !roots.contains(folder.path),

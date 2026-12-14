@@ -79,14 +79,15 @@ public struct ClaudeCodeProvider: AgentProvider {
     }
 
     /// Flags that keep the agent read-only and independent of configuration inside the PR.
-    static func isolationArguments(workspace: URL?) -> [String] {
+    static func isolationArguments(workspace: URL?, more: [URL] = []) -> [String] {
         var arguments = [
             "--tools", "Read", "Grep", "Glob",
             "--permission-mode", "dontAsk",
             "--setting-sources", "user",
             "--strict-mcp-config",
         ]
-        if let workspace { arguments += ["--add-dir", workspace.path] }
+        let directories = [workspace].compactMap { $0 } + more
+        if !directories.isEmpty { arguments += ["--add-dir"] + directories.map(\.path) }
         return arguments
     }
 
@@ -115,7 +116,7 @@ public struct ClaudeCodeProvider: AgentProvider {
             "--append-system-prompt", chatSystemPrompt(language: request.language),
         ]
         if let effort = request.effort { arguments += ["--effort", effort] }
-        arguments += isolationArguments(workspace: request.workingDirectory)
+        arguments += isolationArguments(workspace: request.workingDirectory, more: request.additionalDirectories)
         if let session = request.sessionID { arguments += ["--resume", session] }
         return arguments
     }

@@ -46,6 +46,9 @@ public final class AIChatModel {
         public var messages: [Message] = []
         /// The finding the chat was started for ("Ask in chat").
         public var finding: String?
+        /// Files and repositories given to this chat to read; `announced`: those the agent was already told about.
+        public var attachments: [ChatAttachment] = []
+        var announced: Set<ChatAttachment.ID> = []
         var sessionID: String?
 
         /// The first question, shortened (menus).
@@ -69,7 +72,7 @@ public final class AIChatModel {
     /// All chats per PR, oldest first.
     public private(set) var chats: [PullRequestID: [Chat]] = [:]
     /// Discussed lines per pull request, rebuilt when messages are added (asked per visible diff row).
-    @ObservationIgnored private var discussedCache: [PullRequestID: (messages: Int, lines: Set<DiscussedLine>)] = [:]
+    @ObservationIgnored var discussedCache: [PullRequestID: (messages: Int, lines: Set<DiscussedLine>)] = [:]
     private var activeChatIDs: [PullRequestID: Chat.ID] = [:]
     public private(set) var isSending = false
     /// Stops the question being answered (set while sending).
@@ -79,6 +82,13 @@ public final class AIChatModel {
     /// (wired by the app; `nil` hides it). `external`: in the external terminal instead of Sylvra's.
     public var continueInSession: ((_ prompt: String, _ external: Bool) -> Void)?
     public var context = Context()
+    /// Checks a repository out for a chat to read (wired by the app; `nil`: repositories can't be attached).
+    /// `refresh`: fetch again if the checkout is older than an hour.
+    @ObservationIgnored public var contextRepository:
+        (@Sendable (_ owner: String, _ repository: String, _ refresh: Bool) async throws -> ContextRepository)?
+    /// The repository being checked out for the chat, and what went wrong attaching something.
+    public internal(set) var preparingRepository: String?
+    public var attachmentError: String?
 
     /// Choices made in the chat; without one the PR's review settings apply.
     public private(set) var chosenOptions: [PullRequestID: Options] = [:]
@@ -163,7 +173,17 @@ public final class AIChatModel {
         requestInputFocus()
     }
 
-    private func update(_ chat: Chat, in id: PullRequestID) {
+    /// The chat shown, or the pull request's first one (it keeps the context, the code under discussion, unlike
+    /// *New chat*).
+    func ensureActiveChat(for id: PullRequestID) -> Chat {
+        if let chat = activeChat(for: id) { return chat }
+        let first = Chat(finding: context.finding)
+        chats[id] = [first]
+        activeChatIDs[id] = first.id
+        return first
+    }
+
+    func update(_ chat: Chat, in id: PullRequestID) {
         guard let index = chats[id]?.firstIndex(where: { $0.id == chat.id }) else { return }
         chats[id]?[index] = chat
     }
@@ -178,13 +198,7 @@ public final class AIChatModel {
         let question = (text ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !isSending else { return }
         if text == nil { draft = "" }
-        if activeChat(for: id) == nil {
-            // The first chat of the PR; keeps the context (code under discussion) unlike "New chat".
-            let first = Chat(finding: context.finding)
-            chats[id] = [first]
-            activeChatIDs[id] = first.id
-        }
-        guard let chat = activeChat(for: id) else { return }
+        let chat = ensureActiveChat(for: id)
         let message = Message(role: .user, text: question, location: context.code?.location)
         append(message, to: chat.id, in: id)
         isSending = true
@@ -196,21 +210,24 @@ public final class AIChatModel {
         let current = settings(id)
         var prompt = prompt(for: question)
         if chat.sessionID == nil { prompt = prContext(id) + "\n\n---\n\n" + prompt }
+        prompt += Self.attachmentNote(chat.attachments.filter { !chat.announced.contains($0.id) })
         let options = options(for: id)
         let (provider, workspace, sessionID) = (provider, workspace, chat.sessionID)
         let request = Task { @MainActor in
             let directory = try? await workspace(id)
+            let extra = await self.attachmentDirectories(of: chat)
             try Task.checkCancellation()
             return try await provider.chat(
                 ChatRequest(
                     message: prompt, sessionID: sessionID, model: options.model, effort: options.effort,
-                    language: current.agentLanguage, workingDirectory: directory))
+                    language: current.agentLanguage, workingDirectory: directory, additionalDirectories: extra))
         }
         cancelSending = { request.cancel() }
         do {
             let reply = try await request.value
             // The reply goes to the chat it answers, even if the reviewer switched chats meanwhile.
             append(Message(role: .assistant, text: reply.text), to: chat.id, in: id, session: reply.sessionID)
+            markAnnounced(chat.attachments.map(\.id), in: chat.id, for: id)
         } catch  where request.isCancelled {
             // Sent too early: the question goes back into the input to be edited and sent again.
             remove(message.id, from: chat.id, in: id)
@@ -276,60 +293,12 @@ public final class AIChatModel {
         inputFocusRequest += 1
     }
 
-    /// Locations discussed in a PR's chat (for markers in the diff).
-    public func discussedLocations(for id: PullRequestID?) -> [CodeLocation] {
-        var seen: [CodeLocation] = []
-        let all = chatList(for: id).flatMap(\.messages)
-        for location in all.compactMap(\.location) where !seen.contains(location) {
-            seen.append(location)
-        }
-        return seen
-    }
-
-    /// Chats of the pull request that have messages (the Chat tab's badge).
-    public func chatCount(for id: PullRequestID?) -> Int {
-        chatList(for: id).count { !$0.messages.isEmpty }
-    }
-
-    /// Whether a chat of the pull request asked about this line (path, side and last line).
-    public func isDiscussed(_ location: CodeLocation, in id: PullRequestID?) -> Bool {
-        guard let id else { return false }
-        let chats = chatList(for: id)
-        let count = chats.reduce(0) { $0 + $1.messages.count }
-        if let cached = discussedCache[id], cached.messages == count {
-            return cached.lines.contains(DiscussedLine(location))
-        }
-        let lines = Set(chats.flatMap(\.messages).compactMap(\.location).map(DiscussedLine.init))
-        discussedCache[id] = (count, lines)
-        return lines.contains(DiscussedLine(location))
-    }
-
-    /// The code location an answer is about: the latest question with code before it.
-    public func location(answering message: Message, in id: PullRequestID?) -> CodeLocation? {
-        let messages = messages(for: id)
-        guard let index = messages.firstIndex(where: { $0.id == message.id }) else { return nil }
-        return messages[..<index].last { $0.location != nil }?.location
-    }
-
     public func reset(_ id: PullRequestID) {
+        Self.removeAttachmentCopies(of: (chats[id] ?? []).map(\.id))
         chats[id] = nil
         activeChatIDs[id] = nil
     }
 
-    /// A `path:line` reference inside an answer.
-    public struct CodeReference: Sendable {
-        public let range: Range<String.Index>
-        public let path: String
-        public let line: Int
-    }
-
-    /// Finds `path:line` references in a reply so the UI can link them (e.g. `Sources/A.swift:12`).
-    public nonisolated static func codeReferences(in text: String) -> [CodeReference] {
-        text.matches(of: /([A-Za-z0-9_\-.\/]+\.[A-Za-z0-9]+):(\d+)/).compactMap { match in
-            guard let line = Int(match.2) else { return nil }
-            return CodeReference(range: match.range, path: String(match.1), line: line)
-        }
-    }
 }
 
 /// A line as `AIChatModel.isDiscussed` compares it (a range's start line doesn't matter).

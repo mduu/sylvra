@@ -157,6 +157,7 @@ final class AppEnvironment {
             prContext: { id in ChatContext.describe(id, detail: details.detail, review: reviews.results[id]) },
             workspace: { id in try await checkout?.prepareWorktree(for: id, purpose: .agent) }
         )
+        Self.setUpAttachments(of: chat, checkout: checkout)
         review = ReviewScreenModel(service: isDemo ? DemoReviewService() : GitHubReviewService(client: gitHub))
         let verifier: any DeliveryVerifying =
             isDemo
@@ -214,7 +215,8 @@ final class AppEnvironment {
         updates = Self.makeUpdates(isDemo: isDemo, arguments: arguments)
         worktrees = Self.makeWorktrees(
             gitHub: gitHub, isDemo: isDemo,
-            usage: Self.worktreeUsage(window: window, aiReview: aiReview, terminal: terminal, followUps: followUps))
+            usage: Self.worktreeUsage(
+                window: window, aiReview: aiReview, chat: chat, terminal: terminal, followUps: followUps))
         if !isDemo {
             let worktrees = worktrees
             Task { await worktrees.keepCleaning() }
@@ -242,10 +244,11 @@ final class AppEnvironment {
         return model
     }
 
-    /// Worktrees in use (shown, reviewed, open in a terminal tab, a follow-up's build) are never removed
+    /// Worktrees in use (shown, reviewed, open in a terminal tab, a follow-up's build, a chat's context) are never removed
     /// automatically.
     private static func worktreeUsage(
-        window: WindowState, aiReview: AIReviewModel, terminal: TerminalModel, followUps: FollowUpsModel
+        window: WindowState, aiReview: AIReviewModel, chat: AIChatModel, terminal: TerminalModel,
+        followUps: FollowUpsModel
     ) -> @MainActor () -> WorktreesModel.Usage {
         {
             var pullRequests = Set([window.selectedID].compactMap { $0 })
@@ -256,7 +259,8 @@ final class AppEnvironment {
             pullRequests.formUnion(followUps.derivingPullRequests)
             return WorktreesModel.Usage(
                 pullRequests: pullRequests,
-                directories: terminal.sessions.map(\.directory) + followUps.buildDirectories)
+                directories: terminal.sessions.map(\.directory) + followUps.buildDirectories
+                    + chat.attachedRepositoryDirectories)
         }
     }
 

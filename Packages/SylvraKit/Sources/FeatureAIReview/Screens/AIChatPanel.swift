@@ -10,6 +10,9 @@ public struct AIChatPanel: View {
     private let jump: (String, Int) -> Void
     private let useAsComment: ((String, CodeLocation) -> Void)?
     @FocusState private var isInputFocused: Bool
+    @State private var isImportingFiles = false
+    @State private var isAskingForRepository = false
+    @State private var repositoryText = ""
 
     /// - Parameters:
     ///   - jump: shows `path:line` in the diff (wired by the app).
@@ -44,7 +47,16 @@ public struct AIChatPanel: View {
                 FlowPrompts(prompts: AIChatModel.quickPrompts) { prompt in Task { await model.send(prompt, for: id) } }
             }
             contextChips
+            if let id = pullRequestID {
+                ChatAttachmentChips(
+                    attachments: model.attachments(for: id), preparing: model.preparingRepository,
+                    error: model.attachmentError, remove: { model.removeAttachment($0, for: id) },
+                    dismissError: { model.attachmentError = nil })
+            }
             HStack(alignment: .bottom, spacing: 8) {
+                if pullRequestID != nil {
+                    attachButton
+                }
                 TextField("Ask about this pull request…", text: $model.draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...5)
@@ -85,6 +97,41 @@ public struct AIChatPanel: View {
             }
         )
         .animation(.snappy, value: model.chatList(for: pullRequestID))
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let id = pullRequestID, !urls.isEmpty else { return false }
+            Task { await model.attachFiles(urls, for: id) }
+            return true
+        }
+        .fileImporter(
+            isPresented: $isImportingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true,
+            onCompletion: importFiles)
+    }
+
+    private func importFiles(_ result: Result<[URL], any Error>) {
+        guard let id = pullRequestID, case .success(let urls) = result else { return }
+        Task { await model.attachFiles(urls, for: id) }
+    }
+
+    private var attachButton: some View {
+        ChatAttachButton(
+            canAttachRepository: model.contextRepository != nil && model.preparingRepository == nil,
+            attachFiles: { isImportingFiles = true },
+            addRepository: {
+                repositoryText = pullRequestID.map { "\($0.owner)/" } ?? ""
+                isAskingForRepository = true
+            }
+        )
+        .popover(isPresented: $isAskingForRepository, arrowEdge: .top) {
+            RepositoryContextPrompt(
+                text: $repositoryText,
+                add: {
+                    isAskingForRepository = false
+                    guard let id = pullRequestID else { return }
+                    let text = repositoryText
+                    Task { await model.attachRepository(text, for: id) }
+                },
+                cancel: { isAskingForRepository = false })
+        }
     }
 
     @ViewBuilder private var contextChips: some View {

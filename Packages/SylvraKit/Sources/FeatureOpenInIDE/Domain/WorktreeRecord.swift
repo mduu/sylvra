@@ -13,6 +13,10 @@ public struct WorktreeRecord: Codable, Hashable, Sendable, Identifiable {
     public var clonePath: String?
     public let createdAt: Date
     public var lastUsedAt: Date
+    /// Chat context: the branch it follows (the default branch), the commit checked out and when it was fetched.
+    public var branch: String?
+    public var revision: String?
+    public var fetchedAt: Date?
 
     public init(
         path: String, purpose: CheckoutService.Purpose, pullRequest: PullRequestID?, clonePath: String?,
@@ -32,7 +36,7 @@ public struct WorktreeRecord: Codable, Hashable, Sendable, Identifiable {
     public var repository: String {
         if let pullRequest { return "\(pullRequest.owner)/\(pullRequest.repository)" }
         let components = url.pathComponents
-        let end = purpose == .ide ? components.count : components.count - 1
+        let end = purpose == .ide || purpose == .context ? components.count : components.count - 1
         return components[max(end - 2, 0)..<end].joined(separator: "/")
     }
 

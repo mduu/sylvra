@@ -75,13 +75,16 @@ public struct ChatRequest: Sendable {
     public let model: String
     public let language: String
     public let workingDirectory: URL?
+    /// Further folders to read: the chat's attachments.
+    public let additionalDirectories: [URL]
     /// Reasoning effort (`nil`: the agent's default).
     public let effort: String?
 
     public init(
         message: String, sessionID: String?, model: String, effort: String? = nil, language: String,
-        workingDirectory: URL?
+        workingDirectory: URL?, additionalDirectories: [URL] = []
     ) {
+        self.additionalDirectories = additionalDirectories
         self.message = message
         self.sessionID = sessionID
         self.model = model

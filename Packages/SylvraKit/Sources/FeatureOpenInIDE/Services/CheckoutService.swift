@@ -41,6 +41,8 @@ public struct CheckoutService: Sendable {
         case agent
         /// A follow-up for the repository being built: one worktree per follow-up, on the default branch.
         case followUp
+        /// A repository the reviewer gave the AI chat as context: one per repository, on its default branch.
+        case context
     }
 
     /// Stable review worktree path per repository — Rider sees one always-valid recent project.
@@ -50,6 +52,7 @@ public struct CheckoutService: Sendable {
         case .agent: storageRoot.appending(path: "agent-worktrees/\(id.owner)/\(id.repository)/pr-\(id.number)")
         // Follow-up worktrees have a name, not a pull request (`followUpWorktreePath`).
         case .followUp: storageRoot.appending(path: "followup-worktrees/\(id.owner)/\(id.repository)/pr-\(id.number)")
+        case .context: storageRoot.appending(path: "context-worktrees/\(id.owner)/\(id.repository)")
         }
     }
 

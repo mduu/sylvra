@@ -10,7 +10,7 @@ struct WorktreeRowView: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: entry.record.purpose == .ide ? "hammer" : "sparkles")
+            Image(systemName: symbol)
                 .foregroundStyle(
                     entry.record.purpose == .ide ? AnyShapeStyle(.secondary) : AnyShapeStyle(AIAccent.border)
                 )
@@ -42,18 +42,35 @@ struct WorktreeRowView: View {
         .padding(.vertical, 2)
     }
 
+    private var symbol: String {
+        switch entry.record.purpose {
+        case .ide: "hammer"
+        case .context: "books.vertical"
+        case .agent, .followUp: "sparkles"
+        }
+    }
+
     private var details: String {
         let purpose =
             switch entry.record.purpose {
             case .agent: String(localized: "AI review and chat")
             case .ide: String(localized: "IDE and terminal")
             case .followUp: String(localized: "Follow-up for the repository")
+            case .context: String(localized: "Context for the AI chat")
             }
         let used = entry.record.lastUsedAt.formatted(.relative(presentation: .named))
         let clone =
             entry.isInUserClone
             ? String(localized: "in your clone") : String(localized: "in Sylvra's clone")
-        return String(localized: "\(purpose) · used \(used) · \(clone)")
+        var text = String(localized: "\(purpose) · used \(used) · \(clone)")
+        if let branch = entry.record.branch, let revision = entry.record.revision {
+            let fetched = entry.record.fetchedAt?.formatted(.relative(presentation: .named))
+            text +=
+                "\n"
+                + (fetched.map { String(localized: "\(branch) at \(String(revision.prefix(7))), fetched \($0)") }
+                    ?? String(localized: "\(branch) at \(String(revision.prefix(7)))"))
+        }
+        return text
     }
 }
 
@@ -63,7 +80,16 @@ struct WorktreeRowView: View {
         pullRequest: PullRequestID(owner: "acme", repository: "billing", number: 1234),
         clonePath: "/Users/me/Dev/billing",
         createdAt: .now.addingTimeInterval(-86_400), lastUsedAt: .now.addingTimeInterval(-3_600))
-    Form {
+    var context = WorktreeRecord(
+        path: "/tmp/context-worktrees/acme/shared-kit", purpose: .context, pullRequest: nil,
+        clonePath: "/tmp/repos/acme/shared-kit", createdAt: .now.addingTimeInterval(-7_200),
+        lastUsedAt: .now.addingTimeInterval(-600))
+    context.branch = "main"
+    context.revision = "4f2c9e1a7b"
+    context.fetchedAt = .now.addingTimeInterval(-1_800)
+    return Form {
+        WorktreeRowView(
+            entry: .init(record: context, hasChanges: false, isInUserClone: false), reveal: {}, remove: {})
         WorktreeRowView(
             entry: .init(record: record, hasChanges: false, isInUserClone: true), reveal: {}, remove: {})
         WorktreeRowView(
