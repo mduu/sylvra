@@ -8,6 +8,8 @@ public struct AISummaryPanel: View {
     private let model: AIReviewModel
     private let pullRequestID: PullRequestID?
     private let openFile: (String) -> Void
+    /// Goes to a line of a file (a sign of slop's place).
+    private let openLine: (String, Int) -> Void
     /// A line below the summary from another slice (the follow-ups), wired by the app.
     private let footer: AnyView?
     @AppStorage("aiSummaryExpanded") private var isExpanded = false
@@ -15,8 +17,9 @@ public struct AISummaryPanel: View {
 
     public init(
         model: AIReviewModel, pullRequestID: PullRequestID?, footer: AnyView? = nil,
-        openFile: @escaping (String) -> Void
+        openLine: @escaping (String, Int) -> Void, openFile: @escaping (String) -> Void
     ) {
+        self.openLine = openLine
         self.footer = footer
         self.model = model
         self.pullRequestID = pullRequestID
@@ -29,7 +32,7 @@ public struct AISummaryPanel: View {
                 summary: result.summary, risk: result.risk, mergeability: result.mergeability, slop: result.slop,
                 knowledge: result.knowledge,
                 readingOrder: result.readingOrder, isExpanded: $isExpanded, showsReadingOrder: $showsReadingOrder,
-                openFile: openFile, pullRequest: AIReviewClipboard.pullRequestLine(id),
+                openFile: openFile, openLine: openLine, pullRequest: AIReviewClipboard.pullRequestLine(id),
                 copyFindings: copyFindings(for: result, id: id), footer: footer)
         }
     }
@@ -58,6 +61,7 @@ struct AISummaryCardView: View {
     @Binding var isExpanded: Bool
     @Binding var showsReadingOrder: Bool
     var openFile: (String) -> Void = { _ in }
+    var openLine: (String, Int) -> Void = { _, _ in }
     /// Which pull request, for the copied text.
     var pullRequest: String?
     /// Copies the findings to send back to the author; `nil` hides it.
@@ -66,9 +70,18 @@ struct AISummaryCardView: View {
     var footer: AnyView?
     @State private var contentHeight: CGFloat = 60
 
+    /// What a badge's click shows (expanded).
+    enum Section: Hashable { case mergeability, risk, knowledge, slop }
+
     static let maxExpandedHeight: CGFloat = 220
 
     var body: some View {
+        ScrollViewReader { proxy in
+            card(proxy)
+        }
+    }
+
+    private func card(_ proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Label("AI summary", systemImage: "sparkles")
@@ -81,7 +94,7 @@ struct AISummaryCardView: View {
                     .aiFont(.caption)
             }
             if risk != nil || mergeability != nil || slop != nil || knowledge != nil {
-                badges
+                badges { section in show(section, proxy) }
             }
             // Expanded content scrolls inside the card (at most `maxExpandedHeight`): the card sits in the PR
             // column's pinned area, which must stay small and must not depend on the text's length.
@@ -92,20 +105,7 @@ struct AISummaryCardView: View {
                         .lineLimit(isExpanded ? nil : 3)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
-                    if isExpanded, let risk, !risk.reasons.isEmpty {
-                        reasons(String(localized: "Why \(risk.level.title.lowercased()) risk"), risk.reasons)
-                    }
-                    if isExpanded, let mergeability, !mergeability.reasons.isEmpty {
-                        reasons(
-                            String(localized: "Why \(mergeability.level.title.lowercased())"), mergeability.reasons)
-                    }
-                    if isExpanded, let knowledge, !knowledge.takeaways.isEmpty {
-                        KnowledgeTakeawaysView(knowledge: knowledge)
-                    }
-                    if isExpanded, let slop {
-                        SlopSignsView(
-                            slop: slop, openLocation: { openFile($0.path) }, copyFindings: copyFindings)
-                    }
+                    if isExpanded { details }
                     if !readingOrder.isEmpty {
                         DisclosureGroup(isExpanded: $showsReadingOrder) {
                             ReadingOrderView(steps: readingOrder) { openFile($0.path) }
@@ -133,26 +133,78 @@ struct AISummaryCardView: View {
         .copyMenu(text: copyText)
     }
 
+    /// The reasons behind the badges (expanded), each where a badge's click scrolls to.
+    @ViewBuilder private var details: some View {
+        if let risk, !risk.reasons.isEmpty {
+            reasons(String(localized: "Why \(risk.level.title.lowercased()) risk"), risk.reasons)
+                .id(Section.risk)
+        }
+        if let mergeability, !mergeability.reasons.isEmpty {
+            reasons(
+                String(localized: "Why \(mergeability.level.title.lowercased())"), mergeability.reasons
+            )
+            .id(Section.mergeability)
+        }
+        if let knowledge, !knowledge.takeaways.isEmpty {
+            KnowledgeTakeawaysView(knowledge: knowledge).id(Section.knowledge)
+        }
+        if let slop {
+            SlopSignsView(
+                slop: slop, openLocation: { openLine($0.path, $0.startLine) }, copyFindings: copyFindings
+            )
+            .id(Section.slop)
+        }
+    }
+
     /// Merge verdict, risk, slop and what to remember, two per row across the card; the reasons in the tooltips
-    /// (and below when expanded).
-    private var badges: some View {
+    /// and, on a click, below (expanded).
+    private func badges(show: @escaping (Section) -> Void) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
             if let mergeability {
-                MergeabilityBadge(level: mergeability.level)
-                    .help(tooltip("Whether it can be merged as it is", mergeability.reasons))
+                badge(.mergeability, hasDetails: !mergeability.reasons.isEmpty, show: show) {
+                    MergeabilityBadge(level: mergeability.level)
+                }
+                .help(tooltip("Whether it can be merged as it is", mergeability.reasons))
             }
             if let risk {
-                RiskBadge(level: risk.level)
+                badge(.risk, hasDetails: !risk.reasons.isEmpty, show: show) { RiskBadge(level: risk.level) }
                     .help(tooltip("How risky merging this pull request is", risk.reasons))
             }
             if let slop {
-                SlopBadge(level: slop.level)
+                badge(.slop, hasDetails: true, show: show) { SlopBadge(level: slop.level) }
                     .help(tooltip(slop.level.advice, slop.signs.map(\.title)))
             }
             if let knowledge {
-                KnowledgeBadge(level: knowledge.level)
-                    .help(tooltip(knowledge.level.advice, knowledge.takeaways.map(\.tooltipLine)))
+                badge(.knowledge, hasDetails: !knowledge.takeaways.isEmpty, show: show) {
+                    KnowledgeBadge(level: knowledge.level)
+                }
+                .help(tooltip(knowledge.level.advice, knowledge.takeaways.map(\.tooltipLine)))
             }
+        }
+    }
+
+    @ViewBuilder
+    private func badge(
+        _ section: Section, hasDetails: Bool, show: @escaping (Section) -> Void, @ViewBuilder label: () -> some View
+    ) -> some View {
+        if hasDetails {
+            Button {
+                show(section)
+            } label: {
+                label()
+            }
+            .buttonStyle(.plain)
+            .pointerStyle(.link)
+        } else {
+            label()
+        }
+    }
+
+    private func show(_ section: Section, _ proxy: ScrollViewProxy) {
+        withAnimation(.snappy) { isExpanded = true }
+        // After the expanded content is laid out.
+        Task { @MainActor in
+            withAnimation(.snappy) { proxy.scrollTo(section, anchor: .top) }
         }
     }
 

@@ -161,19 +161,28 @@ public enum ReviewMerger {
     }
 
     /// The highest slop level of all shards and models; signs named in other words by another agent are merged
-    /// (more evidence), evidence only in files of the pull request, at most eight signs.
+    /// (more evidence), evidence only on lines the diff shows, at most eight signs.
     static func overallSlop(_ slops: [AgentReviewOutput.Slop], files: [String: ReviewableFile]) -> SlopAssessment? {
         guard let level = slops.map(\.level).max() else { return nil }
         var signs: [SlopSign] = []
         for raw in slops.sorted(by: { $0.level > $1.level }).flatMap({ $0.signs ?? [] }) {
             let evidence = (raw.evidence ?? []).compactMap { evidence -> CodeLocationText? in
-                guard let path = evidence.path, files[path] != nil, let start = evidence.startLine else { return nil }
-                return CodeLocationText(path: path, startLine: start, endLine: evidence.endLine ?? start)
+                guard let path = evidence.path, let file = files[path], let start = evidence.startLine else {
+                    return nil
+                }
+                // Narrowed to the lines the diff shows, so each place can be marked there; none shown: left out.
+                let end = evidence.endLine ?? start
+                let shown = file.visibleNewLines.filter { (min(start, end)...max(start, end)).contains($0) }
+                guard let first = shown.min(), let last = shown.max() else { return nil }
+                return CodeLocationText(path: path, startLine: first, endLine: last)
             }
             if let index = signs.firstIndex(where: { overlap(stems($0.title), stems(raw.title)) >= 0.6 }) {
                 signs[index].evidence += evidence.filter { !signs[index].evidence.contains($0) }
+                if signs[index].comment == nil { signs[index].comment = raw.comment }
             } else {
-                signs.append(SlopSign(title: raw.title, rationale: raw.rationale ?? "", evidence: evidence))
+                signs.append(
+                    SlopSign(title: raw.title, rationale: raw.rationale ?? "", evidence: evidence, comment: raw.comment)
+                )
             }
         }
         return SlopAssessment(level: level, signs: Array(signs.prefix(8)))

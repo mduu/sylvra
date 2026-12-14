@@ -94,8 +94,10 @@ public struct ReviewRequest: Sendable {
             defensive checks for impossible cases, dead or duplicated code, made-up or misused APIs, code that \
             ignores the repository's conventions, tests that test nothing (mocks testing mocks, assertions that \
             always pass), a description that doesn't match the diff, unrelated changes. `level` none, some or many, \
-            and `signs`: only clear ones, each with a short `title`, a `rationale` and one to three places on lines \
-            of the diff as `evidence`. An empty list with none is fine.
+            and `signs`: only clear ones, each with a short `title`, a `rationale`, one to three places on lines \
+            of the diff as `evidence` and a `comment`: what a reviewer would write on them in the pull request — \
+            one or two friendly sentences saying what to change, without the word slop. An empty list with none is \
+            fine.
 
             Judge whether this change is worth remembering for the people who work on the system (`knowledge`), \
             independent of its risk. Only two kinds of knowledge count: domain knowledge (new or changed business \
@@ -267,6 +269,7 @@ public struct AgentReviewOutput: Decodable, Sendable {
         let title: String
         let rationale: String?
         let evidence: [Evidence]?
+        let comment: String?
     }
 
     public struct Pattern: Decodable, Sendable {

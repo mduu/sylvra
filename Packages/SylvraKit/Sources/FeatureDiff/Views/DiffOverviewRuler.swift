@@ -2,8 +2,9 @@ import DesignSystem
 import SwiftUI
 
 /// The diff's scroll bar with an overview (pure): where lines were added, removed or changed, where the AI found
-/// something and where comment threads are, along the whole diff. A click on a mark goes to its row, elsewhere
-/// it scrolls there; dragging scrolls. The visible part is drawn over it (`DiffOverviewThumb`).
+/// something (findings, signs of slop) and where comment threads are, along the whole diff. A click on a mark
+/// goes to its row, elsewhere it scrolls there; dragging scrolls. The visible part is drawn over it
+/// (`DiffOverviewThumb`).
 struct DiffOverviewRuler: View {
     let overview: DiffOverview
     var jump: (String) -> Void = { _ in }
@@ -38,7 +39,9 @@ struct DiffOverviewRuler: View {
             )
         }
         .frame(width: Self.width)
-        .help("Overview: changes, AI findings and comments in the whole diff. Click to go there, drag to scroll.")
+        .help(
+            "Overview: changes, AI findings, signs of slop and comments in the whole diff. Click to go there, drag to scroll."
+        )
         .accessibilityHidden(true)
     }
 
@@ -60,11 +63,12 @@ struct DiffOverviewRuler: View {
         }
     }
 
-    /// Changes on the left, findings and comments on the right.
+    /// Changes on the left, findings, slop and comments on the right.
     private static func lane(of kind: DiffOverview.Kind) -> (x: CGFloat, width: CGFloat) {
         switch kind {
         case .added, .removed, .changed: (3, 5)
         case .finding: (9, 3)
+        case .slop: (12, 2)
         case .comment: (8.5, 4)
         }
     }
@@ -75,6 +79,7 @@ struct DiffOverviewRuler: View {
         case .removed: SylvraColor.diffRemoved
         case .changed: SylvraColor.accentGold
         case .finding: AIAccent.colors.first ?? SylvraColor.brandPrimary
+        case .slop: SylvraColor.statusWarning
         case .comment: SylvraColor.brandPrimary
         }
     }
@@ -114,7 +119,7 @@ struct DiffOverviewRuler: View {
                     ] + (62...140).map { DiffLine(kind: .context, oldNumber: $0, newNumber: $0, text: "") }
                     + (141...150).map { DiffLine(kind: .added, oldNumber: nil, newNumber: $0, text: "") })
         ],
-        isCollapsed: false, findingLines: [61], commentedNewLines: [145])
+        isCollapsed: false, findingLines: [61], slopLines: [100], commentedNewLines: [145])
     DiffOverviewRuler(overview: .make([file], layout: .sideBySide))
         .overlay { DiffOverviewThumb(viewport: 0.2...0.45) }
         .frame(height: 400)

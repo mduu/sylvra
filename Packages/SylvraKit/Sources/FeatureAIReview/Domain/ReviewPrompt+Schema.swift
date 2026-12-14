@@ -62,8 +62,9 @@ extension ReviewRequest {
         "kind":{"type":"string","enum":["domain","technical"]},"text":{"type":"string"}}}}}},\
         "slop":{"type":"object","required":["level","signs"],"properties":{\
         "level":{"type":"string","enum":["none","some","many"]},\
-        "signs":{"type":"array","items":{"type":"object","required":["title","rationale","evidence"],"properties":{\
-        "title":{"type":"string"},"rationale":{"type":"string"},"evidence":{"type":"array","items":{"type":"object",\
+        "signs":{"type":"array","items":{"type":"object","required":["title","rationale","evidence","comment"],"properties":{\
+        "title":{"type":"string"},"rationale":{"type":"string"},"comment":{"type":"string"},\
+        "evidence":{"type":"array","items":{"type":"object",\
         "required":["path","startLine","endLine"],\
         "properties":{"path":{"type":"string"},"startLine":{"type":"integer"},"endLine":{"type":"integer"}}}}}}}}},\
         "findings":{"type":"array","items":{"type":"object",\

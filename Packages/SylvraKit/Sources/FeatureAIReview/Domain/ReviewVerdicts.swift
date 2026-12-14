@@ -33,11 +33,20 @@ public struct SlopSign: Hashable, Sendable, Codable {
     public let title: String
     public let rationale: String
     public var evidence: [CodeLocationText]
+    /// A review comment the reviewer can start from (the model's; `nil` in older results).
+    public var comment: String?
 
-    public init(title: String, rationale: String, evidence: [CodeLocationText] = []) {
+    public init(title: String, rationale: String, evidence: [CodeLocationText] = [], comment: String? = nil) {
         self.title = title
         self.rationale = rationale
         self.evidence = evidence
+        self.comment = comment
+    }
+
+    /// The comment to start from: the model's, else the sign and why.
+    public var commentBody: String {
+        if let comment = comment?.trimmingCharacters(in: .whitespacesAndNewlines), !comment.isEmpty { return comment }
+        return rationale.isEmpty ? title : "\(title): \(rationale)"
     }
 }
 

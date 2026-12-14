@@ -62,8 +62,9 @@ public final class DiffScreenModel {
     public internal(set) var navigationHistory = NavigationHistory()
     /// Searches the repository beyond the pull request's lines (`nil`: only those).
     @ObservationIgnored public var symbolSearcher: (any SymbolSearching)?
-    /// Where the pull request's comment threads are (for the overview ruler).
+    /// Where the pull request's comment threads and the AI's signs of slop are (for the overview ruler).
     public var commentLocations: [CodeLocation] = []
+    public var slopLocations: [CodeLocation] = []
     /// Last error of a background action (viewed sync, full-file loading), shown as a banner.
     public var lastError: String?
 

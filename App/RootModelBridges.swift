@@ -61,6 +61,9 @@ struct RootModelBridges: View {
             .onChange(of: environment.review.threads.map(\.location), initial: true) { _, locations in
                 environment.diff.commentLocations = locations
             }
+            .onChange(of: environment.aiReview.slopMarks(for: selection?.id), initial: true) { _, marks in
+                environment.diff.slopLocations = marks.map(\.codeLocation)
+            }
             .onChange(of: environment.aiReview.preparation) {
                 if environment.aiReview.runState == .running { environment.activity.start(aiReviewJob) }
             }

@@ -27,18 +27,21 @@ struct VerdictTests {
             #""slop":{"level":"some","signs":[{"title":"Comments restate the code","rationale":"r","#
                 + #""evidence":[{"path":"A.swift","startLine":6,"endLine":7}]}]}"#)
         let many = try output(
-            #""slop":{"level":"many","signs":[{"title":"Comments restating code","rationale":"r2","#
+            #""slop":{"level":"many","signs":[{"title":"Comments restating code","rationale":"r2","comment":"c","#
                 + #""evidence":[{"path":"A.swift","startLine":12,"endLine":12},"#
-                + #"{"path":"Elsewhere.swift","startLine":1,"endLine":1}]},"#
+                + #"{"path":"Elsewhere.swift","startLine":1,"endLine":1},{"path":"A.swift","startLine":1,"endLine":2},"#
+                + #"{"path":"A.swift","startLine":14,"endLine":20}]},"#
                 + #"{"title":"Tests assert nothing","rationale":"r3","evidence":[]}]}"#)
         let slop = try #require(ReviewMerger.merge([(some, opus), (many, opus)], files: [file]).slop)
         #expect(slop.level == .many)
         #expect(slop.suggestsSendingBack)
         #expect(slop.signs.map(\.title) == ["Comments restating code", "Tests assert nothing"])
-        // Evidence outside the pull request's files is dropped.
+        #expect(slop.signs.map(\.comment) == ["c", nil])
+        // Evidence outside the pull request's files or the lines the diff shows is dropped, or narrowed to them.
         #expect(
             slop.signs.first?.evidence == [
                 CodeLocationText(path: "A.swift", startLine: 12, endLine: 12),
+                CodeLocationText(path: "A.swift", startLine: 14, endLine: 15),
                 CodeLocationText(path: "A.swift", startLine: 6, endLine: 7),
             ])
     }

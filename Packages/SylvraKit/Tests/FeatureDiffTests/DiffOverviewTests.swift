@@ -51,6 +51,14 @@ struct DiffOverviewTests {
         #expect(marks.filter { $0.kind == .comment }.map(\.rows) == [2...2, 4...4])
     }
 
+    @Test func signsOfSlopHaveTheirOwnMark() {
+        let file = DiffOverview.File(
+            path: "A.swift", hunks: [hunk], isCollapsed: false, findingLines: [4], slopLines: [4, 5])
+        let marks = DiffOverview.make([file], layout: .inline).marks
+        #expect(marks.filter { $0.kind == .slop }.map(\.rows) == [6...7])
+        #expect(marks.filter { $0.kind == .finding }.map(\.rows) == [6...6])
+    }
+
     @Test func collapsedFilesAndFoldedNoiseTakeLittleRoom() {
         let collapsed = DiffOverview.File(path: "A.swift", hunks: [hunk], isCollapsed: true)
         let folded = DiffOverview.File(path: "B.swift", hunks: [hunk], isCollapsed: false, foldedHunks: [0])

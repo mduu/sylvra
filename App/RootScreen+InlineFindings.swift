@@ -4,7 +4,7 @@ import FeatureReview
 import SwiftUI
 import SylvraCore
 
-/// What the diff shows below a line: review threads, discussion markers and AI findings.
+/// What the diff shows below a line: review threads, discussion markers, AI findings and signs of slop.
 extension RootScreen {
     /// Review threads, and the selected AI finding as an inline card at its last line.
     @ViewBuilder
@@ -17,6 +17,7 @@ extension RootScreen {
                     .padding(.vertical, 6)
             }
             if location.side == .right {
+                slopLines(at: location)
                 // Done findings ending here (not opened): one quiet line each, a click opens the card again.
                 ForEach(doneFindings(endingAt: location)) { finding in
                     DoneFindingLine(finding: finding) {
@@ -59,6 +60,25 @@ extension RootScreen {
             }
         }
         .animation(.snappy, value: environment.aiReview.selectedFindingID)
+    }
+
+    /// Signs of slop whose place ends on this line.
+    private func slopLines(at location: CodeLocation) -> some View {
+        let marks = environment.aiReview.slopMarks(endingAt: location.path, line: location.line, for: selectedID)
+        return ForEach(marks) { mark in
+            SlopMarkLine(mark: mark) { startComment(from: mark) }
+                .padding(.vertical, 3)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: 520, alignment: .leading)
+        }
+    }
+
+    /// A review comment on a sign of slop's place, from the AI's suggestion (the reviewer edits it).
+    func startComment(from mark: SlopMark) {
+        let location = mark.codeLocation
+        environment.review.draft = CommentDraft(
+            location: location, lineText: environment.diff.text(at: location), body: mark.sign.commentBody)
+        Task { await environment.review.rewriteDraft() }
     }
 
     func doneFindings(endingAt location: CodeLocation) -> [ReviewFinding] {

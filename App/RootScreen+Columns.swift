@@ -148,10 +148,10 @@ extension RootScreen {
             shareSummary: { selection.flatMap { environment.aiReview.results[$0.id]?.summary } },
             summary: {
                 AISummaryPanel(
-                    model: environment.aiReview, pullRequestID: selection?.id, footer: followUpsSummaryLine
-                ) { path in
-                    Task { await environment.diff.reveal(path) }
-                }
+                    model: environment.aiReview, pullRequestID: selection?.id, footer: followUpsSummaryLine,
+                    openLine: { path, line in Task { await environment.diff.revealFinding(path: path, line: line) } },
+                    openFile: { path in Task { await environment.diff.reveal(path) } }
+                )
             },
             overviewTop: {
                 VStack(alignment: .leading, spacing: 12) {

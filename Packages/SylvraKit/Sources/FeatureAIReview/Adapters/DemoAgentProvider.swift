@@ -43,7 +43,18 @@ public struct DemoAgentProvider: AgentProvider {
         "Unescaped CSV can break imports and allow formula injection"]},
          "mergeability": {"level": "acceptable", "reasons": ["Invoice totals change without a test", \
         "CSV values are not escaped"]},
-         "slop": {"level": "none", "signs": []},
+         "slop": {"level": "some", "signs": [
+          {"title": "Doc comment promises more than the code does", "rationale": "CSVEncoder claims RFC 4180, \
+        but quotes, commas and line breaks in values are not escaped.", \
+        "evidence": [{"path": "Sources/Export/CSVEncoder.swift", "startLine": 3, "endLine": 3}], \
+        "comment": "The doc comment says RFC 4180, but values aren't quoted or escaped yet. Could you either \
+        escape them or drop the claim?"},
+          {"title": "Test checks only the header", "rationale": "exportsCSV passes as long as the header is \
+        written; the rows could be anything.", \
+        "evidence": [{"path": "Tests/BillingTests/InvoiceServiceTests.swift", "startLine": 18, "endLine": 18}], \
+        "comment": "This passes as soon as the header is there. Could it also check a row, e.g. the sample's \
+        first line item?"}
+         ]},
          "knowledge": {"level": "notable", "takeaways": [
           {"kind": "domain", "text": "Invoice totals are now rounded per line item, as accounting needs to match \
         the PDF."},
