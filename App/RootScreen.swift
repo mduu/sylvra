@@ -128,6 +128,7 @@ struct RootScreen: View {
             // Model-to-model wiring observes on its own: read here, every change re-evaluated the whole window.
             .background { RootModelBridges(root: self) }
             .onAppear(perform: connectModels)
+            .onOpenURL { url in if role == .main { openPullRequest(link: url) } }
             .onDisappear { keyboard.stop() }
             .sheet(item: $overlay) { overlay in
                 switch overlay {
