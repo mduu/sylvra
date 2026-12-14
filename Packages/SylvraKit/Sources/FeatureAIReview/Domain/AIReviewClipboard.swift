@@ -14,8 +14,8 @@ public enum AIReviewClipboard {
 
     public static func summary(
         _ summary: String, risk: RiskAssessment?, mergeability: MergeabilityAssessment? = nil,
-        slop: SlopAssessment? = nil, knowledge: KnowledgeAssessment? = nil, readingOrder: [ReadingStep],
-        pullRequest: String? = nil
+        slop: SlopAssessment? = nil, knowledge: KnowledgeAssessment? = nil,
+        description: DescriptionAssessment? = nil, readingOrder: [ReadingStep], pullRequest: String? = nil
     ) -> String {
         var parts = header("AI summary", pullRequest)
         parts.append(summary.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -29,6 +29,11 @@ public enum AIReviewClipboard {
                 (["Merge risk: \(risk.level.rawValue)"] + risk.reasons.map { "- \($0)" }).joined(separator: "\n"))
         }
         if let slop { parts.append(slopBody(slop)) }
+        if let description {
+            parts.append(
+                "Description: \(description.fit.label)" + (description.reason.isEmpty ? "" : " — \(description.reason)")
+            )
+        }
         if let knowledge {
             parts.append(
                 (["Worth remembering: \(knowledge.level.label)"] + knowledge.takeaways.map { "- \($0.line)" })

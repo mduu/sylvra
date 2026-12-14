@@ -166,6 +166,8 @@ public struct ReviewResult: Hashable, Sendable, Codable {
     public var slop: SlopAssessment?
     /// Whether the change is worth remembering, and what (`nil` for older reviews).
     public var knowledge: KnowledgeAssessment?
+    /// How well the description matches the change (`nil` for older reviews).
+    public var pullRequestDescription: DescriptionAssessment?
     /// Answers to the author's hints, in the order given (empty without hints).
     public var hints: [HintAnswer] = []
     /// How long the review took, from start to result (`nil` for older reviews).
@@ -200,7 +202,7 @@ public struct ReviewResult: Hashable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey {
         case summary, findings, patterns, overall, history, readingOrder, headSHA, reviewedAt, risk, hints
         case duration, tokens, mergeability, slop, knowledge, round, isIncomplete, settledEarlier, team, visuals
-        case focus
+        case focus, pullRequestDescription
     }
 
     // Results cached before reading orders (or head commits) were recorded decode without them.
@@ -227,6 +229,8 @@ public struct ReviewResult: Hashable, Sendable, Codable {
         team = try container.decodeIfPresent(TeamSettings.self, forKey: .team)
         visuals = try container.decodeIfPresent(ChangeVisuals.self, forKey: .visuals)
         focus = try container.decodeIfPresent(ChangeFocus.self, forKey: .focus)
+        pullRequestDescription = try container.decodeIfPresent(
+            DescriptionAssessment.self, forKey: .pullRequestDescription)
     }
 }
 

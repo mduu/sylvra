@@ -43,6 +43,8 @@ public struct DemoAgentProvider: AgentProvider {
         "Unescaped CSV can break imports and allow formula injection"]},
          "mergeability": {"level": "acceptable", "reasons": ["Invoice totals change without a test", \
         "CSV values are not escaped"]},
+         "description": {"fit": "incomplete", "reason": "Says totals are now rounded per line item, but not that \
+        existing customers' invoice totals change."},
          "slop": {"level": "some", "signs": [
           {"title": "Doc comment promises more than the code does", "rationale": "CSVEncoder claims RFC 4180, \
         but quotes, commas and line breaks in values are not escaped.", \

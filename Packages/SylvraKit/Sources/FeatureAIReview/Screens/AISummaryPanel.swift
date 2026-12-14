@@ -30,7 +30,7 @@ public struct AISummaryPanel: View {
         if let id = pullRequestID, let result = model.results[id], !result.summary.isEmpty {
             AISummaryCardView(
                 summary: result.summary, risk: result.risk, mergeability: result.mergeability, slop: result.slop,
-                knowledge: result.knowledge,
+                knowledge: result.knowledge, pullRequestDescription: result.pullRequestDescription,
                 readingOrder: result.readingOrder, isExpanded: $isExpanded, showsReadingOrder: $showsReadingOrder,
                 openFile: openFile, openLine: openLine, pullRequest: AIReviewClipboard.pullRequestLine(id),
                 copyFindings: copyFindings(for: result, id: id), footer: footer)
@@ -57,6 +57,7 @@ struct AISummaryCardView: View {
     var mergeability: MergeabilityAssessment?
     var slop: SlopAssessment?
     var knowledge: KnowledgeAssessment?
+    var pullRequestDescription: DescriptionAssessment?
     let readingOrder: [ReadingStep]
     @Binding var isExpanded: Bool
     @Binding var showsReadingOrder: Bool
@@ -95,6 +96,9 @@ struct AISummaryCardView: View {
             }
             if risk != nil || mergeability != nil || slop != nil || knowledge != nil {
                 badges { section in show(section, proxy) }
+            }
+            if let pullRequestDescription, pullRequestDescription.fit != .matches || isExpanded {
+                DescriptionFitLine(assessment: pullRequestDescription, isExpanded: isExpanded)
             }
             // Expanded content scrolls inside the card (at most `maxExpandedHeight`): the card sits in the PR
             // column's pinned area, which must stay small and must not depend on the text's length.
@@ -225,6 +229,7 @@ struct AISummaryCardView: View {
     private func copyText() -> String {
         AIReviewClipboard.summary(
             summary, risk: risk, mergeability: mergeability, slop: slop, knowledge: knowledge,
+            description: pullRequestDescription,
             readingOrder: readingOrder,
             pullRequest: pullRequest)
     }

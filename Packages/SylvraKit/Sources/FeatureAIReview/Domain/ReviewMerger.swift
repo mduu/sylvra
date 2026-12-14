@@ -69,6 +69,7 @@ public enum ReviewMerger {
         result.mergeability = overallMergeability(outputs.compactMap(\.0.mergeability))
         result.slop = overallSlop(outputs.compactMap(\.0.slop), files: byPath)
         result.knowledge = overallKnowledge(outputs.compactMap(\.0.knowledge))
+        result.pullRequestDescription = overallDescription(outputs.compactMap(\.0.description))
         result.visuals = ChangeVisuals.merged(outputs.compactMap(\.0.visuals), files: files)
         result.focus = focus(outputs.compactMap(\.0.focus), files: files)
         return result
@@ -158,6 +159,12 @@ public enum ReviewMerger {
         return KnowledgeAssessment(
             level: level,
             takeaways: level == .routine ? [] : Array(takeaways.prefix(KnowledgeAssessment.maxTakeaways * 2)))
+    }
+
+    /// The worst fit any agent saw (each shard sees part of the diff), with that agent's reason.
+    static func overallDescription(_ checks: [AgentReviewOutput.DescriptionCheck]) -> DescriptionAssessment? {
+        guard let worst = checks.max(by: { $0.fit < $1.fit }) else { return nil }
+        return DescriptionAssessment(fit: worst.fit, reason: worst.reason ?? "")
     }
 
     /// The highest slop level of all shards and models; signs named in other words by another agent are merged

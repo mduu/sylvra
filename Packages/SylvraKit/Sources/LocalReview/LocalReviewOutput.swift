@@ -37,7 +37,8 @@ public enum LocalReviewOutput {
             parts.append(
                 AIReviewClipboard.summary(
                     result.summary, risk: result.risk, mergeability: result.mergeability, slop: result.slop,
-                    knowledge: result.knowledge, readingOrder: result.readingOrder))
+                    knowledge: result.knowledge, description: result.pullRequestDescription,
+                    readingOrder: result.readingOrder))
         }
         if !result.hints.isEmpty { parts.append(AIReviewClipboard.hints(result.hints)) }
         if result.findings.isEmpty, result.overall.isEmpty {

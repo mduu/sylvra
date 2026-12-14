@@ -49,7 +49,8 @@ extension ReviewRequest {
 
     /// JSON schema of the structured output.
     public static let outputSchema = """
-        {"type":"object","required":["summary","risk","mergeability","slop","knowledge","findings","overall","patterns"],"properties":{\
+        {"type":"object","required":["summary","risk","mergeability","slop","knowledge","description","findings","overall","patterns"],\
+        "properties":{\
         "summary":{"type":"string"},\
         "risk":{"type":"object","required":["level","reasons"],"properties":{\
         "level":{"type":"string","enum":["low","medium","high"]},"reasons":{"type":"array","items":{"type":"string"}}}},\
@@ -60,6 +61,8 @@ extension ReviewRequest {
         "level":{"type":"string","enum":["notable","minor","routine"]},\
         "takeaways":{"type":"array","items":{"type":"object","required":["kind","text"],"properties":{\
         "kind":{"type":"string","enum":["domain","technical"]},"text":{"type":"string"}}}}}},\
+        "description":{"type":"object","required":["fit","reason"],"properties":{\
+        "fit":{"type":"string","enum":["matches","incomplete","outdated","missing"]},"reason":{"type":"string"}}},\
         "slop":{"type":"object","required":["level","signs"],"properties":{\
         "level":{"type":"string","enum":["none","some","many"]},\
         "signs":{"type":"array","items":{"type":"object","required":["title","rationale","evidence","comment"],"properties":{\

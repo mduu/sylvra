@@ -286,3 +286,45 @@ struct SlopSignsView: View {
     .padding()
     .frame(width: 380)
 }
+
+/// How well the pull request's description matches the change, one quiet line below the badges (pure): shown
+/// when it doesn't match, and when the card is expanded.
+struct DescriptionFitLine: View {
+    let assessment: DescriptionAssessment
+    var isExpanded = false
+
+    private var title: String {
+        switch assessment.fit {
+        case .matches: String(localized: "Description matches the change")
+        case .incomplete: String(localized: "Description is incomplete")
+        case .outdated: String(localized: "Description is outdated or contradicts the diff")
+        case .missing: String(localized: "No description")
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: assessment.fit == .matches ? "doc.text" : "doc.text.magnifyingglass")
+                .foregroundStyle(
+                    assessment.fit == .matches ? AnyShapeStyle(.secondary) : AnyShapeStyle(SylvraColor.statusWarning))
+            Text("\(Text(title).fontWeight(.semibold))\(assessment.reason.isEmpty ? "" : " — " + assessment.reason)")
+                .lineLimit(isExpanded ? nil : 2)
+                .fixedSize(horizontal: false, vertical: isExpanded)
+        }
+        .aiFont(.caption)
+        .foregroundStyle(.secondary)
+        .help("The author's description, checked against the diff — a thin one doesn't lower the rating")
+    }
+}
+
+#Preview("Description") {
+    VStack(alignment: .leading, spacing: 8) {
+        DescriptionFitLine(
+            assessment: DescriptionAssessment(
+                fit: .outdated, reason: "Says totals round once; the diff rounds per line item."))
+        DescriptionFitLine(assessment: DescriptionAssessment(fit: .missing, reason: "Empty."))
+        DescriptionFitLine(assessment: DescriptionAssessment(fit: .matches, reason: "Covers export and rounding."))
+    }
+    .frame(width: 340)
+    .padding()
+}

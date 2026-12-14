@@ -64,6 +64,42 @@ public struct SlopAssessment: Hashable, Sendable, Codable {
     public var suggestsSendingBack: Bool { level == .many }
 }
 
+/// How well the pull request's description matches the change: the author's claims, checked against the diff.
+/// A thin or missing description doesn't lower the mergeability.
+public enum DescriptionFit: String, Codable, Sendable, CaseIterable, Comparable {
+    /// Describes the change as it is.
+    case matches
+    /// True, but leaves out something a reviewer needs (a behavior change, a risk, a migration).
+    case incomplete
+    /// Claims what the diff doesn't do (any more), or contradicts it.
+    case outdated
+    /// Empty, or only an unfilled template.
+    case missing
+
+    var rank: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rank < rhs.rank }
+
+    /// In copied text and the `sylvra` tool's output (English, like the other ratings there).
+    var label: String {
+        switch self {
+        case .matches: "matches the change"
+        case .incomplete: "incomplete"
+        case .outdated: "outdated or contradicts the diff"
+        case .missing: "missing"
+        }
+    }
+}
+
+public struct DescriptionAssessment: Hashable, Sendable, Codable {
+    public var fit: DescriptionFit
+    public var reason: String
+
+    public init(fit: DescriptionFit, reason: String = "") {
+        self.fit = fit
+        self.reason = reason
+    }
+}
+
 /// Whether a change is worth remembering — for the team's knowledge of the system, independent of its risk.
 /// Only two kinds count: domain knowledge and fundamental technical changes (`TakeawayKind`).
 public enum KnowledgeLevel: String, Codable, Sendable, CaseIterable, Comparable {
