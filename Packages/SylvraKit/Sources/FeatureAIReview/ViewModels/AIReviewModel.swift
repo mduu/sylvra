@@ -268,7 +268,9 @@ public final class AIReviewModel {
         guard let (result, items) = previous else { return nil }
         // Files a failed agent never reviewed aren't "unchanged since the review": no higher bar then.
         let changed = result.isIncomplete == true ? nil : await changedLines(id, from: result.headSHA, to: head)
-        return PreviousRound(number: result.round ?? 1, items: items, changedLines: changed)
+        let isSameVersion = result.headSHA != nil && result.headSHA == head
+        return PreviousRound(
+            number: result.round ?? 1, items: items, changedLines: changed, isSameVersion: isSameVersion)
     }
 
     /// Lines changed since the previous round's commit, by path (`nil`: unknown, e.g. after a force push). On the

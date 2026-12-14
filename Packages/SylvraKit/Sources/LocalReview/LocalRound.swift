@@ -60,7 +60,7 @@ public struct LocalRound: Codable, Sendable {
         let changed = result.isIncomplete == true ? nil : changedLines(now: files)
         let round = PreviousRound(
             number: result.round ?? 1, items: PreviousRound.items(of: result, statuses: statuses),
-            changedLines: changed)
+            changedLines: changed, isSameVersion: changed?.values.allSatisfy(\.isEmpty) == true)
         return (round, unmatched)
     }
 

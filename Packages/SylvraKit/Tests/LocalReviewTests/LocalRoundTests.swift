@@ -38,6 +38,9 @@ struct LocalRoundTests {
         #expect(previous.items.map(\.status) == [.done, .dismissed])
         #expect(previous.changedLines == ["a.swift": [1, 2], "new.swift": [1]])
         #expect(unmatched.map(\.title) == ["Gone"])
+        #expect(!previous.isSameVersion)
+        // Nothing changed since: reviewing again is a second look.
+        #expect(round.previous(settling: [], now: ["a.swift": "a\nb\nc\nd"]).round.isSameVersion)
     }
 
     @Test func aDismissedFindingReportedAgainDoesntKeepTheChangeBelowTheBar() {

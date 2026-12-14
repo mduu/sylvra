@@ -34,6 +34,19 @@ struct PreviousRoundTests {
         #expect(marked.findings.map(\.isLateSmallFind) == [false, true, false])
     }
 
+    @Test func theSameVersionAgainIsASecondLookNotANewRound() throws {
+        let items = [PreviousRound.Item(finding: Self.finding("A.swift", 1...1, .major), status: nil)]
+        let again = try #require(
+            PreviousRound(number: 1, items: items, changedLines: nil, isSameVersion: true)
+                .promptSection(for: ["A.swift"]))
+        #expect(again.contains("the author hasn't changed anything since"))
+        #expect(again.contains("never write that something is still, again or remains a problem"))
+        #expect(!again.contains("An earlier version"))
+        let later = try #require(
+            PreviousRound(number: 1, items: items, changedLines: ["A.swift": [1]]).promptSection(for: ["A.swift"]))
+        #expect(later.contains("An earlier version of this pull request was reviewed before"))
+    }
+
     @Test func unknownChangesMarkNothing() {
         let round = PreviousRound(number: 1, items: [], changedLines: nil)
         let marked = round.marking(ReviewResult(findings: [Self.finding("A.swift", 1...1, .nit)]))

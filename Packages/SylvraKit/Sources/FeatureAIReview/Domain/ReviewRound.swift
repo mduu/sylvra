@@ -21,6 +21,9 @@ public struct PreviousRound: Sendable, Equatable {
     /// Lines (new side) changed since the previous round, by path; `nil` when unknown (e.g. its commit is gone
     /// after a force push). A path missing from a known map is unchanged.
     public let changedLines: [String: Set<Int>]?
+    /// The same version was reviewed (the same commit, or no file changed since): a second look, not a new round —
+    /// the author had no chance to change anything.
+    public let isSameVersion: Bool
 
     /// Findings listed per shard at most, so a long previous review doesn't crowd out the diff.
     static let maxItems = 60
@@ -64,10 +67,11 @@ public struct PreviousRound: Sendable, Equatable {
         return touched
     }
 
-    public init(number: Int, items: [Item], changedLines: [String: Set<Int>]?) {
+    public init(number: Int, items: [Item], changedLines: [String: Set<Int>]?, isSameVersion: Bool = false) {
         self.number = number
         self.items = items
         self.changedLines = changedLines
+        self.isSameVersion = isSameVersion
     }
 
     /// Whether lines of a file are unchanged since the previous round (`nil`: unknown).
@@ -120,17 +124,7 @@ public struct PreviousRound: Sendable, Equatable {
             .sorted { ($0.status == nil ? 1 : 0) < ($1.status == nil ? 1 : 0) }
             .prefix(Self.maxItems)
         guard !items.isEmpty || changedLines != nil else { return nil }
-        var section = """
-            ## Previous review round
-
-            An earlier version of this pull request was reviewed before. Don't repeat that review: the reviewer has \
-            already worked through its findings, listed below with what they made of them.
-            - `dismissed`: judged not worth acting on. Don't report it again, also not reworded or split up — only \
-            if the code changed so that it became a different, more serious problem.
-            - `done`: handled. Report it again only if the code still has the problem, and say so in the rationale.
-            - `open`: still to do. Report it again if it still applies, with the same title.
-
-            """
+        var section = isSameVersion ? Self.sameVersionIntro : Self.earlierVersionIntro
         if changedLines != nil {
             section += """
                 For new findings on code that has not changed since that round, the bar is higher: report them \
@@ -158,6 +152,33 @@ public struct PreviousRound: Sendable, Equatable {
         }
         return section
     }
+
+    static let earlierVersionIntro = """
+        ## Previous review round
+
+        An earlier version of this pull request was reviewed before. Don't repeat that review: the reviewer has \
+        already worked through its findings, listed below with what they made of them.
+        - `dismissed`: judged not worth acting on. Don't report it again, also not reworded or split up — only \
+        if the code changed so that it became a different, more serious problem.
+        - `done`: handled. Report it again only if the code still has the problem, and say so in the rationale.
+        - `open`: still to do. Report it again if it still applies, with the same title.
+
+        """
+
+    /// Reviewing the same commit again (another model, more effort) is a second look: nothing was fixed or left
+    /// unfixed since, so "still" and "again" would blame the author for a round they never had.
+    static let sameVersionIntro = """
+        ## Earlier review of this same version
+
+        This exact version of the pull request was reviewed before; the author hasn't changed anything since. \
+        This is a second look, not a new round: review it as a first review, and never write that something is \
+        still, again or remains a problem, or that the author hasn't addressed it — they had no chance to. The \
+        reviewer's decisions on the earlier findings, listed below, still count:
+        - `dismissed`: judged not worth acting on. Don't report it again, also not reworded or split up.
+        - `done`: handled (e.g. commented on). Report it again only for a reason the reviewer may have missed.
+        - `open`: not decided yet. Report it if it applies, with the same title.
+
+        """
 
     private static func line(_ item: Item) -> String {
         let finding = item.finding
