@@ -128,7 +128,8 @@ struct RootScreen: View {
             // Model-to-model wiring observes on its own: read here, every change re-evaluated the whole window.
             .background { RootModelBridges(root: self) }
             .onAppear(perform: connectModels)
-            .onOpenURL { url in if role == .main { openPullRequest(link: url) } }
+            // SwiftUI hands a link to one window only, either of the two: both share the selection.
+            .onOpenURL { openPullRequest(link: $0) }
             .onDisappear { keyboard.stop() }
             .sheet(item: $overlay) { overlay in
                 switch overlay {

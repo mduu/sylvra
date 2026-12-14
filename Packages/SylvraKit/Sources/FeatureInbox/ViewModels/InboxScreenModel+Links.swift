@@ -2,7 +2,7 @@ import Foundation
 import SylvraCore
 
 /// Pull request links from elsewhere (a chat, an e-mail) put on the to-do list in one go: pasted or dropped on the
-/// inbox.
+/// inbox; or a link opened with Sylvra.
 extension InboxScreenModel {
     public enum LinkStatus: Equatable, Sendable {
         case adding(count: Int)
@@ -56,6 +56,29 @@ extension InboxScreenModel {
             linkStatus = nil
         }
         return added.first
+    }
+
+    /// A pull request link opened with Sylvra from outside (`open -a Sylvra <link>`, another app): returns the pull
+    /// request to select, as GitHub names it, after making it selectable; `nil` when the link names none, or when
+    /// it can't be found (reported in `linkStatus`).
+    public func pullRequest(openedFrom url: URL) async -> PullRequestID? {
+        guard let id = PullRequestReference.links(in: url.absoluteString).first else { return nil }
+        if summary(for: id) != nil { return id }
+        guard let repositoryLoader else { return id }
+        linkStatus = .adding(count: 1)
+        do {
+            guard let summary = try await repositoryLoader.pullRequest(id) else {
+                linkStatus = .failed(String(localized: "Not found on GitHub: \(id.description)"))
+                return nil
+            }
+            remember(summary)
+            linkStatus = nil
+            return summary.id
+        } catch {
+            let failure = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            linkStatus = .failed(String(localized: "Couldn't open the pull request: \(failure)"))
+            return nil
+        }
     }
 
     public func dismissLinkStatus() {
