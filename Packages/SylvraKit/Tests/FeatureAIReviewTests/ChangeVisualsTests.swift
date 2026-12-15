@@ -193,7 +193,7 @@ struct ChangeVisualsTests {
         // The removed rounding call is dashed and red.
         #expect(text.contains(#"n1 -.->|"total"| n4"#))
         #expect(text.contains("linkStyle 4 stroke:#D8435E"))
-        #expect(text.contains("⚠️ Breaking · interface `InvoiceExporting`"))
+        #expect(text.contains("⚠️ Breaking · internal interface `InvoiceExporting`"))
         #expect(text.contains("`Billing.Export` → `Billing.Exports.Formats`"))
     }
 

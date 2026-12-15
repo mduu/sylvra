@@ -47,11 +47,7 @@ extension ChangeVisuals {
         visuals.flows = Array(visuals.flows.prefix(maxFlows))
         visuals.sequences = Array(visuals.sequences.prefix(maxSequences))
         visuals.moves = Array(visuals.moves.prefix(maxMoves))
-        // Breaking contracts first.
-        visuals.contracts = Array(
-            visuals.contracts.enumerated().sorted { lhs, rhs in
-                (lhs.element.isBreaking ? 0 : 1, lhs.offset) < (rhs.element.isBreaking ? 0 : 1, rhs.offset)
-            }.map(\.element).prefix(maxContracts))
+        visuals.contracts = Array(sortedContracts(visuals.contracts).prefix(maxContracts))
         return visuals.isEmpty ? nil : visuals
     }
 
@@ -98,6 +94,7 @@ extension ChangeVisuals {
                 after: member.after?.nonEmpty, isBreaking: member.breaking ?? false)
         }
         guard !name.isEmpty, !members.isEmpty || raw.summary?.nonEmpty != nil else { return }
+        let reach = raw.reach.flatMap(ContractChange.Reach.init(rawValue:)) ?? .external
         if let index = contracts.firstIndex(where: { sameName($0.name, name) }) {
             for member in members where !contracts[index].members.contains(where: { $0.name == member.name }) {
                 contracts[index].members.append(member)
@@ -105,13 +102,19 @@ extension ChangeVisuals {
             contracts[index].members = Array(contracts[index].members.prefix(maxMembers))
             contracts[index].isBreaking =
                 contracts[index].isBreaking || raw.breaking == true || members.contains(where: \.isBreaking)
+            // Agents that disagree: external, rather looked at once too often.
+            if contracts[index].reach == .internal, reach != .internal {
+                contracts[index].reach = reach
+                contracts[index].reachReason = raw.reachReason?.nonEmpty
+            }
             return
         }
         contracts.append(
             ContractChange(
                 name: name, kind: raw.kind.flatMap(ContractChange.Kind.init(rawValue:)) ?? .other,
                 summary: raw.summary ?? "", consumers: Array((raw.consumers ?? []).prefix(6)),
-                members: Array(members.prefix(maxMembers)), location: location, isBreaking: raw.breaking ?? false))
+                members: Array(members.prefix(maxMembers)), location: location, isBreaking: raw.breaking ?? false,
+                reach: reach, reachReason: raw.reachReason?.nonEmpty))
     }
 
     /// Files Git renamed into another folder, one move per pair of folders (a rename in the same folder is no move).
@@ -153,5 +156,29 @@ extension String {
     fileprivate var nonEmpty: String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+// MARK: Contracts other systems rely on
+
+extension ChangeVisuals {
+    /// External contracts first, breaking ones first within each reach; otherwise in the agents' order.
+    static func sortedContracts(_ contracts: [ContractChange]) -> [ContractChange] {
+        func rank(_ contract: ContractChange) -> Int { (contract.isExternal ? 0 : 2) + (contract.isBreaking ? 0 : 1) }
+        return contracts.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+    }
+
+    /// Contracts in the team's `published` paths are external, whatever the agents said.
+    mutating func markPublished(_ paths: [String]) {
+        guard !paths.isEmpty else { return }
+        for index in contracts.indices {
+            guard contracts[index].reach != .external, let path = contracts[index].location?.path,
+                paths.contains(where: { Glob.matches($0, path) })
+            else { continue }
+            contracts[index].reach = .external
+            contracts[index].reachReason = String(localized: "In a path the team marks as published")
+        }
+        contracts = Self.sortedContracts(contracts)
     }
 }

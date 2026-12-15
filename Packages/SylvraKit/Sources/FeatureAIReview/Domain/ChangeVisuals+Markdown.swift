@@ -38,11 +38,13 @@ extension AIReviewClipboard {
 
     private static func contract(_ contract: ContractChange) -> String {
         var lines = [
-            "- **\(contract.isBreaking ? "⚠️ Breaking · " : "")\(contract.kind.rawValue) `\(contract.name)`**"
+            "- **\(contract.isBreaking ? "⚠️ Breaking · " : "")\(contract.isExternal ? "external" : "internal") "
+                + "\(contract.kind.rawValue) `\(contract.name)`**"
                 + (contract.location.map { " (`\($0.path):\($0.startLine)`)" } ?? "")
                 + (contract.summary.isEmpty ? "" : ": \(contract.summary)")
         ]
         if !contract.consumers.isEmpty { lines.append("  Used by: \(contract.consumers.joined(separator: ", "))") }
+        if let reason = contract.reachReason { lines.append("  Reach: \(reason)") }
         for member in contract.members {
             var line = "  - \(member.change.symbol ?? "·") `\(member.name)`"
             switch (member.before, member.after) {

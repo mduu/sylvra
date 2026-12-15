@@ -29,6 +29,10 @@ focus:
   - Billing/**
   - Auth/**
 
+published:
+  - api/openapi.yaml
+  - Events/Schemas/**
+
 ratingComment:
   mode: ask
 
@@ -79,7 +83,13 @@ Paths that are not reviewed, in addition to what Sylvra already recognizes as ge
 
 Paths that need extra care: authentication, payments, migrations, public interfaces. The reviewers are told to review changes there with extra care. The rest of the review stays as usual.
 
-### Globs in `ignore` and `focus`
+### `published`
+
+Paths of contracts other systems rely on: API specifications, event and message schemas, a client package other teams use. A contract the review finds changed there counts as **external**, whatever the reviewers judged. Without the setting, the reviewers decide from the code (an endpoint other services call, events on a shared bus, a shared database); when they can't tell, a contract counts as external.
+
+External contracts come first in *Change visuals › Contracts*, internal ones are folded below. Breaking an external contract is always at least a **major** finding: a finding about it is raised to major, and without one Sylvra adds one. An internal interface this pull request already adapts everywhere is no finding.
+
+### Globs in `ignore`, `focus` and `published`
 
 | Pattern | Matches |
 |---|---|

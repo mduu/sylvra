@@ -24,6 +24,8 @@ public struct ReviewRequest: Sendable {
     /// This agent also draws the change's flows, moves and contracts (one agent per shard, or the pass across
     /// shards: the others would draw the same).
     public var drawsVisuals = false
+    /// The team's paths of published contracts: changed contracts there are external.
+    public var publishedPaths: [String] = []
 
     public init(
         pullRequestTitle: String, pullRequestBody: String, shard: ShardPlanner.Shard,
@@ -51,6 +53,11 @@ public struct ReviewRequest: Sendable {
             Code comments: report comments that restate what the code already says or are longer than needed \
             (category `style`, severity `nit` or `minor`, a `suggestion` that removes or shortens them). A comment \
             belongs only where the intent or reason is not evident from the code, and then as short as possible.
+
+            Contracts other systems rely on (a public or partner API, events on a shared bus, a shared database, a \
+            published package): a breaking change to one is always a finding of at least severity `major`, at the \
+            contract, naming who breaks and how to stay compatible (a new version, a deprecation period). A \
+            breaking change to an internal interface that this pull request already adapts everywhere is no finding.
 
             Also judge the pull request as a whole, not line by line (`overall`): could it be implemented much more \
             compactly or simply? Is it too much code for what it does (duplication, speculative abstractions, \
@@ -134,6 +141,11 @@ public struct ReviewRequest: Sendable {
             suggestions unchanged.
             """)
         if drawsVisuals { parts += [Self.focusTask, Self.visualsTask] }
+        if !publishedPaths.isEmpty {
+            parts.append(
+                "The team publishes contracts other systems rely on in these paths; a contract changed there is "
+                    + "external: " + publishedPaths.joined(separator: ", "))
+        }
         parts.append(Self.pullRequestSection(title: pullRequestTitle, body: pullRequestBody))
         if !hints.isEmpty { parts.append(Self.hintsSection(hints)) }
         let renamed = shard.files.compactMap { file in file.previousPath.map { "- \($0) → \(file.path)" } }

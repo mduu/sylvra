@@ -44,7 +44,11 @@ extension ReviewRequest {
         (who relies on it, if known), `path` and `line`, and the changed `members`: `name`, `change`, the `before` \
         and `after` signature or type (short, as in code) and `breaking: true` when existing consumers break \
         unless adapted (removed or renamed members, changed types or semantics, new required fields). Set \
-        `breaking` on the contract when any member breaks it.
+        `breaking` on the contract when any member breaks it. Give each contract its `reach`: `external` when \
+        other systems, teams or customers rely on it — a public or partner API, an endpoint other services call, \
+        events or messages on a shared bus, a shared database, a published package or SDK, a schema in a \
+        registry; `internal` when only code in this repository or service uses it. Say why in `reachReason` \
+        (where it is published or who calls it); when you can't tell, it is `external`.
         """
 
     /// JSON schema of the structured output.
@@ -127,10 +131,12 @@ extension ReviewRequest {
         "kind":{"type":"string","enum":["namespace","module","component","type","folder"]},\
         "from":{"type":"string"},"to":{"type":"string"},"items":{"type":"array","items":{"type":"string"}},\
         "reason":{"type":"string"},"path":{"type":"string"},"line":{"type":"integer"}}}},\
-        "contracts":{"type":"array","items":{"type":"object","required":["name","kind","summary","breaking","members"],\
+        "contracts":{"type":"array","items":{"type":"object",\
+        "required":["name","kind","summary","breaking","reach","members"],\
         "properties":{"name":{"type":"string"},\
         "kind":{"type":"string","enum":["interface","endpoint","schema","event","database","config","other"]},\
         "summary":{"type":"string"},"breaking":{"type":"boolean"},"consumers":{"type":"array","items":{"type":"string"}},\
+        "reach":{"type":"string","enum":["external","internal"]},"reachReason":{"type":"string"},\
         "path":{"type":"string"},"line":{"type":"integer"},"members":{"type":"array","items":{"type":"object",\
         "required":["name","change"],"properties":{"name":{"type":"string"},\
         "change":{"type":"string","enum":["added","removed","changed","unchanged"]},"before":{"type":"string"},\
@@ -210,6 +216,8 @@ extension AgentReviewOutput {
             let summary: String?
             let breaking: Bool?
             let consumers: [String]?
+            let reach: String?
+            let reachReason: String?
             let path: String?
             let line: Int?
             let members: [Member]?

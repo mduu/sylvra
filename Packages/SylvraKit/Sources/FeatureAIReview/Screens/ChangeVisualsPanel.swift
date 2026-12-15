@@ -90,7 +90,7 @@ struct ChangeVisualsOverview: View {
                 }
             }
             if !visuals.contracts.isEmpty {
-                card(title: String(localized: "Contracts (\(visuals.contracts.count))"), subtitle: nil) {
+                card(title: contractsTitle, subtitle: nil) {
                     VStack(spacing: 4) {
                         ForEach(visuals.contracts.prefix(4)) { ContractChangeView(contract: $0, isCompact: true) }
                     }
@@ -102,6 +102,12 @@ struct ChangeVisualsOverview: View {
         .padding(10)
         .background(AIAccent.lineGradient(opacity: 0.10), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(AIAccent.border.opacity(0.45)))
+    }
+
+    private var contractsTitle: String {
+        let external = visuals.contracts.count(where: \.isExternal)
+        guard external > 0 else { return String(localized: "Contracts (\(visuals.contracts.count), internal)") }
+        return String(localized: "Contracts (\(external) external, \(visuals.contracts.count - external) internal)")
     }
 
     private var firstTab: ChangeVisualsPage.Tab {
@@ -142,6 +148,8 @@ struct ChangeVisualsSheet: View {
     @State private var diagramIndex: Int
     /// Before (`0`) to after (`1`); `nil`: both at once. Opens on both: what differs, at a glance.
     @State private var blend: Double?
+    /// Opens on internal contracts only when there are no external ones.
+    @State private var showsInternalContracts: Bool
     @Environment(\.dismiss) private var dismiss
 
     init(visuals: ChangeVisuals, page: ChangeVisualsPage, open: @escaping (CodeLocationText) -> Void) {
@@ -149,6 +157,7 @@ struct ChangeVisualsSheet: View {
         self.open = open
         _tab = State(initialValue: page.tab)
         _diagramIndex = State(initialValue: min(page.diagram, max(visuals.diagrams.count - 1, 0)))
+        _showsInternalContracts = State(initialValue: !visuals.contracts.contains(where: \.isExternal))
     }
 
     var body: some View {
@@ -249,10 +258,25 @@ struct ChangeVisualsSheet: View {
         }
     }
 
+    /// External contracts first; internal ones folded below, they affect only this repository.
     private var contracts: some View {
-        ScrollView {
+        let external = visuals.contracts.filter(\.isExternal)
+        let internals = visuals.contracts.filter { !$0.isExternal }
+        return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(visuals.contracts) { ContractChangeView(contract: $0, open: open) }
+                ForEach(external) { ContractChangeView(contract: $0, open: open) }
+                if !internals.isEmpty {
+                    DisclosureGroup(isExpanded: $showsInternalContracts) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(internals) { ContractChangeView(contract: $0, open: open) }
+                        }
+                        .padding(.top, 6)
+                    } label: {
+                        Text("Internal (\(internals.count)) · only this repository relies on them")
+                            .font(.callout.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             .padding(.trailing, 8)
         }

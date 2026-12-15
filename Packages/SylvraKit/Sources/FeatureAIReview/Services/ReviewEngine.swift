@@ -74,6 +74,8 @@ public struct ReviewEngine: Sendable {
         public var hints: [String]
         /// The review before this one of the same pull request (`nil`: the first).
         public var previousRound: PreviousRound?
+        /// The team's paths of published contracts (`TeamSettings.published`).
+        public var publishedPaths: [String] = []
 
         public init(
             files: [ReviewableFile], title: String, body: String, context: [ContextDocument] = [],
@@ -148,6 +150,9 @@ public struct ReviewEngine: Sendable {
             }
         }
         var merged = ReviewMerger.merge(collected.outputs, files: files)
+        merged.visuals?.markPublished(input.publishedPaths)
+        merged.findings = ReviewMerger.flaggingBrokenContracts(
+            merged.findings, contracts: merged.visuals?.contracts ?? [])
         merged.hints = ReviewMerger.hintAnswers(input.hints, outputs: collected.outputs)
         if let summary = FindingConsolidator.distinct(collected.acrossSummaries).first { merged.summary = summary }
         var result = await consolidate(merged, collected, settings: settings, progress: progress)
@@ -173,6 +178,7 @@ public struct ReviewEngine: Sendable {
         } else {
             request.otherFiles = Self.otherFiles(input.files, outside: job.shard)
             request.hints = input.hints
+            request.publishedPaths = input.publishedPaths
         }
         request.previousRound = input.previousRound
         request.drawsVisuals = job.drawsVisuals

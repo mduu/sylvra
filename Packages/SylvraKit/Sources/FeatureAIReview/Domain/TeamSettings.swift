@@ -33,6 +33,9 @@ public struct TeamSettings: Hashable, Sendable, Codable {
     public var ignore: [String] = []
     /// Paths the reviewers look at with extra care.
     public var focus: [String] = []
+    /// Paths of published contracts other systems rely on (API specs, event schemas, a client package): a
+    /// contract changed there is external, and breaking it is a major finding.
+    public var published: [String] = []
     public var ratingComment: RatingCommentMode?
     /// Language of the review's text (summary, findings, rating comment) for everyone.
     public var language: String?
@@ -98,6 +101,7 @@ public struct TeamSettings: Hashable, Sendable, Codable {
             case "hints": settings.hints = list(node, key)
             case "ignore": settings.ignore = list(node, key)
             case "focus": settings.focus = list(node, key)
+            case "published": settings.published = list(node, key)
             case "language": settings.language = scalar(node, key)
             case "fix":
                 guard case .map(let fix) = node else {
@@ -153,6 +157,7 @@ public struct TeamSettings: Hashable, Sendable, Codable {
         // A hint the user gave too isn't asked twice.
         input.hints += reviewHints.filter { !input.hints.contains($0) }
         input.settings = applied(to: input.settings)
+        input.publishedPaths = published
     }
 
     /// The user's review settings with the team's language.
@@ -187,6 +192,7 @@ public struct TeamSettings: Hashable, Sendable, Codable {
         if !hints.isEmpty { lines.append("Hints: " + hints.joined(separator: " · ")) }
         if !ignore.isEmpty { lines.append("Not reviewed: " + ignore.joined(separator: ", ")) }
         if !focus.isEmpty { lines.append("Extra care: " + focus.joined(separator: ", ")) }
+        if !published.isEmpty { lines.append("Published contracts: " + published.joined(separator: ", ")) }
         if let ratingComment { lines.append("Rating comment: \(ratingComment.rawValue)") }
         if let language { lines.append("Language: \(language)") }
         return lines
@@ -214,6 +220,9 @@ public struct TeamSettings: Hashable, Sendable, Codable {
 
         # Paths reviewed with extra care
         focus: []
+
+        # Paths of published contracts other systems rely on (API specs, event schemas, client packages)
+        published: []
 
         # The rating comment on pull requests: off | ask | auto-own
         ratingComment:

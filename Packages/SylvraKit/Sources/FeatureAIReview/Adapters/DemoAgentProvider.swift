@@ -186,16 +186,20 @@ public struct DemoAgentProvider: AgentProvider {
           ],
           "contracts": [
            {"name": "ExportEncoding", "kind": "interface", "summary": "New: one encoder per export format.", \
-        "breaking": false, "consumers": ["InvoiceService"], "path": "Sources/Export/ExportFormat.swift", \
+        "breaking": false, "reach": "internal", "reachReason": "Only the export module uses it", \
+        "consumers": ["InvoiceService"], "path": "Sources/Export/ExportFormat.swift", \
         "line": 1, "members": [
              {"name": "encode", "change": "added", "after": "func encode(_ invoice: Invoice) throws -> Data"},
              {"name": "fileExtension", "change": "added", "after": "var fileExtension: String { get }"}]},
            {"name": "InvoiceService.export", "kind": "interface", "summary": "Takes the format to export.", \
-        "breaking": true, "consumers": ["ExportController"], "path": "Sources/Billing/InvoiceService.swift", \
+        "breaking": true, "reach": "internal", "reachReason": "Its only caller is adapted in this pull request", \
+        "consumers": ["ExportController"], "path": "Sources/Billing/InvoiceService.swift", \
         "line": 13, "members": [
              {"name": "export", "change": "changed", "before": "func export() -> Data", \
         "after": "func export(as format: ExportFormat) -> Data", "breaking": true}]},
            {"name": "Invoice.Item", "kind": "schema", "summary": "Items carry a quantity.", "breaking": false, \
+        "reach": "external", "reachReason": "Part of the invoice API the accounting service reads", \
+        "consumers": ["Accounting service"], \
         "path": "Sources/Billing/Invoice.swift", "line": 5, "members": [
              {"name": "quantity", "change": "added", "after": "let quantity: Int"}]}
           ]

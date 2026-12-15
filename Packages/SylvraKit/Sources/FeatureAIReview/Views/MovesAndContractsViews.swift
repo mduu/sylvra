@@ -175,19 +175,26 @@ struct ContractChangeView: View {
                     Text("Used by: \(contract.consumers.joined(separator: ", "))")
                         .aiFont(.caption).foregroundStyle(.secondary)
                 }
+                if let reason = contract.reachReason {
+                    Label(reason, systemImage: contract.isExternal ? "network" : "house")
+                        .aiFont(.caption).foregroundStyle(.secondary)
+                }
                 members
             }
         }
         .padding(isCompact ? 6 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Red only where other systems break; an internal contract stays quiet.
         .background(
-            (contract.isBreaking ? SylvraColor.statusCritical : SylvraColor.brandPrimary).opacity(0.07),
+            (contract.breaksOtherSystems ? SylvraColor.statusCritical : SylvraColor.brandPrimary)
+                .opacity(contract.isExternal ? 0.07 : 0.03),
             in: RoundedRectangle(cornerRadius: 8)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(
-                    contract.isBreaking ? SylvraColor.statusCritical.opacity(0.7) : Color.secondary.opacity(0.25))
+                    contract.breaksOtherSystems
+                        ? SylvraColor.statusCritical.opacity(0.7) : Color.secondary.opacity(0.25))
         )
     }
 
@@ -215,7 +222,8 @@ struct ContractChangeView: View {
             if isCompact, !contract.members.isEmpty {
                 Text("\(contract.members.count) changed").font(.caption2).foregroundStyle(.secondary)
             }
-            if contract.isBreaking { BreakingBadge() }
+            if contract.isExternal { ExternalBadge() }
+            if contract.isBreaking { BreakingBadge(isExternal: contract.isExternal) }
             if !isCompact, let location = contract.location {
                 Button(location.description) { open(location) }.buttonStyle(.link).font(.caption)
             }
@@ -258,14 +266,33 @@ struct ContractChangeView: View {
 
 /// "Breaking" in red: consumers break unless they are adapted.
 struct BreakingBadge: View {
+    /// Other systems break (red); an internal one breaks only code this repository can adapt (orange).
+    var isExternal = true
+
     var body: some View {
         Text("Breaking")
             .font(.caption2.weight(.bold))
             .foregroundStyle(.white)
             .padding(.horizontal, 6)
             .padding(.vertical, 1)
-            .background(SylvraColor.statusCritical, in: Capsule())
-            .help("Existing consumers break unless they are adapted")
+            .background(isExternal ? SylvraColor.statusCritical : SylvraColor.statusWarning, in: Capsule())
+            .help(
+                isExternal
+                    ? "Other systems relying on it break unless they are adapted"
+                    : "Code in this repository breaks unless it is adapted")
+    }
+}
+
+/// Other systems, teams or customers rely on the contract (pure).
+struct ExternalBadge: View {
+    var body: some View {
+        Label("External", systemImage: "network")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(SylvraColor.brandPrimary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .overlay(Capsule().strokeBorder(SylvraColor.brandPrimary.opacity(0.6)))
+            .help("Published: other systems, teams or customers rely on it")
     }
 }
 
@@ -292,10 +319,11 @@ extension ChangeVisuals {
                         after: "func export(_ invoices: [Invoice], as format: ExportFormat) throws -> Data",
                         isBreaking: true),
                     .init(name: "fileExtension", change: .added, after: "var fileExtension: String { get }"),
-                ]),
+                ], reach: .internal, reachReason: "Only the export module uses it"),
             ContractChange(
                 name: "GET /invoices/export", kind: .endpoint, summary: "New optional query parameter `format`.",
-                members: [.init(name: "format", change: .added, after: "csv | json (default json)")]),
+                members: [.init(name: "format", change: .added, after: "csv | json (default json)")],
+                reach: .external, reachReason: "Public API, called by the customer portal"),
         ])
 }
 

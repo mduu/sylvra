@@ -274,6 +274,15 @@ public struct ContractChange: Identifiable, Hashable, Sendable, Codable {
         case other
     }
 
+    /// Who the contract reaches beyond this change.
+    public enum Reach: String, Codable, Sendable, CaseIterable {
+        /// Published: other systems, teams or customers rely on it (a public or partner API, events on a shared
+        /// bus, a shared database, a published package).
+        case external
+        /// Only code in this repository or service uses it.
+        case `internal`
+    }
+
     public struct Member: Identifiable, Hashable, Sendable, Codable {
         public var id: String { name }
         public let name: String
@@ -304,11 +313,22 @@ public struct ContractChange: Identifiable, Hashable, Sendable, Codable {
     public var location: CodeLocationText?
     /// The agent called it breaking, or a member breaks it.
     public var isBreaking: Bool
+    /// `nil` for reviews from before the reach was asked (treated as external: rather looked at once too often).
+    public var reach: Reach?
+    /// Why it is external or internal ("OpenAPI spec in api/public", "a team path in `published`").
+    public var reachReason: String?
+
+    /// Other systems may depend on it.
+    public var isExternal: Bool { reach != .internal }
+    /// Existing consumers elsewhere break: always at least a major finding.
+    public var breaksOtherSystems: Bool { isExternal && isBreaking }
 
     public init(
         name: String, kind: Kind, summary: String = "", consumers: [String] = [], members: [Member] = [],
-        location: CodeLocationText? = nil, isBreaking: Bool = false
+        location: CodeLocationText? = nil, isBreaking: Bool = false, reach: Reach? = nil, reachReason: String? = nil
     ) {
+        self.reach = reach
+        self.reachReason = reachReason
         self.name = name
         self.kind = kind
         self.summary = summary
