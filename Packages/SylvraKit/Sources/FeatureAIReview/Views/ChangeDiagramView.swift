@@ -28,45 +28,22 @@ struct ChangeDiagramView: View {
     }
 }
 
-/// A diagram scaled to fit the space it gets (pure): the overview's thumbnail (compact, a fixed height, only
-/// shrinking), or the large view (all the space, growing a little, scrolling when it would get too small to read).
+/// A diagram shrunk to fit a thumbnail (pure): the overview's, a fixed height, never enlarged. The large view
+/// zooms and pans instead (`ZoomableDiagramView`).
 struct FittedDiagramView: View {
     let diagram: ChangeDiagram
-    var blend: Double?
-    var isCompact = true
-    /// The thumbnail's height (`nil`: all the space there is).
-    var height: CGFloat? = 96
-    var contract: (String) -> ContractChange? = { _ in nil }
-    var open: (CodeLocationText) -> Void = { _ in }
-
-    private static let largestScale: CGFloat = 1.3
-    /// Below this, the large view scrolls instead of shrinking further.
-    private static let smallestScale: CGFloat = 0.6
+    var height: CGFloat = 96
 
     var body: some View {
-        let size = ChangeDiagramView.size(of: diagram, isCompact: isCompact)
+        let size = ChangeDiagramView.size(of: diagram, isCompact: true)
         GeometryReader { geometry in
-            let fit = min(
-                geometry.size.width / size.width, (height ?? geometry.size.height) / size.height,
-                isCompact ? 1 : Self.largestScale)
-            let view = ChangeDiagramView(
-                diagram: diagram, blend: blend, isCompact: isCompact, contract: contract, open: open)
-            if isCompact || fit >= Self.smallestScale {
-                view
-                    .scaleEffect(fit, anchor: .topLeading)
-                    .frame(width: size.width * fit, height: size.height * fit, alignment: .topLeading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView([.horizontal, .vertical]) {
-                    view
-                        .scaleEffect(Self.smallestScale, anchor: .topLeading)
-                        .frame(
-                            width: size.width * Self.smallestScale, height: size.height * Self.smallestScale,
-                            alignment: .topLeading)
-                }
-            }
+            let fit = min(geometry.size.width / size.width, height / size.height, 1)
+            ChangeDiagramView(diagram: diagram, isCompact: true)
+                .scaleEffect(fit, anchor: .topLeading)
+                .frame(width: size.width * fit, height: size.height * fit, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(height: height)
-        .allowsHitTesting(!isCompact)
+        .allowsHitTesting(false)
     }
 }

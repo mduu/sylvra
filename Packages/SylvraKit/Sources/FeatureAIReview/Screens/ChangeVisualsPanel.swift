@@ -177,7 +177,10 @@ struct ChangeVisualsSheet: View {
             }
         }
         .padding(16)
-        .frame(minWidth: 1040, minHeight: 680)
+        // Resizable: a diagram with many boxes gets the room the reviewer gives it.
+        .frame(
+            minWidth: 820, idealWidth: 1180, maxWidth: .infinity, minHeight: 560, idealHeight: 820,
+            maxHeight: .infinity)
     }
 
     private var tabs: [ChangeVisualsPage.Tab] {
@@ -221,15 +224,12 @@ struct ChangeVisualsSheet: View {
                 Text(diagram.summary).aiFont(.callout).fixedSize(horizontal: false, vertical: true)
             }
             ChangeLegendView()
-            FittedDiagramView(
-                diagram: diagram, blend: blend, isCompact: false, height: nil, contract: visuals.contract(named:),
-                open: open
-            )
-            .padding(4)
-            .background { FlowCanvasBackground() }
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(SylvraColor.codeHairline))
-            .id(diagram.id)
+            ZoomableDiagramView(diagram: diagram, blend: blend, contract: visuals.contract(named:), open: open)
+                .padding(4)
+                .background { FlowCanvasBackground() }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(SylvraColor.codeHairline))
+                .id(diagram.id)
         }
     }
 
