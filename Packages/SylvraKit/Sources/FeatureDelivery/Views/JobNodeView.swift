@@ -1,14 +1,13 @@
 import DesignSystem
 import SwiftUI
 
-/// The round state badge of a box: a filled circle with a white symbol; a running one turns (pure).
+/// The round state badge of a box: a filled circle with a white symbol (pure). Nothing turns or pulses: a job runs
+/// for minutes, and an endless animation redraws the window up to 120 times a second for all of it.
 struct StateBadge: View {
     let symbol: String
     let tint: Color
     /// Not started yet: an outlined ring instead of a filled circle.
     var isHollow = false
-    var isSpinning = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -20,7 +19,6 @@ struct StateBadge: View {
                 Image(systemName: symbol)
                     .font(.system(size: 9.5, weight: .heavy))
                     .foregroundStyle(.white)
-                    .symbolEffect(.rotate, options: .repeating, isActive: isSpinning && !reduceMotion)
             }
         }
         .frame(width: 20, height: 20)
@@ -34,16 +32,12 @@ struct JobNodeView: View {
     let job: DeliveryJob?
     let stage: DeliveryStage?
     var isSelected = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isPulsing = false
 
     private var state: StageState { job?.state ?? stage?.state ?? .waiting }
 
     var body: some View {
         HStack(alignment: .center, spacing: 11) {
-            StateBadge(
-                symbol: state.badgeSymbol, tint: state.tint, isHollow: state == .waiting,
-                isSpinning: state == .running)
+            StateBadge(symbol: state.badgeSymbol, tint: state.tint, isHollow: state == .waiting)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.callout.weight(.semibold))
@@ -66,17 +60,15 @@ struct JobNodeView: View {
         // The box fills its cell: the shape is the cell, not the text.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .graphBox(isSelected: isSelected, accent: isAlerting ? state.tint : nil, isWaiting: state == .waiting)
+        // Running: a steady ring in the state's colour.
         .overlay {
             if state == .running {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(state.tint.opacity(isPulsing ? 0 : 0.45), lineWidth: 5)
-                    .scaleEffect(isPulsing ? 1.05 : 1)
+                    .stroke(state.tint.opacity(0.45), lineWidth: 2)
             }
         }
         .help(help)
         .accessibilityElement(children: .combine)
-        .onAppear(perform: pulse)
-        .onChange(of: state) { pulse() }
     }
 
     /// Running, failed or waiting for approval: the box takes the state's colour.
@@ -124,12 +116,6 @@ struct JobNodeView: View {
     private var help: String {
         guard let job, !job.steps.isEmpty else { return title }
         return ([title] + job.steps.map { "\($0.number). \($0.name) — \($0.state.title)" }).joined(separator: "\n")
-    }
-
-    private func pulse() {
-        isPulsing = false
-        guard state == .running, !reduceMotion else { return }
-        withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { isPulsing = true }
     }
 }
 

@@ -1,9 +1,10 @@
 import DesignSystem
 import SwiftUI
 
-/// While the agent works on a chat answer: a pulsing sparkle with a turning ring, a shimmering status that
-/// changes every few seconds ("Reading the diff…", "Weighing edge cases…") and the time waited so far.
-/// Reduce Motion keeps the sparkle and text still; the status still changes.
+/// While the agent works on a chat answer: the AI sparkle in its ring, a status that changes every few seconds
+/// ("Reading the diff…", "Weighing edge cases…") and the time waited so far. Nothing loops: an answer takes minutes,
+/// and an endless turn or shimmer redraws the window up to 120 times a second for all of it (the WindowServer
+/// paid for it). Only the status's change is animated, once every few seconds.
 struct ChatThinkingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.now
@@ -37,8 +38,10 @@ struct ChatThinkingView: View {
             let elapsed = context.date.timeIntervalSince(start)
             let index = Self.phraseIndex(elapsed: elapsed, offset: offset, count: Self.phrases.count)
             HStack(spacing: 8) {
-                ThinkingOrb(isAnimated: !reduceMotion)
-                ShimmerText(text: Text("\(Text(Self.phrases[index]))…"), isAnimated: !reduceMotion)
+                ThinkingOrb()
+                Text("\(Text(Self.phrases[index]))…")
+                    .aiFont(.caption, weight: .medium)
+                    .foregroundStyle(AIAccent.lineGradient(opacity: 1))
                     .id(index)
                     .transition(.push(from: .bottom).combined(with: .opacity))
                 if elapsed >= 3 {
@@ -59,11 +62,8 @@ struct ChatThinkingView: View {
     }
 }
 
-/// A sparkle that pulses inside a slowly turning ring of the AI colors.
+/// The AI sparkle inside a ring of the AI colors.
 private struct ThinkingOrb: View {
-    let isAnimated: Bool
-    @State private var isTurning = false
-
     var body: some View {
         ZStack {
             // Inset by half the line width: the stroke stays inside the frame (it was clipped at the edges).
@@ -74,47 +74,12 @@ private struct ThinkingOrb: View {
                     AngularGradient(colors: AIAccent.colors + [AIAccent.colors[0]], center: .center),
                     style: StrokeStyle(lineWidth: 1.6, lineCap: .round)
                 )
-                .rotationEffect(.degrees(isTurning ? 360 : 0))
             // The AI symbol used across the app (a single sparkle read as a plus at this size).
             Image(systemName: "sparkles")
                 .font(.system(size: 8, weight: .semibold))
                 .foregroundStyle(AIAccent.border)
-                .symbolEffect(.pulse, isActive: isAnimated)
         }
         .frame(width: 18, height: 18)
-        .onAppear {
-            guard isAnimated else { return }
-            withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) { isTurning = true }
-        }
-    }
-}
-
-/// Text in the AI colors with a light band sweeping across it.
-private struct ShimmerText: View {
-    let text: Text
-    let isAnimated: Bool
-    @State private var phase: CGFloat = -1
-
-    var body: some View {
-        text
-            .aiFont(.caption, weight: .medium)
-            .foregroundStyle(AIAccent.lineGradient(opacity: 1))
-            .overlay {
-                if isAnimated {
-                    LinearGradient(
-                        colors: [.clear, .white.opacity(0.75), .clear], startPoint: .leading, endPoint: .trailing
-                    )
-                    .frame(width: 60)
-                    .offset(x: phase * 120)
-                    .blendMode(.plusLighter)
-                    .mask(text.aiFont(.caption, weight: .medium))
-                    .allowsHitTesting(false)
-                }
-            }
-            .onAppear {
-                guard isAnimated else { return }
-                withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { phase = 1 }
-            }
     }
 }
 

@@ -86,6 +86,8 @@ public final class ActivityCenter {
     }
 
     public var isBusy: Bool { !running.isEmpty }
+    /// Work that ends within minutes (reviews, checkouts, checks); following a delivery can last for days.
+    public var isWorking: Bool { running.contains { $0.kind != .delivery } }
 
     /// Starts a job, or updates the running job with the same ID (title, progress).
     public func start(_ job: ActivityJob) {

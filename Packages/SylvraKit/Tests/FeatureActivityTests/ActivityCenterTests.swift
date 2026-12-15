@@ -20,6 +20,16 @@ struct ActivityCenterTests {
         #expect(!center.isBusy)
     }
 
+    /// Following a delivery lasts for days: it keeps the toolbar's indicator still (no endless turn).
+    @Test func followingADeliveryIsNoWork() {
+        let center = center()
+        center.start(ActivityJob(id: "delivery-1", kind: .delivery, title: "Delivery"))
+        #expect(center.isBusy)
+        #expect(!center.isWorking)
+        center.start(ActivityJob(id: "ai#1", kind: .aiReview, title: "AI review"))
+        #expect(center.isWorking)
+    }
+
     @Test func startingARunningJobAgainUpdatesIt() {
         let center = center()
         center.start(ActivityJob(id: "ai-review", kind: .aiReview, title: "AI review · billing #1"))

@@ -69,6 +69,8 @@ Rules:
 
 Animations are used where they **help to understand** what happens — never as decoration. Short, spring-based, interruptible; respect "Reduce Motion".
 
+**Nothing loops for long.** An endless animation (a turning ring, a pulse, a shimmer) redraws the window up to 120 times a second on a ProMotion display for as long as it runs; the WindowServer pays for it, the whole Mac slows down. While something runs for minutes or longer (an AI review, a chat answer, a CI job, a followed delivery), its state shows in symbol and colour, a clock counting seconds, or at most a spinner stepping a few times a second (the toolbar's activity indicator, 8 steps a second). One-off transitions stay.
+
 Examples:
 
 - Selecting a folder in the change map: the treemap tile zooms smoothly into the file list.
@@ -76,7 +78,7 @@ Examples:
 - A new AI finding appears: its gradient highlight fades in on the code, the gutter marker pops gently.
 - Marking a file as viewed: the checkmark draws itself, the review progress bar advances.
 - Resolving a thread: it collapses into a slim "resolved" line.
-- AI review running: a soft shimmer travels along the activity indicator and the files being reviewed.
+- AI review running: the activity indicator's gold arc steps round.
 - Copying a SHA: a brief "Copied" morph of the button.
 
 ## 4. Window layout
@@ -359,7 +361,7 @@ The **Follow-ups** tab (between *Patterns* and *Chat*) lists what to improve in 
 ## 10. Chat
 
 - Inspector tab *Chat* or floating panel (⌘⇧K).
-- While an answer is on its way: a pulsing sparkle in a turning ring of the AI colors, a shimmering status that changes every few seconds ("Reading the diff…", "Weighing edge cases…") and, after 3 s, the time waited; still with Reduce Motion (the status keeps changing).
+- While an answer is on its way: the AI sparkle in a ring of the AI colors (still: nothing loops, see §3), a status in the AI colors that changes every few seconds ("Reading the diff…", "Weighing edge cases…") and, after 3 s, the time waited.
 - Context chips: PR, current file, selected lines, selected finding, current commit — removable.
 - Answers in the configured **agent language** (e.g. German), rendered Markdown (headings, nested lists, fenced code, quotes, rules, tables with aligned columns; long code lines wrap), clickable `path:line` references. The reviewer's own messages stay plain.
 - The chat follows new messages: an answer is scrolled to its first line, a sent question to the end, and opening the tab shows the end. Scrolled up, a round ↓ button floats at the bottom centre and jumps to the latest message.

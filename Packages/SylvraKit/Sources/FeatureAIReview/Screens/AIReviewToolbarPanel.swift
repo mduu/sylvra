@@ -17,12 +17,12 @@ public struct AIReviewToolbarPanel: View {
     public var body: some View {
         // Its own gradient capsule instead of the toolbar glass: the AI review is the most important action.
         // Constant size: toolbar items that change width while the window is full can make AppKit's constraint
-        // pass loop. Progress is shown by the pulse and the inspector.
+        // pass loop. Progress is shown by the activity indicator and the inspector (no pulse: a review runs for
+        // minutes, and an endless effect in the toolbar redraws the window chrome all that time).
         HStack(spacing: 0) {
             Button(action: run) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 15, weight: .bold))
-                    .symbolEffect(.pulse, isActive: isRunning)
                     .frame(width: 44, height: 34)
                     .contentShape(Rectangle())
             }

@@ -161,7 +161,7 @@ private struct AICheckRowView: View {
 
     @ViewBuilder private var badge: some View {
         if column.isRunning {
-            StateBadge(symbol: "sparkles", tint: SylvraColor.brandPrimary, isSpinning: true)
+            StateBadge(symbol: "sparkles", tint: SylvraColor.brandPrimary)
         } else if let result = column.result {
             StateBadge(
                 symbol: result.verdict.badgeSymbol, tint: result.verdict.tint, isHollow: result.verdict == .unchecked)

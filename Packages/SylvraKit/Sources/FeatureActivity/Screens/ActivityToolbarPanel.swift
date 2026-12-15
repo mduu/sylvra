@@ -18,7 +18,7 @@ public struct ActivityToolbarPanel: View {
         Button {
             isShowingPopover.toggle()
         } label: {
-            ActivityIndicatorView(isBusy: center.isBusy)
+            ActivityIndicatorView(isWorking: center.isWorking, isFollowing: center.isBusy && !center.isWorking)
         }
         .help(
             center.isBusy
@@ -63,7 +63,11 @@ struct ActivityJobRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ProgressView().controlSize(.small)
+            if job.kind == .delivery {
+                Image(systemName: "shippingbox").foregroundStyle(.secondary)
+            } else {
+                ProgressView().controlSize(.small)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(job.title).lineLimit(1)
                 if let detail = job.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
@@ -156,26 +160,39 @@ struct FinishedActivityRow: View {
     .frame(width: 280)
 }
 
-/// A calm ring that turns into a rotating gold arc while work is running (pure).
+/// A calm ring with a gold arc that steps round while work is running (pure). Eight steps a second, not a smooth
+/// endless turn: in the toolbar that redraws the window chrome up to 120 times a second, for all of a review's minutes
+/// (and for days while a delivery was followed). Following alone shows a steady gold ring.
 struct ActivityIndicatorView: View {
-    let isBusy: Bool
-    @State private var rotation = 0.0
+    let isWorking: Bool
+    var isFollowing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let stepsPerSecond = 8.0
 
     var body: some View {
         ZStack {
-            Circle().stroke(.secondary.opacity(0.3), lineWidth: 2.5)
-            if isBusy {
-                Circle()
-                    .trim(from: 0, to: 0.3)
-                    .stroke(SylvraColor.accentGold, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(rotation))
-                    .onAppear {
-                        withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { rotation = 360 }
-                    }
+            Circle().stroke(isFollowing ? SylvraColor.accentGold : .secondary.opacity(0.3), lineWidth: 2.5)
+            if isWorking {
+                TimelineView(.periodic(from: .now, by: 1 / Self.stepsPerSecond)) { context in
+                    arc.rotationEffect(.degrees(reduceMotion ? 0 : Self.angle(at: context.date)))
+                }
             }
         }
         .frame(width: 15, height: 15)
-        .accessibilityLabel(Text(isBusy ? "Working" : "Idle"))
+        .accessibilityLabel(Text(isWorking ? "Working" : isFollowing ? "Following a delivery" : "Idle"))
+    }
+
+    private var arc: some View {
+        Circle()
+            .trim(from: 0, to: 0.3)
+            .stroke(SylvraColor.accentGold, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+    }
+
+    /// One turn a second, in eighths.
+    static func angle(at date: Date) -> Double {
+        let step = (date.timeIntervalSinceReferenceDate * stepsPerSecond).rounded(.down)
+        return step.truncatingRemainder(dividingBy: stepsPerSecond) * 360 / stepsPerSecond
     }
 }
 
