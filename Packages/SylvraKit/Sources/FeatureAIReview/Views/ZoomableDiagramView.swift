@@ -62,16 +62,27 @@ struct ZoomableDiagramView: View {
     }
 
     /// The scroll offset that keeps the diagram's point under `anchor` (in the visible area) there at the new scale.
-    static func offset(keeping anchor: CGPoint, from offset: CGPoint, ratio: CGFloat) -> CGPoint {
-        CGPoint(
-            x: max((offset.x + anchor.x) * ratio - anchor.x, 0),
-            y: max((offset.y + anchor.y) * ratio - anchor.y, 0))
+    /// A diagram smaller than the space is centered: its margin is taken out before and added back after.
+    static func offset(
+        keeping anchor: CGPoint, from offset: CGPoint, zoom: (from: CGFloat, to: CGFloat), size: CGSize,
+        viewport: CGSize
+    ) -> CGPoint {
+        let (scale, new) = zoom
+        func axis(_ offset: CGFloat, _ anchor: CGFloat, _ length: CGFloat, _ visible: CGFloat) -> CGFloat {
+            let margin = { (scale: CGFloat) in max((visible - length * scale) / 2, 0) }
+            let point = (offset + anchor - margin(scale)) / scale
+            return max(point * new + margin(new) - anchor, 0)
+        }
+        return CGPoint(
+            x: axis(offset.x, anchor.x, size.width, viewport.width),
+            y: axis(offset.y, anchor.y, size.height, viewport.height))
     }
 
     private func setZoom(_ target: CGFloat, from scale: CGFloat, around anchor: CGPoint) {
         let new = min(max(target, Self.zoomRange.lowerBound), Self.zoomRange.upperBound)
         guard new != scale else { return }
-        let next = Self.offset(keeping: anchor, from: offset, ratio: new / scale)
+        let size = ChangeDiagramView.size(of: diagram, isCompact: false)
+        let next = Self.offset(keeping: anchor, from: offset, zoom: (scale, new), size: size, viewport: viewport)
         zoom = new
         position.scrollTo(point: next)
     }

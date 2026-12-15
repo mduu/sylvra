@@ -44,6 +44,25 @@ public struct TeamSettings: Hashable, Sendable, Codable {
 
     public init() {}
 
+    private enum CodingKeys: String, CodingKey {
+        case bar, fixMaxRounds, fixMinors, hints, ignore, focus, published, ratingComment, language, problems
+    }
+
+    /// Settings cached with a review before a key existed still load (the lists are read as empty).
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        bar = try container.decodeIfPresent(ReadinessBar.self, forKey: .bar)
+        fixMaxRounds = try container.decodeIfPresent(Int.self, forKey: .fixMaxRounds)
+        fixMinors = try container.decodeIfPresent(Minors.self, forKey: .fixMinors)
+        hints = try container.decodeIfPresent([String].self, forKey: .hints) ?? []
+        ignore = try container.decodeIfPresent([String].self, forKey: .ignore) ?? []
+        focus = try container.decodeIfPresent([String].self, forKey: .focus) ?? []
+        published = try container.decodeIfPresent([String].self, forKey: .published) ?? []
+        ratingComment = try container.decodeIfPresent(RatingCommentMode.self, forKey: .ratingComment)
+        language = try container.decodeIfPresent(String.self, forKey: .language)
+        problems = try container.decodeIfPresent([String].self, forKey: .problems) ?? []
+    }
+
     public enum Failure: Error, LocalizedError {
         /// `ignore` leaves none of the changed files to review.
         case everythingIgnored

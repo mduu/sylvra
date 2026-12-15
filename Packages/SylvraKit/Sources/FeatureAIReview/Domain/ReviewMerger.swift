@@ -26,7 +26,9 @@ public enum ReviewMerger {
         return answers
     }
 
-    public static func merge(_ outputs: [(AgentReviewOutput, AgentSource)], files: [ReviewableFile]) -> ReviewResult {
+    public static func merge(
+        _ outputs: [(AgentReviewOutput, AgentSource)], files: [ReviewableFile], published: [String] = []
+    ) -> ReviewResult {
         let byPath = Dictionary(files.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         var findings: [ReviewFinding] = []
         var patterns: [PatternFinding] = []
@@ -70,7 +72,7 @@ public enum ReviewMerger {
         result.slop = overallSlop(outputs.compactMap(\.0.slop), files: byPath)
         result.knowledge = overallKnowledge(outputs.compactMap(\.0.knowledge))
         result.pullRequestDescription = overallDescription(outputs.compactMap(\.0.description))
-        result.visuals = ChangeVisuals.merged(outputs.compactMap(\.0.visuals), files: files)
+        result.visuals = ChangeVisuals.merged(outputs.compactMap(\.0.visuals), files: files, published: published)
         result.focus = focus(outputs.compactMap(\.0.focus), files: files)
         return result
     }

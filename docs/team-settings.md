@@ -87,7 +87,7 @@ Paths that need extra care: authentication, payments, migrations, public interfa
 
 Paths of contracts other systems rely on: API specifications, event and message schemas, a client package other teams use. A contract the review finds changed there counts as **external**, whatever the reviewers judged. Without the setting, the reviewers decide from the code (an endpoint other services call, events on a shared bus, a shared database); when they can't tell, a contract counts as external.
 
-External contracts come first in *Change visuals › Contracts*, internal ones are folded below. Breaking an external contract is always at least a **major** finding: a finding about it is raised to major, and without one Sylvra adds one. An internal interface this pull request already adapts everywhere is no finding.
+External contracts come first in *Change visuals › Contracts*, internal ones are folded below. Breaking an external contract is always at least a **major** finding: a finding about it is raised to major, and without one Sylvra adds one, unless a reviewer dismissed it in an earlier round. This needs the contract's place in the changed files; one the reviewers name without it is only listed under *Contracts*. An internal interface this pull request already adapts everywhere is no finding.
 
 ### Globs in `ignore`, `focus` and `published`
 

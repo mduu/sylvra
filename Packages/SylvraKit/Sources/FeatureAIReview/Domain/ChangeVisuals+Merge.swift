@@ -7,7 +7,9 @@ extension ChangeVisuals {
     /// changed (a sequence two messages); edges to unknown nodes are dropped; places only in files of the pull request. Flows and contracts
     /// several agents drew once (the first wins; a contract gets the members the others add). Moves from the files
     /// Git renamed come first. `nil` when nothing is left.
-    static func merged(_ raws: [AgentReviewOutput.Visuals], files: [ReviewableFile]) -> ChangeVisuals? {
+    static func merged(
+        _ raws: [AgentReviewOutput.Visuals], files: [ReviewableFile], published: [String] = []
+    ) -> ChangeVisuals? {
         let byPath = Set(files.map(\.path))
         func location(_ path: String?, _ line: Int?) -> CodeLocationText? {
             guard let path, byPath.contains(path) else { return nil }
@@ -47,6 +49,8 @@ extension ChangeVisuals {
         visuals.flows = Array(visuals.flows.prefix(maxFlows))
         visuals.sequences = Array(visuals.sequences.prefix(maxSequences))
         visuals.moves = Array(visuals.moves.prefix(maxMoves))
+        // The team's published paths before the cut: a contract they make external must not fall away.
+        visuals.markPublished(published)
         visuals.contracts = Array(sortedContracts(visuals.contracts).prefix(maxContracts))
         return visuals.isEmpty ? nil : visuals
     }
@@ -179,6 +183,5 @@ extension ChangeVisuals {
             contracts[index].reach = .external
             contracts[index].reachReason = String(localized: "In a path the team marks as published")
         }
-        contracts = Self.sortedContracts(contracts)
     }
 }

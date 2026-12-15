@@ -253,7 +253,9 @@ struct ContractChangeView: View {
                     .textSelection(.enabled)
                     if member.isBreaking {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(SylvraColor.statusCritical)
+                            .foregroundStyle(
+                                contract.isExternal ? SylvraColor.statusCritical : SylvraColor.statusWarning
+                            )
                             .help("Breaks existing consumers unless they are adapted")
                     } else {
                         Color.clear.frame(width: 1, height: 1)
@@ -264,7 +266,7 @@ struct ContractChangeView: View {
     }
 }
 
-/// "Breaking" in red: consumers break unless they are adapted.
+/// "Breaking": consumers break unless they are adapted.
 struct BreakingBadge: View {
     /// Other systems break (red); an internal one breaks only code this repository can adapt (orange).
     var isExternal = true

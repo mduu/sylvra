@@ -149,10 +149,10 @@ public struct ReviewEngine: Sendable {
                 startNext()
             }
         }
-        var merged = ReviewMerger.merge(collected.outputs, files: files)
-        merged.visuals?.markPublished(input.publishedPaths)
+        var merged = ReviewMerger.merge(collected.outputs, files: files, published: input.publishedPaths)
         merged.findings = ReviewMerger.flaggingBrokenContracts(
-            merged.findings, contracts: merged.visuals?.contracts ?? [])
+            merged.findings, contracts: merged.visuals?.contracts ?? [], files: files,
+            dismissed: input.previousRound?.items.filter { $0.status == .dismissed }.map(\.finding) ?? [])
         merged.hints = ReviewMerger.hintAnswers(input.hints, outputs: collected.outputs)
         if let summary = FindingConsolidator.distinct(collected.acrossSummaries).first { merged.summary = summary }
         var result = await consolidate(merged, collected, settings: settings, progress: progress)
@@ -173,12 +173,13 @@ public struct ReviewEngine: Sendable {
             pullRequestTitle: input.title, pullRequestBody: input.body, shard: job.shard,
             repositoryContext: input.context, history: input.history, model: job.model, effort: effort,
             language: input.settings.agentLanguage, workingDirectory: input.workingDirectory)
+        // The agent drawing the contracts may be the one across shards.
+        request.publishedPaths = input.publishedPaths
         if let shards = job.acrossShards {
             request.acrossShards = shards
         } else {
             request.otherFiles = Self.otherFiles(input.files, outside: job.shard)
             request.hints = input.hints
-            request.publishedPaths = input.publishedPaths
         }
         request.previousRound = input.previousRound
         request.drawsVisuals = job.drawsVisuals

@@ -41,19 +41,18 @@ struct ContractReachTests {
     }
 
     @Test func theTeamsPublishedPathsMakeAContractExternal() throws {
-        var visuals = ChangeVisuals(contracts: [
-            ContractChange(
-                name: "Helper", kind: .interface,
-                location: CodeLocationText(path: "lib/Helper.swift", startLine: 1, endLine: 1),
-                reach: .internal),
-            ContractChange(
-                name: "Invoices", kind: .endpoint,
-                location: CodeLocationText(path: "api/Invoices.swift", startLine: 1, endLine: 1), reach: .internal),
-        ])
-        visuals.markPublished(["api/**"])
-        #expect(visuals.contracts.map(\.name) == ["Invoices", "Helper"])
-        #expect(visuals.contracts.map(\.reach) == [.external, .internal])
+        let agent = try output("[" + contract("Invoices", reach: "internal", breaking: false) + "]")
+        let visuals = try #require(
+            ReviewMerger.merge([(agent, opus)], files: [file], published: ["api/**"]).visuals)
+        #expect(visuals.contracts.map(\.reach) == [.external])
         #expect(TeamSettings.parse("published:\n  - api/**\n").published == ["api/**"])
+    }
+
+    @Test func teamSettingsCachedBeforePublishedStillLoad() throws {
+        let json = #"{"hints":["h"],"ignore":[],"focus":["Billing/**"],"problems":[]}"#
+        let settings = try JSONDecoder().decode(TeamSettings.self, from: Data(json.utf8))
+        #expect(settings.focus == ["Billing/**"])
+        #expect(settings.published.isEmpty)
     }
 
     @Test func breakingAnExternalContractWithoutAFindingBecomesAMajorFinding() {
@@ -64,12 +63,15 @@ struct ContractReachTests {
         let internalBreak = ContractChange(
             name: "Helper", kind: .interface, members: [.init(name: "f", change: .removed, isBreaking: true)],
             location: CodeLocationText(path: "lib/Helper.swift", startLine: 1, endLine: 1), reach: .internal)
-        let findings = ReviewMerger.flaggingBrokenContracts([], contracts: [external, internalBreak])
+        let findings = ReviewMerger.flaggingBrokenContracts([], contracts: [external, internalBreak], files: [file])
         #expect(findings.count == 1)
         #expect(findings.first?.severity == .major)
         #expect(findings.first?.path == "api/Invoices.swift")
         #expect(findings.first?.title.contains("GET /invoices") == true)
         #expect(findings.first?.rationale.contains("Accounting") == true)
+        #expect(findings.first?.suggestion == nil)
+        // Line 30 is shown by the diff: anchored there.
+        #expect(findings.first?.isAnchored == true)
     }
 
     @Test func aFindingAboutTheBrokenContractIsRaisedToMajorButNeverLowered() {
@@ -83,7 +85,39 @@ struct ContractReachTests {
         let critical = ReviewFinding(
             path: "api/Invoices.swift", startLine: 90, endLine: 90, severity: .critical, category: "bug",
             title: "InvoiceDTO loses data", rationale: "r")
-        #expect(ReviewMerger.flaggingBrokenContracts([minor], contracts: [contract]).map(\.severity) == [.major])
-        #expect(ReviewMerger.flaggingBrokenContracts([critical], contracts: [contract]).map(\.severity) == [.critical])
+        let nit = ReviewFinding(
+            path: "api/Invoices.swift", startLine: 30, endLine: 30, severity: .nit, category: "style",
+            title: "Comment restates the code", rationale: "r")
+        func flagged(_ findings: [ReviewFinding], dismissed: [ReviewFinding] = []) -> [FindingSeverity] {
+            ReviewMerger.flaggingBrokenContracts(findings, contracts: [contract], files: [file], dismissed: dismissed)
+                .map(\.severity)
+        }
+        #expect(flagged([minor]) == [.major])
+        #expect(flagged([critical]) == [.critical])
+        // A nit next to the contract stays a nit; the contract gets its own finding.
+        #expect(flagged([nit]) == [.nit, .major])
+        // A nit naming the contract is still a nit.
+        let namingNit = ReviewFinding(
+            path: "api/Invoices.swift", startLine: 2, endLine: 2, severity: .nit, category: "style",
+            title: "Comment on InvoiceDTO restates the code", rationale: "r")
+        #expect(flagged([namingNit]) == [.nit, .major])
+        // Dismissed in an earlier round: not brought back — but only by a finding naming it.
+        #expect(flagged([], dismissed: [critical]).isEmpty)
+        #expect(flagged([], dismissed: [minor]) == [.major])
+    }
+
+    @Test func theAddedFindingIsAnchoredLikeTheAgentsFindings() {
+        func added(atLine line: Int, path: String = "api/Invoices.swift") -> ReviewFinding? {
+            let contract = ContractChange(
+                name: "Events", kind: .event, location: CodeLocationText(path: path, startLine: line, endLine: line),
+                isBreaking: true, reach: .external)
+            return ReviewMerger.flaggingBrokenContracts([], contracts: [contract], files: [file]).first
+        }
+        // Lines 1–40 are shown: 44 moves to 40, 60 stays unanchored.
+        #expect(added(atLine: 44).map { ($0.startLine, $0.isAnchored) } ?? (0, false) == (40, true))
+        #expect(added(atLine: 60)?.isAnchored == false)
+        // Without a place: left to the agents.
+        let placeless = ContractChange(name: "Events", kind: .event, isBreaking: true, reach: .external)
+        #expect(ReviewMerger.flaggingBrokenContracts([], contracts: [placeless], files: [file]).isEmpty)
     }
 }
