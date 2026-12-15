@@ -1,10 +1,10 @@
 import DesignSystem
 import SwiftUI
 
-/// While the agent works on a chat answer: the AI sparkle in its ring, a status that changes every few seconds
-/// ("Reading the diff…", "Weighing edge cases…") and the time waited so far. Nothing loops: an answer takes minutes,
-/// and an endless turn or shimmer redraws the window up to 120 times a second for all of it (the WindowServer
-/// paid for it). Only the status's change is animated, once every few seconds.
+/// While the agent works on a chat answer: the AI sparkle in a ring that steps round, a status that changes every few
+/// seconds ("Reading the diff…", "Weighing edge cases…") and the time waited so far. No smooth endless animation: an
+/// answer takes minutes, and a smooth turn or shimmer redraws the window up to 120 times a second for all of it (the
+/// WindowServer paid for it). The ring steps eight times a second, like the toolbar's activity indicator.
 struct ChatThinkingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.now
@@ -33,12 +33,18 @@ struct ChatThinkingView: View {
         (offset + Int(max(elapsed, 0) / phraseDuration)) % max(count, 1)
     }
 
+    /// The ring's turn after `date`: one turn every 1.5 seconds, in twelfths — a step every eighth of a second.
+    nonisolated static func ringAngle(at date: Date) -> Double {
+        let step = (date.timeIntervalSinceReferenceDate * 8).rounded(.down)
+        return step.truncatingRemainder(dividingBy: 12) * 30
+    }
+
     var body: some View {
         TimelineView(.periodic(from: start, by: 1)) { context in
             let elapsed = context.date.timeIntervalSince(start)
             let index = Self.phraseIndex(elapsed: elapsed, offset: offset, count: Self.phrases.count)
             HStack(spacing: 8) {
-                ThinkingOrb()
+                ThinkingOrb(isTurning: !reduceMotion)
                 Text("\(Text(Self.phrases[index]))…")
                     .aiFont(.caption, weight: .medium)
                     .foregroundStyle(AIAccent.lineGradient(opacity: 1))
@@ -62,24 +68,38 @@ struct ChatThinkingView: View {
     }
 }
 
-/// The AI sparkle inside a ring of the AI colors.
+/// The AI sparkle inside a ring of the AI colors, which steps round while `isTurning`.
 private struct ThinkingOrb: View {
+    let isTurning: Bool
+
+    static let stepsPerSecond = 8.0
+
     var body: some View {
         ZStack {
-            // Inset by half the line width: the stroke stays inside the frame (it was clipped at the edges).
-            Circle()
-                .inset(by: 1)
-                .trim(from: 0.08, to: 0.78)
-                .stroke(
-                    AngularGradient(colors: AIAccent.colors + [AIAccent.colors[0]], center: .center),
-                    style: StrokeStyle(lineWidth: 1.6, lineCap: .round)
-                )
+            if isTurning {
+                TimelineView(.periodic(from: .now, by: 1 / Self.stepsPerSecond)) { context in
+                    ring.rotationEffect(.degrees(ChatThinkingView.ringAngle(at: context.date)))
+                }
+            } else {
+                ring
+            }
             // The AI symbol used across the app (a single sparkle read as a plus at this size).
             Image(systemName: "sparkles")
                 .font(.system(size: 8, weight: .semibold))
                 .foregroundStyle(AIAccent.border)
         }
         .frame(width: 18, height: 18)
+    }
+
+    private var ring: some View {
+        // Inset by half the line width: the stroke stays inside the frame (it was clipped at the edges).
+        Circle()
+            .inset(by: 1)
+            .trim(from: 0.08, to: 0.78)
+            .stroke(
+                AngularGradient(colors: AIAccent.colors + [AIAccent.colors[0]], center: .center),
+                style: StrokeStyle(lineWidth: 1.6, lineCap: .round)
+            )
     }
 }
 
