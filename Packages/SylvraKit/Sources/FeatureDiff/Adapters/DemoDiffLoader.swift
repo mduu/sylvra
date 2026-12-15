@@ -51,9 +51,31 @@ public struct DemoDiffLoader: DiffLoading {
 
     public func loadDiff(for id: PullRequestID) async throws -> PullRequestDiff {
         PullRequestDiff(
-            files: UnifiedDiffParser.parse(Self.diff),
+            files: UnifiedDiffParser.parse(Self.diff + Self.largeDiff),
             viewedPaths: ["Sources/Billing/Invoice.swift", "Tests/BillingTests/InvoiceServiceTests.swift"],
             nodeID: "demo")
+    }
+
+    /// `SYLVRA_DEMO_LARGE_DIFF=<files>`: that many generated files more, to measure very large pull requests.
+    static var largeDiff: String {
+        guard let raw = ProcessInfo.processInfo.environment["SYLVRA_DEMO_LARGE_DIFF"], let count = Int(raw), count > 0
+        else { return "" }
+        return (1...count).map { index in
+            let hunks = (0..<4).map { hunk in
+                let start = 1 + hunk * 60
+                let lines = (0..<30).map { line in
+                    switch line % 6 {
+                    case 0: "-    let oldValue\(line) = compute(\(index), \(line)) // previous"
+                    case 1: "+    let newValue\(line) = compute(\(index), \(line), rounding: .bankers)"
+                    default: "     if value > threshold { log(\"value \\(value) in file \(index)\") }"
+                    }
+                }
+                return "@@ -\(start),25 +\(start),25 @@ func generated\(hunk)() {\n" + lines.joined(separator: "\n")
+            }
+            let path = "Sources/Feature/Module\(index / 20)/File\(index).swift"
+            return "\ndiff --git a/\(path) b/\(path)\nindex 1111111..2222222 100644\n--- a/\(path)\n+++ b/\(path)\n"
+                + hunks.joined(separator: "\n")
+        }.joined()
     }
 
     /// The files whose whole content the demo has (full file, ⌘-click search).
