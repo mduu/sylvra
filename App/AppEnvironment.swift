@@ -95,8 +95,10 @@ final class AppEnvironment {
     /// New releases on GitHub: checked at launch and every few hours, installed on request.
     let updates: UpdateModel
 
+    // `startsBackgroundWork`: false in a copy that hands over to the running Sylvra (`SingleInstanceDelegate`),
+    // so it neither cleans worktrees the running one uses nor checks for updates.
     // swiftlint:disable:next function_body_length
-    init(arguments: [String] = CommandLine.arguments) {
+    init(arguments: [String] = CommandLine.arguments, startsBackgroundWork: Bool = true) {
         isDemo = arguments.contains("--demo")
         initialSelection = Self.value(of: "--select", in: arguments)
         startsFocused = arguments.contains("--focus")
@@ -212,12 +214,12 @@ final class AppEnvironment {
         if let tab = Self.value(of: "--tab", in: arguments).flatMap(PullRequestScreenModel.Tab.init(rawValue:)) {
             pullRequest.tab = tab
         }
-        updates = Self.makeUpdates(isDemo: isDemo, arguments: arguments)
+        updates = Self.makeUpdates(isDemo: isDemo, checks: startsBackgroundWork, arguments: arguments)
         worktrees = Self.makeWorktrees(
             gitHub: gitHub, isDemo: isDemo,
             usage: Self.worktreeUsage(
                 window: window, aiReview: aiReview, chat: chat, terminal: terminal, followUps: followUps))
-        if !isDemo {
+        if !isDemo, startsBackgroundWork {
             let worktrees = worktrees
             Task { await worktrees.keepCleaning() }
             // Diff layouts remembered for pull requests that were closed or not opened for a week.
@@ -227,7 +229,7 @@ final class AppEnvironment {
     }
 
     /// Demo launches never look on GitHub; `--update=<state>` shows one step of the update card.
-    private static func makeUpdates(isDemo: Bool, arguments: [String]) -> UpdateModel {
+    private static func makeUpdates(isDemo: Bool, checks: Bool, arguments: [String]) -> UpdateModel {
         let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap(
             ReleaseVersion.init)
         let model = UpdateModel(
@@ -238,7 +240,7 @@ final class AppEnvironment {
             if let demo = value(of: "--update", in: arguments).flatMap(DemoUpdates.state(named:)) {
                 model.present(demo.state, card: demo.card)
             }
-        } else {
+        } else if checks {
             Task { await model.keepChecking() }
         }
         return model

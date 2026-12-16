@@ -55,6 +55,7 @@ An app that offers *Review in Sylvra* can show the action only when `urlForAppli
 1. It takes the first pull request link in the URL.
 2. A pull request the inbox doesn't list is looked up on GitHub first, whatever its state (open, closed, merged) or repository.
 3. Sylvra comes to the front and selects the pull request, with its AI panel open. In the two-window layout either window takes the link.
+   Only one Sylvra runs at a time: if macOS starts another copy of the app for the link (an Xcode build, a mounted DMG), that copy hands the link to the running Sylvra and quits (from Sylvra 1.5.3). The calling app doesn't need to pick a particular copy. Only when the very same copy is started twice (`open -n`) is the link lost: the running Sylvra just comes to the front.
 4. If GitHub doesn't find the pull request, or the lookup fails (for example because the GitHub CLI token isn't authorized for the organization's single sign-on), the inbox says so and nothing is selected.
 
 A link that names no pull request (an issue, a repository) is ignored.

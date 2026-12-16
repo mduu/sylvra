@@ -12,7 +12,9 @@ import SwiftUI
 /// App entry point. The `App` target is the composition root: it wires the feature slices together.
 @main
 struct SylvraApp: App {
-    @State private var environment = AppEnvironment()
+    @NSApplicationDelegateAdaptor(SingleInstanceDelegate.self) private var singleInstance
+    @State private var environment = AppEnvironment(
+        startsBackgroundWork: !SingleInstanceDelegate.launch.handsOver)
     @State private var skillUpdate = ClaudeSkillUpdateModel(
         installer: CommandLine.arguments.contains("--demo")
             ? nil : SylvraApp.commandLineTool.map { ClaudeSkillInstaller(commandLineTool: $0) })
