@@ -5,10 +5,10 @@ import SylvraCore
 extension DiffScreen {
     /// The overview beside the diff: marks jump to their row, the rest scrolls like a scroll bar.
     func overviewRuler(_ proxy: ScrollViewProxy) -> some View {
-        DiffOverviewRulerPanel(model: model, geometry: scrollGeometry) { anchor in
+        DiffOverviewRulerPanel(model: model, scrollState: scroll) { anchor in
             withAnimation(.smooth(duration: 0.35)) { proxy.scrollTo(anchor, anchor: .center) }
         } scroll: { fraction in
-            guard let geometry = scrollGeometry else { return }
+            guard let geometry = scroll.geometry else { return }
             let content = geometry.contentSize.height
             let visible = geometry.containerSize.height
             let target = min(max(fraction * content - visible / 2, 0), max(content - visible, 0))

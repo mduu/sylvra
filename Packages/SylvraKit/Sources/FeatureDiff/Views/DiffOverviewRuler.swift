@@ -148,7 +148,8 @@ struct DiffOverviewThumb: View {
 /// the thumb from the scroll position.
 struct DiffOverviewRulerPanel: View {
     let model: DiffScreenModel
-    let geometry: ScrollGeometry?
+    /// Read here only, so a scroll step redraws the thumb and nothing else.
+    let scrollState: DiffScrollState
     let jump: (String) -> Void
     let scroll: (Double) -> Void
 
@@ -171,7 +172,7 @@ struct DiffOverviewRulerPanel: View {
     }
 
     private var viewport: ClosedRange<Double> {
-        guard let geometry, geometry.contentSize.height > 0 else { return 0...1 }
+        guard let geometry = scrollState.geometry, geometry.contentSize.height > 0 else { return 0...1 }
         let content = Double(geometry.contentSize.height)
         let top = min(max(Double(geometry.contentOffset.y) / content, 0), 1)
         return top...min(top + Double(geometry.containerSize.height) / content, 1)
