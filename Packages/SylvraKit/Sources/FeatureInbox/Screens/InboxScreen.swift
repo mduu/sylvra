@@ -8,11 +8,14 @@ public struct InboxScreen: View {
     @Binding var selection: PullRequestID?
     /// To-dos just checked off: they stay a moment, checked, before they leave the list.
     @State var completing: Set<PullRequestID> = []
+    /// Floating over the diff (focus layout): an overlay has no toolbar, so refresh sits next to the search.
+    let isFloating: Bool
 
     /// Selection is the PR's ID, so it survives refreshes that change the summary (CI state, timestamps).
-    public init(model: InboxScreenModel, selection: Binding<PullRequestID?>) {
+    public init(model: InboxScreenModel, selection: Binding<PullRequestID?>, isFloating: Bool = false) {
         self.model = model
         self._selection = selection
+        self.isFloating = isFloating
     }
 
     public var body: some View {
@@ -37,7 +40,14 @@ public struct InboxScreen: View {
         .background(SylvraColor.surfaceSidebar)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                InboxSearchField(text: $model.searchText, prompt: searchPrompt)
+                HStack(spacing: 0) {
+                    InboxSearchField(text: $model.searchText, prompt: searchPrompt)
+                    if isFloating {
+                        refreshButton
+                            .buttonStyle(.borderless)
+                            .padding(.trailing, 10)
+                    }
+                }
                 if !model.snapshot.isEmpty || model.browser != nil {
                     InboxFilterBar(
                         filter: model.filter, authors: model.authors, hiddenCount: model.shownHiddenCount,
@@ -68,20 +78,25 @@ public struct InboxScreen: View {
         }
         .task { await model.keepRefreshing() }
         .toolbar {
-            ToolbarItem {
-                Button {
-                    Task { await model.refreshAll() }
-                } label: {
-                    if model.isRefreshing {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                    }
-                }
-                .help(model.isRefreshing ? "Refreshing…" : "Refresh")
-                .keyboardShortcut("r", modifiers: .command)
+            if !isFloating {
+                ToolbarItem { refreshButton }
             }
         }
+    }
+
+    private var refreshButton: some View {
+        Button {
+            Task { await model.refreshAll() }
+        } label: {
+            if model.isRefreshing {
+                ProgressView().controlSize(.small)
+            } else {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+        }
+        .labelStyle(.iconOnly)
+        .help(model.isRefreshing ? "Refreshing…" : "Refresh (⌘R)")
+        .keyboardShortcut("r", modifiers: .command)
     }
 
     @ViewBuilder func rowMenu(_ pullRequest: PullRequestSummary) -> some View {
@@ -253,4 +268,10 @@ public struct InboxScreen: View {
     } detail: {
         Text(selection?.description ?? "–")
     }
+}
+
+#Preview("Floating (focus layout)") {
+    @Previewable @State var selection: PullRequestID?
+    InboxScreen(model: InboxScreenModel(loader: DemoInboxLoader()), selection: $selection, isFloating: true)
+        .frame(width: 300, height: 500)
 }

@@ -106,7 +106,7 @@ extension WindowLayoutModifier {
         if layout.floatsInbox, root.isInboxFloating, root.role == .main {
             // The handle sits inside the panel on its trailing edge, like the AI handle in the floating inspector.
             FloatingPanel(edge: .leading, width: 300, isPresented: root.$isInboxFloating) {
-                InboxScreen(model: root.environment.inbox, selection: root.selectionBinding)
+                InboxScreen(model: root.environment.inbox, selection: root.selectionBinding, isFloating: true)
             } handle: {
                 root.inboxHandle
             }
