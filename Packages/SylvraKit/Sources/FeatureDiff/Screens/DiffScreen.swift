@@ -29,8 +29,7 @@ public struct DiffScreen<LineAccessory: View>: View {
     @State var textSelection = DiffTextSelectionController()
     /// Only used to scroll while a selection is dragged past an edge (offsets, no IDs: see below).
     @State var scrollPosition = ScrollPosition()
-    /// The scroll geometry of every scroll step, in an object: only what reads it (the ruler's thumb) is drawn
-    /// again. As the screen's own state it rebuilt the whole diff and every visible row per frame (scrolling lagged).
+    /// In an object, not the screen's own state: a scroll step then redraws only the ruler's thumb, not every row.
     @State var scroll = DiffScrollState()
 
     public init(
