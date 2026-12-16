@@ -54,7 +54,7 @@ public struct SubmitReviewToolbarButton: View {
         if pullRequestID != nil, model.snapshot != nil {
             SubmitReviewButton(
                 pendingCount: model.pendingCount, hasPendingReview: model.hasPendingReview,
-                isComposing: model.draft != nil
+                isComposing: model.isComposing
             ) {
                 model.isSubmitSheetPresented = true
             }

@@ -34,7 +34,15 @@ public final class ReviewScreenModel {
     }
     public private(set) var loadState: LoadState = .idle
     /// The new comment being written, shown below its line.
-    public var draft: CommentDraft?
+    public var draft: CommentDraft? {
+        didSet {
+            let anchor = draft?.location.anchor
+            if draftAnchor != anchor { draftAnchor = anchor }
+        }
+    }
+    /// The line the draft sits below. The diff's lines observe this, not `draft`: typing changes only the body,
+    /// and redrawing every visible line per keystroke made typing lag in large pull requests.
+    public private(set) var draftAnchor: CodeLocation?
     /// Reply texts per thread ID.
     public var replyDrafts: [String: String] = [:]
     /// Edited bodies per comment ID while editing.
@@ -67,7 +75,9 @@ public final class ReviewScreenModel {
 
     public func threads(at location: CodeLocation) -> [ReviewThread] { threadsByAnchor[location.anchor] ?? [] }
 
-    public func isDraftAnchored(at location: CodeLocation) -> Bool { draft?.location.anchor == location.anchor }
+    public func isDraftAnchored(at location: CodeLocation) -> Bool { draftAnchor == location.anchor }
+    /// A comment is being written.
+    public var isComposing: Bool { draftAnchor != nil }
 
     public func isCollapsed(_ thread: ReviewThread) -> Bool {
         thread.isCollapsedByDefault != toggledThreadIDs.contains(thread.id)

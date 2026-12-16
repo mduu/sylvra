@@ -227,7 +227,7 @@ extension RootScreen {
                     await environment.inbox.refresh()
                 },
                 // A comment being written keeps its lines; the banner then offers Refresh.
-                refreshesAutomatically: { environment.review.draft == nil }
+                refreshesAutomatically: { !environment.review.isComposing }
             )
             .environment(\.diffTrailingCover, floatingInspectorInset)
             .animation(.snappy, value: floatingInspectorInset)
