@@ -173,21 +173,28 @@ struct VerdictChip: View {
     let symbol: String
     let title: String
     let tint: Color
+    /// The title in the compact row (`nil`: the symbol alone); the full title stays for VoiceOver.
+    var compactTitle: String?
     @Environment(\.verdictChipOpensDetails) private var opensDetails
+    @Environment(\.verdictChipIsCompact) private var isCompact
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: isCompact ? 4 : 5) {
             Image(systemName: symbol)
-            Text(title).lineLimit(1).truncationMode(.tail)
+            if let shown = isCompact ? compactTitle : title {
+                Text(shown).lineLimit(1).truncationMode(.tail)
+            }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
         .aiFont(.caption2, weight: .bold)
         .foregroundStyle(tint)
-        .padding(.leading, 8)
-        .padding(.trailing, opensDetails ? 15 : 8)
+        .padding(.leading, isCompact ? 7 : 8)
+        .padding(.trailing, opensDetails && !isCompact ? 15 : isCompact ? 7 : 8)
         .padding(.vertical, 3)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: isCompact ? nil : .infinity, alignment: .leading)
         .overlay(alignment: .trailing) {
-            if opensDetails {
+            if opensDetails && !isCompact {
                 Image(systemName: "chevron.right").font(.system(size: 8, weight: .heavy)).foregroundStyle(.secondary)
                     .padding(.trailing, 7)
             }
@@ -200,6 +207,8 @@ struct VerdictChip: View {
 extension EnvironmentValues {
     /// The chip is a button that shows its reasons: it ends in a chevron.
     @Entry var verdictChipOpensDetails = false
+    /// Short titles (the level, or the symbol alone), as wide as they are: all four ratings in one row.
+    @Entry var verdictChipIsCompact = false
 }
 
 /// "Good" capsule with the merge verdict for the AI summary (pure).
@@ -207,7 +216,9 @@ struct MergeabilityBadge: View {
     let level: Mergeability
 
     var body: some View {
-        VerdictChip(symbol: level.symbol, title: String(localized: "Overall: \(level.title)"), tint: level.tint)
+        VerdictChip(
+            symbol: level.symbol, title: String(localized: "Overall: \(level.title)"), tint: level.tint,
+            compactTitle: level.title)
     }
 }
 
@@ -216,7 +227,9 @@ struct SlopBadge: View {
     let level: SlopLevel
 
     var body: some View {
-        VerdictChip(symbol: "scribble.variable", title: String(localized: "Slop: \(level.title)"), tint: level.tint)
+        VerdictChip(
+            symbol: "scribble.variable", title: String(localized: "Slop: \(level.title)"), tint: level.tint,
+            compactTitle: level.title)
     }
 }
 

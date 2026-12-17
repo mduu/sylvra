@@ -33,7 +33,10 @@ public struct AISummaryPanel: View {
                 knowledge: result.knowledge, pullRequestDescription: result.pullRequestDescription,
                 readingOrder: result.readingOrder, isExpanded: $isExpanded, showsReadingOrder: $showsReadingOrder,
                 openFile: openFile, openLine: openLine, pullRequest: AIReviewClipboard.pullRequestLine(id),
-                copyFindings: copyFindings(for: result, id: id), footer: footer)
+                copyFindings: copyFindings(for: result, id: id), core: result.focus?.summary,
+                visuals: AnyView(
+                    ChangeVisualsPanel(model: model, pullRequestID: id) { path, line in openLine(path, line) }),
+                footer: footer)
         }
     }
 
@@ -67,12 +70,18 @@ struct AISummaryCardView: View {
     var pullRequest: String?
     /// Copies the findings to send back to the author; `nil` hides it.
     var copyFindings: (() -> String)?
+    /// What the change is at its core, in a sentence (the AI review's focus).
+    var core: String?
+    /// The change's pictures in small (always visible).
+    var visuals: AnyView?
     /// A line below the summary (always visible).
     var footer: AnyView?
     @State private var contentHeight: CGFloat = 60
+    /// The rating whose reasons show while the card is collapsed.
+    @State private var openSection: Section?
 
-    /// What a badge's click shows (expanded).
-    enum Section: Hashable { case mergeability, risk, knowledge, slop }
+    /// What a badge's click shows.
+    enum Section: Hashable, CaseIterable { case risk, mergeability, knowledge, slop }
 
     static let maxExpandedHeight: CGFloat = 220
 
@@ -103,32 +112,50 @@ struct AISummaryCardView: View {
             // Expanded content scrolls inside the card (at most `maxExpandedHeight`): the card sits in the PR
             // column's pinned area, which must stay small and must not depend on the text's length.
             ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(summary)
-                        .aiFont(.callout)
-                        .lineLimit(isExpanded ? nil : 3)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if isExpanded { details }
-                    readingOrderDisclosure
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.height
-                } action: {
-                    contentHeight = $0
-                }
+                scrollingContent
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        contentHeight = $0
+                    }
             }
             .scrollBounceBehavior(.basedOnSize)
             // When it scrolls, text at the edges fades out instead of being cut off mid-line.
             .mask { ScrollFade(isActive: contentHeight > Self.maxExpandedHeight) }
             .frame(height: min(max(contentHeight, 1), Self.maxExpandedHeight))
+            if let visuals { visuals }
             if let footer { footer }
         }
         .padding(10)
         .background(AIAccent.lineGradient(opacity: 0.12), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(AIAccent.border.opacity(0.45)))
         .copyMenu(text: copyText)
+    }
+
+    /// The summary, what the change is at its core, the reasons shown and the reading order.
+    private var scrollingContent: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(summary)
+                .aiFont(.callout)
+                .lineLimit(isExpanded ? nil : 3)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            if let core, !core.isEmpty {
+                Label(core, systemImage: "scope")
+                    .aiFont(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help("What the change is about at its core")
+            }
+            if isExpanded {
+                details(Section.allCases)
+            } else if let openSection {
+                details([openSection])
+            }
+            readingOrderDisclosure
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var readingOrderDisclosure: some View {
@@ -142,22 +169,22 @@ struct AISummaryCardView: View {
         }
     }
 
-    /// The reasons behind the badges (expanded), each where a badge's click scrolls to.
-    @ViewBuilder private var details: some View {
-        if let risk, !risk.reasons.isEmpty {
+    /// The reasons behind the badges, each where a badge's click scrolls to.
+    @ViewBuilder private func details(_ sections: [Section]) -> some View {
+        if sections.contains(.risk), let risk, !risk.reasons.isEmpty {
             reasons(String(localized: "Why \(risk.level.title.lowercased()) risk"), risk.reasons)
                 .id(Section.risk)
         }
-        if let mergeability, !mergeability.reasons.isEmpty {
+        if sections.contains(.mergeability), let mergeability, !mergeability.reasons.isEmpty {
             reasons(
                 String(localized: "Why \(mergeability.level.title.lowercased())"), mergeability.reasons
             )
             .id(Section.mergeability)
         }
-        if let knowledge, !knowledge.takeaways.isEmpty {
+        if sections.contains(.knowledge), let knowledge, !knowledge.takeaways.isEmpty {
             KnowledgeTakeawaysView(knowledge: knowledge).id(Section.knowledge)
         }
-        if let slop {
+        if sections.contains(.slop), let slop {
             SlopSignsView(
                 slop: slop, openLocation: { openLine($0.path, $0.startLine) }, copyFindings: copyFindings
             )
@@ -165,10 +192,21 @@ struct AISummaryCardView: View {
         }
     }
 
-    /// Merge verdict, risk, slop and what to remember, two per row across the card; the reasons in the tooltips
-    /// and, on a click, below (expanded).
+    /// Merge verdict, risk, slop and what to remember in one row with short titles where it fits, else two per
+    /// row; the reasons in the tooltips and, on a click, below.
     private func badges(show: @escaping (Section) -> Void) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 5) { badgeList(show: show) }
+                .fixedSize()
+                .environment(\.verdictChipIsCompact, true)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                badgeList(show: show)
+            }
+        }
+    }
+
+    @ViewBuilder private func badgeList(show: @escaping (Section) -> Void) -> some View {
+        Group {
             if let mergeability {
                 badge(.mergeability, hasDetails: !mergeability.reasons.isEmpty, show: show) {
                     MergeabilityBadge(level: mergeability.level)
@@ -210,12 +248,13 @@ struct AISummaryCardView: View {
         }
     }
 
+    /// Collapsed, a click shows (or hides) that rating's reasons alone; expanded, it scrolls to them.
     private func show(_ section: Section, _ proxy: ScrollViewProxy) {
-        withAnimation(.snappy) { isExpanded = true }
-        // After the expanded content is laid out.
-        Task { @MainActor in
-            withAnimation(.snappy) { proxy.scrollTo(section, anchor: .top) }
+        guard isExpanded else {
+            withAnimation(.snappy) { openSection = openSection == section ? nil : section }
+            return
         }
+        withAnimation(.snappy) { proxy.scrollTo(section, anchor: .top) }
     }
 
     private func tooltip(_ title: String, _ lines: [String]) -> String {

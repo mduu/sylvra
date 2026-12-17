@@ -5,18 +5,17 @@ import SylvraCore
 
 /// The PR column (container): loads details for the selected PR and handles copy / open actions.
 /// Slots provided by the app (slices don't import each other): `summary` (pinned above the tabs, e.g. the AI
-/// summary), `overviewTop` (e.g. the change map), `files` (file navigator) and `conversation` (the comments on
-/// the pull request itself, with writing). Selecting a commit reviews it on its own (`selectCommit`, `nil` = all
+/// summary), `files` (file navigator) and `conversation` (the comments on the pull request itself, with
+/// writing). Selecting a commit reviews it on its own (`selectCommit`, `nil` = all
 /// changes). `openPullRequest` opens another layer of the pull request's stack (`nil` hides the stack bar).
 /// `shareSummary` gives one or two sentences about the pull request for *Copy Link with Description* (e.g. the
 /// AI summary; `nil`: taken from its description).
 /// The details reload every minute and with the header's refresh button; `refreshOthers` reloads what the app
 /// shows next to them (comments, threads, new commits).
-public struct PullRequestScreen<Files: View, OverviewTop: View, Summary: View, Conversation: View>: View {
+public struct PullRequestScreen<Files: View, Summary: View, Conversation: View>: View {
     @Bindable private var model: PullRequestScreenModel
     private let pullRequest: PullRequestSummary?
     private let files: Files
-    private let overviewTop: OverviewTop
     private let summary: Summary
     private let conversation: Conversation
     private let selectedCommitSHA: String?
@@ -35,7 +34,6 @@ public struct PullRequestScreen<Files: View, OverviewTop: View, Summary: View, C
         refreshOthers: (() async -> Void)? = nil,
         shareSummary: (() -> String?)? = nil,
         @ViewBuilder summary: () -> Summary,
-        @ViewBuilder overviewTop: () -> OverviewTop,
         @ViewBuilder files: () -> Files,
         @ViewBuilder conversation: () -> Conversation
     ) {
@@ -49,7 +47,6 @@ public struct PullRequestScreen<Files: View, OverviewTop: View, Summary: View, C
         self.openPullRequest = openPullRequest
         self.refreshOthers = refreshOthers
         self.shareSummary = shareSummary
-        self.overviewTop = overviewTop()
         self.files = files()
     }
 
@@ -112,7 +109,6 @@ public struct PullRequestScreen<Files: View, OverviewTop: View, Summary: View, C
     @ViewBuilder private func tabContent(_ detail: PullRequestDetail) -> some View {
         switch model.tab {
         case .overview:
-            overviewTop
             OverviewView(detail: detail, open: open)
         case .files:
             files
@@ -221,10 +217,10 @@ public struct PullRequestScreen<Files: View, OverviewTop: View, Summary: View, C
 }
 
 extension PullRequestScreen
-where Files == EmptyView, OverviewTop == EmptyView, Summary == EmptyView, Conversation == EmptyView {
+where Files == EmptyView, Summary == EmptyView, Conversation == EmptyView {
     public init(model: PullRequestScreenModel, pullRequest: PullRequestSummary?) {
         self.init(
-            model: model, pullRequest: pullRequest, summary: { EmptyView() }, overviewTop: { EmptyView() },
+            model: model, pullRequest: pullRequest, summary: { EmptyView() },
             files: { EmptyView() }, conversation: { EmptyView() })
     }
 }

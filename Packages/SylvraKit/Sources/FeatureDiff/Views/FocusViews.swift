@@ -162,11 +162,10 @@ struct DiffFocusMenu: View {
     }
 }
 
-/// What a pull request is about (pure): a bar of core, supporting and noise by changed lines, the counts, the AI
-/// review's sentence about it, the focus, and noise to mark as viewed in one go.
+/// What a pull request is about (pure): a bar of core, supporting and noise by changed lines with the focus beside
+/// it, the counts, and noise to mark as viewed in one go. The AI review's sentence about it is in the AI summary.
 struct ChangeFocusView: View {
     let shares: FocusShares
-    var summary: String?
     let focus: DiffFocus
     var unviewedNoise = 0
     let setFocus: (DiffFocus) -> Void
@@ -175,50 +174,46 @@ struct ChangeFocusView: View {
     var selectRole: ((ChangeRole) -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Side by side where there is room, else the picker below the title (narrow columns on a laptop).
+        VStack(alignment: .leading, spacing: 6) {
+            // The picker beside the bar where there is room, else below it (narrow columns on a laptop).
             ViewThatFits(in: .horizontal) {
-                HStack {
-                    title
-                    Spacer(minLength: 8)
+                HStack(spacing: 10) {
+                    bar.frame(minWidth: 120)
                     picker
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    title
+                    bar
                     picker
                 }
             }
-            bar
-            HStack(spacing: 14) {
-                ForEach(ChangeRole.allCases, id: \.self) { role in legend(role) }
-            }
-            if let summary, !summary.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "sparkles").foregroundStyle(AIAccent.border)
-                    Text(summary).fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) {
+                    legends
+                    Spacer(minLength: 4)
+                    markNoiseButton
                 }
-                .font(.callout)
-                .padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AIAccent.cardBackground, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(AIAccent.border.opacity(0.5), lineWidth: 1))
-            }
-            if unviewedNoise > 0 {
-                Button(markNoiseTitle, systemImage: "checkmark.circle") {
-                    markNoiseViewed()
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 14) { legends }
+                    markNoiseButton
                 }
-                .buttonStyle(.borderless)
-                .font(.caption)
-                .help("Marks the files classified as noise as viewed, on GitHub too")
             }
         }
     }
 
-    private var title: some View {
-        Text("What this is about")
-            .font(.caption.weight(.semibold)).textCase(.uppercase).foregroundStyle(.secondary)
+    @ViewBuilder private var legends: some View {
+        ForEach(ChangeRole.allCases, id: \.self) { role in legend(role) }
+    }
+
+    @ViewBuilder private var markNoiseButton: some View {
+        if unviewedNoise > 0 {
+            Button(markNoiseTitle, systemImage: "checkmark.circle") {
+                markNoiseViewed()
+            }
+            .buttonStyle(.borderless)
+            .font(.caption)
             .lineLimit(1)
-            .fixedSize()
+            .help("Marks the files classified as noise as viewed, on GitHub too")
+        }
     }
 
     private var picker: some View {
@@ -312,10 +307,7 @@ extension FocusShares {
     @Previewable @State var focus = DiffFocus.withoutNoise
     VStack(alignment: .leading, spacing: 16) {
         ChangeFocusView(
-            shares: .preview,
-            summary: "Two thirds are mechanical: the rename InvoiceDTO → InvoiceRecord and SwiftFormat. "
-                + "The core is the export and the rounding in InvoiceService.",
-            focus: focus, unviewedNoise: 23, setFocus: { focus = $0 })
+            shares: .preview, focus: focus, unviewedNoise: 23, setFocus: { focus = $0 })
         HStack {
             RoleTag(role: .supporting, reason: "Tests")
             RoleTag(role: .noise, reason: "Rename InvoiceDTO → InvoiceRecord", isFromAI: true)

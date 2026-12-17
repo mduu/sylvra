@@ -2,8 +2,9 @@ import DesignSystem
 import SwiftUI
 import SylvraCore
 
-/// The AI review's pictures of the change (container), placed by the app in the overview below the change map:
-/// logic, data flows and interfaces before and after, moves and changed contracts. Hidden until a review drew any. A click opens them large.
+/// The AI review's pictures of the change (container), a row of tiles in the AI summary: logic, data flows and
+/// interfaces before and after, moves and changed contracts. Hidden until a review drew any. A click opens them
+/// large.
 public struct ChangeVisualsPanel: View {
     private let model: AIReviewModel
     private let pullRequestID: PullRequestID?
@@ -21,7 +22,7 @@ public struct ChangeVisualsPanel: View {
 
     public var body: some View {
         if let id = pullRequestID, let visuals = model.results[id]?.visuals, !visuals.isEmpty {
-            ChangeVisualsOverview(visuals: visuals) { page = $0 }
+            ChangeVisualsStrip(visuals: visuals) { page = $0 }
                 .onAppear {
                     guard model.openingVisualsFor == id else { return }
                     model.openingVisualsFor = nil
@@ -58,87 +59,74 @@ struct ChangeVisualsPage: Identifiable, Hashable {
     }
 }
 
-/// The pictures in small (pure): a thumbnail per flow, the moves, the changed contracts. Marked as AI content.
-struct ChangeVisualsOverview: View {
+/// The pictures in small, one row of tiles in the AI summary (pure): a thumbnail per diagram, the moves, the
+/// changed contracts; a click opens them large. Scrolls sideways when they don't fit.
+struct ChangeVisualsStrip: View {
     let visuals: ChangeVisuals
     let select: (ChangeVisualsPage) -> Void
 
+    static let tileSize = CGSize(width: 118, height: 66)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("Change visuals", systemImage: "point.3.connected.trianglepath.dotted")
-                    .aiFont(.caption, weight: .semibold)
-                    .foregroundStyle(AIAccent.border)
-                Spacer()
-                Button("Open") { select(ChangeVisualsPage(tab: firstTab)) }
-                    .buttonStyle(.link)
-                    .aiFont(.caption)
-            }
-            ForEach(Array(visuals.diagrams.enumerated()), id: \.element.id) { index, diagram in
-                card(title: diagram.title, kind: diagram.kind, subtitle: diagram.summary) {
-                    FittedDiagramView(diagram: diagram, height: 104)
-                        .padding(4)
-                        .background { FlowCanvasBackground(spacing: 10) }
-                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                } action: {
-                    select(ChangeVisualsPage(tab: .diagrams, diagram: index))
-                }
-            }
-            if !visuals.moves.isEmpty {
-                card(title: String(localized: "Moved (\(visuals.moves.count))"), subtitle: nil) {
-                    MovesMapView(moves: Array(visuals.moves.prefix(4)), isCompact: true)
-                } action: {
-                    select(ChangeVisualsPage(tab: .moves))
-                }
-            }
-            if !visuals.contracts.isEmpty {
-                card(title: contractsTitle, subtitle: nil) {
-                    VStack(spacing: 4) {
-                        ForEach(visuals.contracts.prefix(4)) { ContractChangeView(contract: $0, isCompact: true) }
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(Array(visuals.diagrams.enumerated()), id: \.element.id) { index, diagram in
+                    tile(title: diagram.title, help: diagram.summary) {
+                        FittedDiagramView(diagram: diagram, height: 38)
+                    } action: {
+                        select(ChangeVisualsPage(tab: .diagrams, diagram: index))
                     }
-                } action: {
-                    select(ChangeVisualsPage(tab: .contracts))
+                }
+                if !visuals.moves.isEmpty {
+                    tile(title: String(localized: "Moved (\(visuals.moves.count))"), help: nil) {
+                        MovesMapView(moves: Array(visuals.moves.prefix(2)), isCompact: true)
+                    } action: {
+                        select(ChangeVisualsPage(tab: .moves))
+                    }
+                }
+                if !visuals.contracts.isEmpty {
+                    tile(title: contractsTitle, help: nil) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            ForEach(visuals.contracts.prefix(2)) { contract in
+                                Text(contract.name).font(.caption2.monospaced()).lineLimit(1)
+                                    .foregroundStyle(
+                                        contract.isExternal
+                                            ? AnyShapeStyle(SylvraColor.statusWarning) : AnyShapeStyle(.secondary))
+                            }
+                        }
+                    } action: {
+                        select(ChangeVisualsPage(tab: .contracts))
+                    }
                 }
             }
         }
-        .padding(10)
-        .background(AIAccent.lineGradient(opacity: 0.10), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(AIAccent.border.opacity(0.45)))
+        .scrollIndicators(.never)
     }
 
     private var contractsTitle: String {
         let external = visuals.contracts.count(where: \.isExternal)
-        guard external > 0 else { return String(localized: "Contracts (\(visuals.contracts.count), internal)") }
-        return String(localized: "Contracts (\(external) external, \(visuals.contracts.count - external) internal)")
+        return external > 0
+            ? String(localized: "Contracts (\(external) external)")
+            : String(localized: "Contracts (\(visuals.contracts.count))")
     }
 
-    private var firstTab: ChangeVisualsPage.Tab {
-        visuals.diagrams.isEmpty ? (visuals.contracts.isEmpty ? .moves : .contracts) : .diagrams
-    }
-
-    private func card<Content: View>(
-        title: String, kind: FlowDiagram.Kind? = nil, subtitle: String?, @ViewBuilder content: () -> Content,
-        action: @escaping () -> Void
+    private func tile<Content: View>(
+        title: String, help: String?, @ViewBuilder content: () -> Content, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(title).aiFont(.caption, weight: .semibold).lineLimit(1)
-                    Spacer(minLength: 4)
-                    if let kind { DiagramKindChip(kind: kind, isSmall: true) }
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).aiFont(.caption2, weight: .semibold).lineLimit(1)
                 content()
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle).aiFont(.caption).foregroundStyle(.secondary).lineLimit(2)
-                }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .clipped()
             }
-            .padding(6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(SylvraColor.surfaceElevated.opacity(0.7), in: RoundedRectangle(cornerRadius: 8))
-            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .padding(5)
+            .frame(width: Self.tileSize.width, height: Self.tileSize.height, alignment: .topLeading)
+            .background(SylvraColor.surfaceElevated.opacity(0.7), in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
-        .help("Open large")
+        .help([help, String(localized: "Open large")].compactMap { $0 }.joined(separator: "\n"))
     }
 }
 
@@ -285,8 +273,8 @@ struct ChangeVisualsSheet: View {
     }
 }
 
-#Preview("Overview") {
-    ChangeVisualsOverview(visuals: .preview) { _ in }
+#Preview("Strip") {
+    ChangeVisualsStrip(visuals: .preview) { _ in }
         .padding()
         .frame(width: 340)
 }

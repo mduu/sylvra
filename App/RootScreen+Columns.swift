@@ -153,15 +153,6 @@ extension RootScreen {
                     openFile: { path in Task { await environment.diff.reveal(path) } }
                 )
             },
-            overviewTop: {
-                VStack(alignment: .leading, spacing: 12) {
-                    ChangeFocusPanel(model: environment.diff)
-                    ChangeMapPanel(model: environment.diff)
-                    ChangeVisualsPanel(model: environment.aiReview, pullRequestID: selection?.id) { path, line in
-                        Task { await environment.diff.revealFinding(path: path, line: line) }
-                    }
-                }
-            },
             files: {
                 DiffFileNavigatorPanel(model: environment.diff) { item in
                     NavigatorToolsMenu(environment: environment, item: item, pullRequest: selection?.id)

@@ -26,7 +26,7 @@ struct RiskBadge: View {
     var body: some View {
         VerdictChip(
             symbol: "gauge.with.dots.needle.33percent", title: String(localized: "Risk: \(level.title)"),
-            tint: level.tint)
+            tint: level.tint, compactTitle: level.title)
     }
 }
 

@@ -16,6 +16,7 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
     private let itemMenu: (NavigatorItem) -> ItemMenu
     /// `tree` (folder hierarchy) or `folders` (grouped by folder); remembered per user.
     @AppStorage("fileNavigatorStyle") private var style = "tree"
+    @AppStorage("changeMapExpanded") private var showsChangeMap = true
 
     public init(model: DiffScreenModel, @ViewBuilder itemMenu: @escaping (NavigatorItem) -> ItemMenu) {
         self.model = model
@@ -42,13 +43,8 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
     @ViewBuilder private var content: some View {
         if !model.files.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                header("Change map")
-                ChangeMapView(tiles: tiles) { folder in
-                    model.selectedPath = model.orderedFiles.first { $0.directory == folder }?.path
-                }
-                .frame(height: 120)
-
                 ChangeFocusPanel(model: model)
+                changeMap
 
                 HStack {
                     header("Files")
@@ -188,25 +184,28 @@ public struct DiffFileNavigatorPanel<ItemMenu: View>: View {
     }
 
     private var tiles: [ChangeMapView.Tile] { ChangeMapView.tiles(for: model.orderedFiles) }
-}
 
-/// The change map on its own (container), e.g. at the top of the PR overview.
-public struct ChangeMapPanel: View {
-    private let model: DiffScreenModel
-
-    public init(model: DiffScreenModel) {
-        self.model = model
-    }
-
-    public var body: some View {
-        let tiles = ChangeMapView.tiles(for: model.orderedFiles)
-        if !tiles.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Change map").font(.caption.weight(.semibold)).textCase(.uppercase).foregroundStyle(.secondary)
+    /// Folds to its heading (remembered): the files below matter more once you know the shape of the change.
+    private var changeMap: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.snappy) { showsChangeMap.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .rotationEffect(.degrees(showsChangeMap ? 90 : 0))
+                    header("Change map")
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(showsChangeMap ? "Hide the change map" : "Show the change map")
+            if showsChangeMap {
                 ChangeMapView(tiles: tiles) { folder in
                     model.selectedPath = model.orderedFiles.first { $0.directory == folder }?.path
                 }
-                .frame(height: 120)
+                .frame(height: 90)
             }
         }
     }
@@ -232,7 +231,7 @@ private struct FolderGroup {
     var role: ChangeRole { key.role }
     var folder: String { key.folder }
 }
-/// What the pull request is about, and the focus (container), e.g. at the top of the PR overview.
+/// What the pull request is about, and the focus (container), at the top of the files.
 public struct ChangeFocusPanel: View {
     private let model: DiffScreenModel
 
@@ -243,7 +242,7 @@ public struct ChangeFocusPanel: View {
     public var body: some View {
         if !model.files.isEmpty {
             ChangeFocusView(
-                shares: model.focusShares, summary: model.aiFocus?.summary, focus: model.focus,
+                shares: model.focusShares, focus: model.focus,
                 unviewedNoise: model.unviewedNoise.count,
                 setFocus: { focus in withAnimation(.snappy) { model.focus = focus } },
                 markNoiseViewed: { Task { await model.markNoiseViewed() } },
