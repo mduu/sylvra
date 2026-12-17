@@ -32,6 +32,8 @@ public struct ChangeVisualsPanel: View {
                         page = nil
                         openLocation(location.path, location.startLine)
                     }
+                    // Without it the sheet takes a fixed size and its flexible frame doesn't make it resizable.
+                    .presentationSizing(.fitted)
                 }
         }
     }
