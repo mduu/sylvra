@@ -23,7 +23,10 @@ shot() { # name delay args...
     local suffix=""
     [[ $mode == dark ]] && suffix="-dark"
     for _ in 1 2; do
-      SYLVRA_SCREENSHOT_DELAY=$delay scripts/screenshot.sh "$name$suffix" --demo "$@" --appearance=$mode \
+      # Defaults pairs first: Cocoa reads arguments in pairs, so after a lone flag a value would be taken for a
+      # file to open, and the app would start without a window.
+      SYLVRA_SCREENSHOT_DELAY=$delay scripts/screenshot.sh "$name$suffix" \
+        -aiSummaryExpanded NO -aiReadingOrderExpanded NO --demo "$@" --appearance=$mode \
         >/dev/null 2>&1 && break
     done
     echo "$name$suffix $?"
