@@ -72,7 +72,7 @@ To try it without a GitHub account, start it with sample data: `open -a Sylvra -
 - **Failing checks explained**: click a check to read what it reported (summary, annotations with file and line) without leaving the app.
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-pr-at-a-glance-dark.png"><img src="docs/screenshots/closeup-pr-at-a-glance.png" alt="Pull request at a glance: AI summary with overall rating, risk, slop and knowledge, merge status in plain words" width="45%"></picture><br><br>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-pr-at-a-glance-dark.png"><img src="docs/screenshots/closeup-pr-at-a-glance.png" alt="Pull request at a glance: AI summary with overall rating, risk, slop and knowledge, and whether the description matches" width="45%"></picture><br><br>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-check-report-dark.png"><img src="docs/screenshots/closeup-check-report.png" alt="What a failing check reported, with the annotation" width="75%"></picture><br><br>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-new-commits-dark.png"><img src="docs/screenshots/closeup-new-commits.png" alt="Banners for new commits and for what changed since your last review" width="75%"></picture><br><br>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-commit-by-commit-dark.png"><img src="docs/screenshots/closeup-commit-by-commit.png" alt="Reviewing commit 2 of 4 on its own" width="90%"></picture>
@@ -80,13 +80,17 @@ To try it without a GitHub account, start it with sample data: `open -a Sylvra -
 
 ### 3. A diff made for reading
 - Side by side with a ribbon between old and new, or inline; changed hunks or the selected file in full.
-- **Files as a folder tree** with viewed state synced with GitHub. Marking a file *Viewed* collapses it and scrolls straight to the next file still to review.
+- **Files as a folder tree** with viewed state synced with GitHub; new files green with a ⊕, deleted ones red and struck through with a ⊖. Marking a file *Viewed* collapses it and scrolls straight to the next file still to review.
 - Syntax highlighting, intra-line changes, reveal hidden context step by step (+20 / all), long lines scroll sideways.
 - Select code across lines (outlined like in an editor) and copy it with `⌘C`, or ask the AI about the selection.
 - Review threads and AI findings inline under the lines they belong to, with emoji reactions; the change ribbon keeps running through them.
 - **Overview ruler** as the scroll bar: additions, deletions, review threads, AI findings and signs of slop along the whole diff at a glance; a click on a mark goes to its line.
 - **⌘-click a name** to go to its declaration (in the diff or anywhere in the repository at the head), or on a declaration to list its usages; back and forward like in an editor.
 - Keyboard first: `j`/`k` files, `n`/`p` changes, `v` viewed, `⌘F` find, `⌘K` command palette, `?` for all shortcuts.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-files-dark.png"><img src="docs/screenshots/closeup-files.png" alt="Files grouped by role and folder: new files in green, viewed ones paler" width="45%"></picture>
+</p>
 
 ### 4. AI as a reviewer's assistant, never as the reviewer
 - **One-click AI review** with your locally installed Claude Code, using your repo's `AGENTS.md`, `CLAUDE.md` and specs as context.
