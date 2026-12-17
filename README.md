@@ -216,7 +216,7 @@ language: English
 
 ## Status
 
-A personal project, used and developed for my own daily reviews (version 1.4). Expect rough edges — feedback is welcome as an [issue](https://github.com/mduu/sylvra/issues).
+Started as a personal project and now in daily use by me and a few colleagues for their reviews; it gets frequent releases (see [Releases](https://github.com/mduu/sylvra/releases)). Some edges are still being smoothed — feedback is welcome as an [issue](https://github.com/mduu/sylvra/issues).
 
 To install it, see [Install](#install); to build it yourself, read on.
 
