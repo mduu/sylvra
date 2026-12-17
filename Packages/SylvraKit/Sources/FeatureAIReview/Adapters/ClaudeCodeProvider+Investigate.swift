@@ -67,7 +67,7 @@ extension ClaudeCodeProvider {
             You are running inside Sylvra and \(request.task). You only read: never modify files, \
             configuration, infrastructure, monitors, tickets or anything else, and never trigger deployments or \
             restarts. If a tool call is denied, do not try another way around it; report the point as not \
-            checked. Answer in \(request.language).
+            checked. \(AIWritingStyle.rules(language: request.language))
             """,
             "--tools", "Read", "Grep", "Glob",
         ]

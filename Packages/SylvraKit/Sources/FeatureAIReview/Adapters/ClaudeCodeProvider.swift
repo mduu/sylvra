@@ -102,7 +102,7 @@ public struct ClaudeCodeProvider: AgentProvider {
     /// The chat answers a reviewer between two lines of code: the point first, as short as the question allows.
     static func chatSystemPrompt(language: String) -> String {
         """
-        You are a code review assistant inside Sylvra. Never modify files. Answer in \(language).
+        You are a code review assistant inside Sylvra. Never modify files. \(AIWritingStyle.rules(language: language))
         Be brief: lead with the answer in the first sentence, no preamble, no restating the question, no summary \
         at the end. Usually 1–4 sentences or a few short bullets; go longer only when the reviewer asks for detail \
         or the answer truly needs it. Show code only when it is the answer, and only the lines that matter.
@@ -140,7 +140,8 @@ public struct ClaudeCodeProvider: AgentProvider {
             "--effort", request.effort,
             "--no-session-persistence",
             "--append-system-prompt",
-            "You are running inside Sylvra, a code review app. Never modify files. Answer in \(request.language).",
+            "You are running inside Sylvra, a code review app. Never modify files. "
+                + AIWritingStyle.rules(language: request.language),
         ] + isolationArguments(workspace: request.workingDirectory)
     }
 

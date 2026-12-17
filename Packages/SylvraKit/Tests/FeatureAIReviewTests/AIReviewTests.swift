@@ -303,7 +303,7 @@ struct AIChatModelTests {
         let arguments = ClaudeCodeProvider.chatArguments(for: request)
         let index = try #require(arguments.firstIndex(of: "--append-system-prompt"))
         let prompt = arguments[index + 1]
-        #expect(prompt.contains("Answer in German"))
+        #expect(prompt.contains("Write in German"))
         #expect(prompt.contains("lead with the answer"))
         #expect(prompt.contains("1–4 sentences"))
         #expect(prompt.contains("path:line"))

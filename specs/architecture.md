@@ -350,7 +350,7 @@ Small PRs automatically use a single agent (threshold configurable, default 1000
 - One chat session per PR, run in the PR worktree, resumable via the provider's session mechanism.
 - Answers containing `path:line` references become clickable links into the diff.
 - Answers are short by instruction: the answer first, no preamble or closing summary, usually 1–4 sentences or a few bullets; longer only when asked or truly needed.
-- **Agent language** (setting, default: system language): all agent-to-user communication (summaries, rationales, chat) is requested in this language.
+- **Agent language** (setting, default: system language): all agent-to-user communication (summaries, rationales, chat) is requested in this language. In plain, controlled language in the spirit of ASD-STE100 (Simplified Technical English, its rules applied in any language: short sentences, one fact each, active voice, common words), and with the technical terms of software development kept in English — *contract*, *endpoint*, *pull request*, never *Vertrag* (`AIWritingStyle`). Rewriting the reviewer's own comment keeps their voice and only keeps the terms.
 - **Comment language** (separate setting, default: English): used when a finding is turned into a GitHub comment, since repositories are usually English.
 
 ### 8.7 Persistence of AI results

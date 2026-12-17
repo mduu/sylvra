@@ -136,9 +136,8 @@ public struct ReviewRequest: Sendable {
             Write summary, titles, rationales, risk and mergeability reasons, slop signs, the description's reason, \
             knowledge takeaways, \
             reading-order reasons, overall points, pattern explanations, the focus' summary and reasons, and the \
-            visuals' titles, summaries, edge labels and reasons in \
-            \(language). Keep code, identifiers and \
-            suggestions unchanged.
+            visuals' titles, summaries, edge labels and reasons by these rules: \
+            \(AIWritingStyle.rules(language: language))
             """)
         if drawsVisuals { parts += [Self.focusTask, Self.visualsTask] }
         if !publishedPaths.isEmpty {

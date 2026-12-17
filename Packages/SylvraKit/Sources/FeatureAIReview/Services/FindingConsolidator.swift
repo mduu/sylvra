@@ -102,7 +102,7 @@ public struct FindingConsolidator: Sendable {
                 """
                 Also combine the reviewers' summaries below into one `summary` in \(language): two or three short \
                 sentences on what the change does and why, and what matters most for merging it. Keep everything \
-                essential; drop repetition, file lists and praise.
+                essential; drop repetition, file lists and praise. \(AIWritingStyle.rules(language: language))
 
                 Summaries:
                 \(summaries.map { "- " + $0.replacingOccurrences(of: "\n", with: " ") }.joined(separator: "\n"))

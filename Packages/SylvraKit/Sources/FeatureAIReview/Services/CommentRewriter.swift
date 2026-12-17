@@ -45,8 +45,9 @@ public struct CommentRewriter: Sendable {
                 leave code, identifiers and Markdown untouched.
                 """
             }
+        // The reviewer's own words: their voice stays, only the terms are kept.
         return """
-            \(task)
+            \(task) \(AIWritingStyle.termRule)
             Stay factual and neutral: name the observation, its concrete effect and, if there is one, the \
             suggested change. No judgment of the author, no loaded or emotional words, no sarcasm, no \
             exaggeration or absolutes ("always", "obviously", "just"), no exclamation marks. Polite but not chatty; \
