@@ -160,29 +160,13 @@ struct MoveListView: View {
 /// A changed contract (pure): its members before and after, what breaks its consumers in red.
 struct ContractChangeView: View {
     let contract: ContractChange
-    /// Only the header and how many members changed (the overview).
-    var isCompact = false
     var open: (CodeLocationText) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            header
-            if !isCompact {
-                if !contract.summary.isEmpty {
-                    Text(contract.summary).aiFont(.callout).fixedSize(horizontal: false, vertical: true)
-                }
-                if !contract.consumers.isEmpty {
-                    Text("Used by: \(contract.consumers.joined(separator: ", "))")
-                        .aiFont(.caption).foregroundStyle(.secondary)
-                }
-                if let reason = contract.reachReason {
-                    Label(reason, systemImage: contract.isExternal ? "network" : "house")
-                        .aiFont(.caption).foregroundStyle(.secondary)
-                }
-                members
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            ContractReachBand(contract: contract)
+            content
         }
-        .padding(isCompact ? 6 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         // Red only where other systems break; an internal contract stays quiet.
         .background(
@@ -190,12 +174,33 @@ struct ContractChangeView: View {
                 .opacity(contract.isExternal ? 0.07 : 0.03),
             in: RoundedRectangle(cornerRadius: 8)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(
                     contract.breaksOtherSystems
                         ? SylvraColor.statusCritical.opacity(0.7) : Color.secondary.opacity(0.25))
         )
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header
+            if !contract.summary.isEmpty {
+                Text(contract.summary).aiFont(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            if !contract.consumers.isEmpty {
+                Text("Used by: \(contract.consumers.joined(separator: ", "))")
+                    .aiFont(.caption).foregroundStyle(.secondary)
+            }
+            if let reason = contract.reachReason {
+                Label(reason, systemImage: contract.isExternal ? "network" : "house")
+                    .aiFont(.caption).foregroundStyle(.secondary)
+            }
+            members
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var header: some View {
@@ -207,28 +212,22 @@ struct ContractChangeView: View {
                 Image(systemName: contract.kind.systemImage).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 0) {
-                if contract.kind == .interface, !isCompact {
+                if contract.kind == .interface {
                     Text(verbatim: "«interface»").font(.caption2).foregroundStyle(.secondary)
                 }
                 Text(contract.name)
-                    .font((isCompact ? Font.caption : .callout).monospaced().weight(.semibold))
+                    .font(.callout.monospaced().weight(.semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            if !isCompact, contract.kind != .interface {
+            if contract.kind != .interface {
                 Text(contract.kind.title).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
-            if isCompact, !contract.members.isEmpty {
-                Text("\(contract.members.count) changed").font(.caption2).foregroundStyle(.secondary)
-            }
-            if contract.isExternal { ExternalBadge() }
-            if contract.isBreaking { BreakingBadge(isExternal: contract.isExternal) }
-            if !isCompact, let location = contract.location {
+            if let location = contract.location {
                 Button(location.description) { open(location) }.buttonStyle(.link).font(.caption)
             }
         }
-        .help(isCompact ? contract.summary : "")
     }
 
     private var members: some View {
@@ -285,16 +284,41 @@ struct BreakingBadge: View {
     }
 }
 
-/// Other systems, teams or customers rely on the contract (pure).
-struct ExternalBadge: View {
+/// The band on top of a contract's card (pure): published or internal, and what that means; breaking on the right.
+struct ContractReachBand: View {
+    let contract: ContractChange
+
     var body: some View {
-        Label("External", systemImage: "network")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(SylvraColor.brandPrimary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .overlay(Capsule().strokeBorder(SylvraColor.brandPrimary.opacity(0.6)))
-            .help("Published: other systems, teams or customers rely on it")
+        HStack(spacing: 6) {
+            Image(systemName: contract.isExternal ? "network" : "house")
+            Text(title).font(.caption.weight(.semibold))
+            Text(verbatim: "· \(meaning)").font(.caption).opacity(0.85).lineLimit(1)
+            Spacer(minLength: 4)
+            if contract.isBreaking { BreakingBadge(isExternal: contract.isExternal) }
+        }
+        .foregroundStyle(contract.isExternal ? AnyShapeStyle(SylvraColor.publishedContract) : AnyShapeStyle(.secondary))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(contract.isExternal ? SylvraColor.publishedContract.opacity(0.16) : Color.secondary.opacity(0.1))
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(contract.isExternal ? SylvraColor.publishedContract.opacity(0.35) : Color.secondary.opacity(0.2))
+                .frame(height: 1)
+        }
+        .help(contract.reachReason ?? meaning)
+    }
+
+    private var title: String {
+        contract.isExternal ? String(localized: "Published") : String(localized: "Internal")
+    }
+
+    private var meaning: String {
+        switch contract.reach {
+        case .external: String(localized: "other systems, teams or customers rely on it")
+        case .internal: String(localized: "only this repository relies on it")
+        case nil: String(localized: "treated as published: the review didn't say who relies on it")
+        }
     }
 }
 
@@ -335,7 +359,6 @@ extension ChangeVisuals {
             MovesMapView(moves: ChangeVisuals.preview.moves)
             MoveListView(moves: ChangeVisuals.preview.moves)
             ForEach(ChangeVisuals.preview.contracts) { ContractChangeView(contract: $0) }
-            ForEach(ChangeVisuals.preview.contracts) { ContractChangeView(contract: $0, isCompact: true) }
         }
         .padding()
     }

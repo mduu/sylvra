@@ -15,6 +15,8 @@ public enum SylvraColor {
     public static let statusCritical = dynamic(light: 0xD93A3A, dark: 0xF06262)
     /// Accent for the focus of attention (use sparingly).
     public static let accentGold = dynamic(light: 0xE2B44F, dark: 0xF7DC86)
+    /// A published contract (other systems rely on it): amber, dark enough for small text in light mode.
+    public static let publishedContract = dynamic(light: 0x9A5A00, dark: 0xF6BD5F)
     /// Gold glow and specular highlights.
     public static let accentGoldSoft = dynamic(light: 0xFFF1BF, dark: 0xFFF1BF)
     /// Brand backgrounds (splash, empty states, onboarding).
