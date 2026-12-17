@@ -65,7 +65,7 @@ To try it without a GitHub account, start it with sample data: `open -a Sylvra -
 - **PR at a glance**: description (Markdown), reviewers, merge status in plain words, which approvals are still missing, change map, checks, commits.
 - **The PR conversation, like on GitHub** (Comments tab): write comments with preview, tone check and writing help, react with emoji, quote-reply, edit and delete your own; updates every minute. Comments render as full Markdown, including what bots post. Code threads are listed separately and jump to their line.
 - **Repository and `#number` in the title** open the repository and the pull request on GitHub.
-- **AI summary and reading order** pinned above the tabs, visible during the whole review. The diff sorts itself by the reading order.
+- **AI summary and reading order** pinned above the tabs, visible during the whole review (while you scroll through a tab, the header shrinks to one line and the summary to its ratings). The diff sorts itself by the reading order.
 - **Stacks at a glance**: a bar under the PR title shows *Stack · 2 of 4*, opens the layers below and above with one click (also when your inbox doesn't list them), and says when the layer below isn't merged yet or has commits this branch doesn't include — a restack is due.
 - **Since my last review**: only what changed since you last reviewed, and new pushes load by themselves (while you write a comment, a banner offers to refresh). After a rebase (a restacked layer), files only the rebase touched are left out, and a note says so.
 - **Commit by commit**: select a commit and review only its changes; step through with `⌥]` / `⌥[`.

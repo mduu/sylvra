@@ -25,6 +25,11 @@ public struct PullRequestScreen<Files: View, Summary: View, Conversation: View>:
     private let refreshOthers: (() async -> Void)?
     private let shareSummary: (() -> String?)?
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The tab content is scrolled down: the header shows only a line (`HeaderCondensing`).
+    @State private var isHeaderCondensed = false
+    /// The header's height full and condensed (measured; condensed starts with an estimate).
+    @State private var headerHeights = (full: CGFloat(0), condensed: CGFloat(90))
 
     public init(
         model: PullRequestScreenModel, pullRequest: PullRequestSummary?,
@@ -75,34 +80,65 @@ public struct PullRequestScreen<Files: View, Summary: View, Conversation: View>:
         }
     }
 
-    /// Header, summary and tabs stay at the top; only the tab content scrolls.
+    /// Header, summary and tabs stay at the top; only the tab content scrolls. While it is scrolled down, the
+    /// header condenses to a line and the summary to its ratings (`HeaderCondensing`); at the top all is back.
     private func content(_ detail: PullRequestDetail) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                PullRequestHeaderView(
-                    detail: detail, isRefreshing: model.isRefreshing, lastUpdated: model.lastUpdated,
-                    refresh: { Task { await refresh() } }, mergeAction: model.mergeAction,
-                    merge: { model.startMerge() },
-                    bypassRules: model.canBypassRules ? { model.startMerge(bypassingRules: true) } : nil,
-                    copyLink: { copyLink(detail, withDescription: $0) },
-                    openOnGitHub: { open(detail.summary.url) })
-                if let stack = model.stack, let openPullRequest {
-                    StackBarView(status: stack, open: openPullRequest)
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 0) {
+                header(detail) { withAnimation(motion) { proxy.scrollTo(Self.contentTop, anchor: .top) } }
+                    .padding([.horizontal, .top], isHeaderCondensed ? 10 : 16)
+                    .padding(.bottom, 10)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: { height in
+                        if isHeaderCondensed { headerHeights.condensed = height } else { headerHeights.full = height }
+                    }
+                Divider().opacity(0.5)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        tabContent(detail)
+                    }
+                    .padding(16)
+                    .animation(.snappy, value: model.tab)
+                    .id(Self.contentTop)
                 }
-                summary
-                // All tabs side by side; narrow columns get smaller text or symbols, never a menu.
-                SectionTabBar(items: PullRequestTabItem.items(for: detail).map(\.barItem), selection: $model.tab)
-            }
-            .padding([.horizontal, .top], 16)
-            .padding(.bottom, 10)
-            Divider().opacity(0.5)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    tabContent(detail)
+                .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+                    [geometry.contentOffset.y, geometry.contentSize.height - geometry.containerSize.height]
+                } action: { _, values in
+                    let condensed = HeaderCondensing.isCondensed(
+                        offset: values[0], scrollableDistance: values[1],
+                        freedHeight: max(headerHeights.full - headerHeights.condensed, 0),
+                        wasCondensed: isHeaderCondensed)
+                    guard condensed != isHeaderCondensed else { return }
+                    withAnimation(motion) { isHeaderCondensed = condensed }
                 }
-                .padding(16)
-                .animation(.snappy, value: model.tab)
             }
+        }
+    }
+
+    private static var contentTop: String { "pullRequestContentTop" }
+    private var motion: Animation? { reduceMotion ? nil : .snappy }
+
+    private func header(_ detail: PullRequestDetail, expand: @escaping @MainActor () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: isHeaderCondensed ? 8 : 12) {
+            PullRequestHeaderView(
+                detail: detail, isRefreshing: model.isRefreshing, lastUpdated: model.lastUpdated,
+                refresh: { Task { await refresh() } }, mergeAction: model.mergeAction,
+                merge: { model.startMerge() },
+                bypassRules: model.canBypassRules ? { model.startMerge(bypassingRules: true) } : nil,
+                copyLink: { copyLink(detail, withDescription: $0) },
+                openOnGitHub: { open(detail.summary.url) },
+                isCondensed: isHeaderCondensed,
+                stackPosition: model.stack.map { String(localized: "Stack \($0.position)/\($0.size)") },
+                expand: expand)
+            if !isHeaderCondensed, let stack = model.stack, let openPullRequest {
+                StackBarView(status: stack, open: openPullRequest)
+            }
+            summary
+                .environment(\.isHeaderCondensed, isHeaderCondensed)
+                .environment(\.expandHeader, ExpandHeaderAction(expand))
+            // All tabs side by side; narrow columns get smaller text or symbols, never a menu.
+            SectionTabBar(items: PullRequestTabItem.items(for: detail).map(\.barItem), selection: $model.tab)
         }
     }
 

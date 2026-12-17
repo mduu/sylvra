@@ -3,7 +3,8 @@ import SwiftUI
 import SylvraCore
 
 /// The AI review's summary and reading order (container), placed by the app above the PR tabs so it stays
-/// visible while reviewing. Hidden until a review has a summary. Marked with the AI accent.
+/// visible while reviewing (only its ratings while the tab content is scrolled). Hidden until a review has a
+/// summary. Marked with the AI accent.
 public struct AISummaryPanel: View {
     private let model: AIReviewModel
     private let pullRequestID: PullRequestID?
@@ -77,8 +78,13 @@ struct AISummaryCardView: View {
     /// A line below the summary (always visible).
     var footer: AnyView?
     @State private var contentHeight: CGFloat = 60
+    /// Which edges of the scrolling text have more beyond them (and fade).
+    @State private var hiddenEdges = ScrollFade.Edges()
     /// The rating whose reasons show while the card is collapsed.
     @State private var openSection: Section?
+    /// The PR column's header is condensed: only the ratings row.
+    @Environment(\.isHeaderCondensed) private var isCondensed
+    @Environment(\.expandHeader) private var expandHeader
 
     /// What a badge's click shows.
     enum Section: Hashable, CaseIterable { case risk, mergeability, knowledge, slop }
@@ -93,19 +99,76 @@ struct AISummaryCardView: View {
 
     private func card(_ proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("AI summary", systemImage: "sparkles")
-                    .aiFont(.caption, weight: .semibold)
-                    .foregroundStyle(AIAccent.border)
-                Spacer()
-                CopyButton("Copy for an agent", text: copyText)
-                Button(isExpanded ? "Less" : "More") { withAnimation(.snappy) { isExpanded.toggle() } }
-                    .buttonStyle(.link)
-                    .aiFont(.caption)
+            topRow(proxy)
+            if !isCondensed { cardBody }
+        }
+        .padding(10)
+        .background(AIAccent.lineGradient(opacity: 0.12), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(AIAccent.border.opacity(0.45)))
+        .copyMenu(text: copyText)
+    }
+
+    private var hasRatings: Bool { risk != nil || mergeability != nil || slop != nil || knowledge != nil }
+
+    /// The ratings in the card's first row next to its buttons where they fit, else below them.
+    private func topRow(_ proxy: ScrollViewProxy) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                sparkle
+                if hasRatings {
+                    compactBadges { section in show(section, proxy) }
+                } else {
+                    title
+                }
+                Spacer(minLength: 4)
+                trailingButtons
             }
-            if risk != nil || mergeability != nil || slop != nil || knowledge != nil {
-                badges { section in show(section, proxy) }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    sparkle
+                    title
+                    Spacer(minLength: 4)
+                    trailingButtons
+                }
+                if hasRatings { badges { section in show(section, proxy) } }
             }
+        }
+    }
+
+    private var sparkle: some View {
+        Image(systemName: "sparkles").aiFont(.caption, weight: .semibold).foregroundStyle(AIAccent.border)
+            .accessibilityLabel("AI summary")
+    }
+
+    private var title: some View {
+        Text("AI summary").aiFont(.caption, weight: .semibold).foregroundStyle(AIAccent.border).lineLimit(1)
+    }
+
+    @ViewBuilder private var trailingButtons: some View {
+        // A matching description needs no line: its symbol and the reason in the tooltip.
+        if let pullRequestDescription, pullRequestDescription.fit == .matches, !isExpanded {
+            Image(systemName: "doc.text")
+                .aiFont(.caption)
+                .foregroundStyle(.secondary)
+                .help(
+                    [String(localized: "Description matches the change"), pullRequestDescription.reason]
+                        .filter { !$0.isEmpty }.joined(separator: " — "))
+        }
+        if isCondensed {
+            Button("Summary", systemImage: "chevron.down") { expandHeader?() }
+                .buttonStyle(.link)
+                .aiFont(.caption)
+                .help("Show the whole summary (scrolls to the top)")
+        } else {
+            CopyButton("Copy for an agent", text: copyText)
+            Button(isExpanded ? "Less" : "More") { withAnimation(.snappy) { isExpanded.toggle() } }
+                .buttonStyle(.link)
+                .aiFont(.caption)
+        }
+    }
+
+    @ViewBuilder private var cardBody: some View {
+        VStack(alignment: .leading, spacing: 6) {
             if let pullRequestDescription, pullRequestDescription.fit != .matches || isExpanded {
                 DescriptionFitLine(assessment: pullRequestDescription, isExpanded: isExpanded)
             }
@@ -120,16 +183,19 @@ struct AISummaryCardView: View {
                     }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: ScrollFade.Edges.self) { geometry in
+                ScrollFade.Edges(
+                    offset: geometry.contentOffset.y, visible: geometry.containerSize.height,
+                    content: geometry.contentSize.height)
+            } action: {
+                hiddenEdges = $1
+            }
             // When it scrolls, text at the edges fades out instead of being cut off mid-line.
-            .mask { ScrollFade(isActive: contentHeight > Self.maxExpandedHeight) }
+            .mask { ScrollFade(edges: hiddenEdges) }
             .frame(height: min(max(contentHeight, 1), Self.maxExpandedHeight))
             if let visuals { visuals }
             if let footer { footer }
         }
-        .padding(10)
-        .background(AIAccent.lineGradient(opacity: 0.12), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(AIAccent.border.opacity(0.45)))
-        .copyMenu(text: copyText)
     }
 
     /// The summary, what the change is at its core, the reasons shown and the reading order.
@@ -137,16 +203,17 @@ struct AISummaryCardView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(summary)
                 .aiFont(.callout)
-                .lineLimit(isExpanded ? nil : 3)
+                .lineLimit(isExpanded ? nil : 2)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             if let core, !core.isEmpty {
                 Label(core, systemImage: "scope")
                     .aiFont(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(isExpanded ? nil : 1)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                    .help("What the change is about at its core")
+                    .help(isExpanded ? String(localized: "What the change is about at its core") : core)
             }
             if isExpanded {
                 details(Section.allCases)
@@ -192,73 +259,19 @@ struct AISummaryCardView: View {
         }
     }
 
-    /// Merge verdict, risk, slop and what to remember in one row with short titles where it fits, else two per
-    /// row; the reasons in the tooltips and, on a click, below.
-    private func badges(show: @escaping (Section) -> Void) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 5) { badgeList(show: show) }
-                .fixedSize()
-                .environment(\.verdictChipIsCompact, true)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
-                badgeList(show: show)
-            }
-        }
-    }
-
-    @ViewBuilder private func badgeList(show: @escaping (Section) -> Void) -> some View {
-        Group {
-            if let mergeability {
-                badge(.mergeability, hasDetails: !mergeability.reasons.isEmpty, show: show) {
-                    MergeabilityBadge(level: mergeability.level)
-                }
-                .help(tooltip("Whether it can be merged as it is", mergeability.reasons))
-            }
-            if let risk {
-                badge(.risk, hasDetails: !risk.reasons.isEmpty, show: show) { RiskBadge(level: risk.level) }
-                    .help(tooltip("How risky merging this pull request is", risk.reasons))
-            }
-            if let slop {
-                badge(.slop, hasDetails: true, show: show) { SlopBadge(level: slop.level) }
-                    .help(tooltip(slop.level.advice, slop.signs.map(\.title)))
-            }
-            if let knowledge {
-                badge(.knowledge, hasDetails: !knowledge.takeaways.isEmpty, show: show) {
-                    KnowledgeBadge(level: knowledge.level)
-                }
-                .help(tooltip(knowledge.level.advice, knowledge.takeaways.map(\.tooltipLine)))
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func badge(
-        _ section: Section, hasDetails: Bool, show: @escaping (Section) -> Void, @ViewBuilder label: () -> some View
-    ) -> some View {
-        if hasDetails {
-            // A chevron shows it opens something; brighter on hover.
-            Button {
-                show(section)
-            } label: {
-                label().environment(\.verdictChipOpensDetails, true)
-            }
-            .buttonStyle(BadgeButtonStyle())
-            .pointerStyle(.link)
-        } else {
-            label()
-        }
-    }
-
     /// Collapsed, a click shows (or hides) that rating's reasons alone; expanded, it scrolls to them.
     private func show(_ section: Section, _ proxy: ScrollViewProxy) {
+        // Condensed, the reasons have no room: the full header comes back with them shown (expanded, they all are).
+        if isCondensed {
+            if !isExpanded { openSection = section }
+            expandHeader?()
+            return
+        }
         guard isExpanded else {
             withAnimation(.snappy) { openSection = openSection == section ? nil : section }
             return
         }
         withAnimation(.snappy) { proxy.scrollTo(section, anchor: .top) }
-    }
-
-    private func tooltip(_ title: String, _ lines: [String]) -> String {
-        ([title] + lines.map { "· \($0)" }).joined(separator: "\n")
     }
 
     private func reasons(_ title: String, _ reasons: [String]) -> some View {
@@ -298,47 +311,31 @@ struct AISummaryCardView: View {
     .frame(width: 360)
 }
 
-extension Takeaway {
-    /// "Domain: Invoices now round VAT per invoice." in the badge's tooltip.
-    fileprivate var tooltipLine: String {
-        kind.map { "\($0.title): \(text)" } ?? text
+/// Fades the edges of a scrolling area that have more text beyond them (pure): at the top only once scrolled
+/// down, so the first line is never dimmed.
+struct ScrollFade: View {
+    struct Edges: Equatable {
+        var top = false
+        var bottom = false
     }
-}
 
-/// Fades the top and bottom edge of a scrolling area (pure); opaque when it doesn't scroll.
-private struct ScrollFade: View {
-    let isActive: Bool
+    let edges: Edges
     private let edge: CGFloat = 10
 
     var body: some View {
-        if isActive {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: edge)
-                Rectangle()
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: edge)
-            }
-        } else {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [edges.top ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: edge)
             Rectangle()
+            LinearGradient(colors: [.black, edges.bottom ? .clear : .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: edge)
         }
     }
 }
 
-/// A clickable badge: brighter while hovered, dimmed while pressed.
-private struct BadgeButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Hovering(isPressed: configuration.isPressed) { configuration.label }
-    }
-
-    private struct Hovering<Label: View>: View {
-        let isPressed: Bool
-        @ViewBuilder let label: () -> Label
-        @State private var isHovered = false
-
-        var body: some View {
-            label()
-                .brightness(isHovered ? 0.08 : 0)
-                .opacity(isPressed ? 0.7 : 1)
-                .onHover { isHovered = $0 }
-        }
+extension ScrollFade.Edges {
+    /// Text above (scrolled down) and below (more to come) the visible part; a point of slack for rounding.
+    init(offset: CGFloat, visible: CGFloat, content: CGFloat) {
+        self.init(top: offset > 1, bottom: offset + visible < content - 1)
     }
 }

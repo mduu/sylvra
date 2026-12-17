@@ -3,7 +3,8 @@ import SwiftUI
 import SylvraCore
 
 /// Where the pull request sits in its stack, with the layers below and above one click away, and what the
-/// reviewer should know: the parent isn't merged yet, or the branch misses the parent's latest commits (pure).
+/// reviewer should know: the parent isn't merged yet (on its button), or the branch misses the parent's latest
+/// commits (a line below) (pure).
 struct StackBarView: View {
     let status: StackStatus
     let open: (PullRequestSummary) -> Void
@@ -14,16 +15,18 @@ struct StackBarView: View {
                 layersMenu
                 Spacer(minLength: 4)
                 if let parent = status.parent {
+                    // Not merged yet: said on the button, so the bar keeps to one line.
                     neighbourButton(
                         parent, systemImage: "arrow.down",
-                        help: String(localized: "Layer below: \(parent.summary.title)"))
+                        help: String(localized: "Layer below: \(parent.summary.title)"),
+                        note: status.isParentOpen && !status.needsRestack ? String(localized: "not merged") : nil)
                 }
                 if let child = status.child {
                     neighbourButton(
                         child, systemImage: "arrow.up", help: String(localized: "Layer above: \(child.summary.title)"))
                 }
             }
-            if let parent = status.parent { hint(for: parent) }
+            if let parent = status.parent, status.needsRestack { hint(for: parent) }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -60,19 +63,22 @@ struct StackBarView: View {
                 : String(localized: "Pull requests building on each other's branches"))
     }
 
-    private func neighbourButton(_ entry: PullRequestStack.Entry, systemImage: String, help: String) -> some View {
+    private func neighbourButton(
+        _ entry: PullRequestStack.Entry, systemImage: String, help: String, note: String? = nil
+    ) -> some View {
         Button {
             open(entry.summary)
         } label: {
             Label {
-                Text(verbatim: "#\(entry.summary.id.number)")
+                Text(verbatim: note.map { "#\(entry.summary.id.number) \($0)" } ?? "#\(entry.summary.id.number)")
             } icon: {
                 Image(systemName: systemImage)
             }
             .font(.caption.monospacedDigit())
+            .foregroundStyle(note == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(SylvraColor.statusWarning))
         }
         .buttonStyle(.borderless)
-        .help(help)
+        .help(note == nil ? help : String(localized: "\(help) — not merged yet"))
     }
 
     @ViewBuilder private func hint(for parent: PullRequestStack.Entry) -> some View {
@@ -85,11 +91,6 @@ struct StackBarView: View {
             .font(.caption)
             .foregroundStyle(SylvraColor.accentGold)
             .fixedSize(horizontal: false, vertical: true)
-        } else if status.isParentOpen {
-            Label("Builds on \(number), which isn't merged yet.", systemImage: "arrow.turn.left.down")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -17,22 +17,54 @@ struct PullRequestHeaderView: View {
     var copyLink: ((_ withDescription: Bool) -> Void)?
     @State private var didCopy = false
     let openOnGitHub: () -> Void
+    /// One line while the tab content is scrolled: the title and the state as symbols; a click brings back the rest.
+    var isCondensed = false
+    /// "Stack 2/4" in the condensed line (`nil`: not stacked).
+    var stackPosition: String?
+    var expand: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        if isCondensed { condensed } else { full }
+    }
+
+    private var condensed: some View {
+        Button(action: expand) {
+            HStack(spacing: 6) {
+                Text(detail.summary.title)
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: detail.mergeStatus.symbol).font(.caption).foregroundStyle(detail.mergeStatus.tint)
+                    .help(detail.mergeStatus.title)
+                    .accessibilityLabel(detail.mergeStatus.title)
+                Image(systemName: "checklist").font(.caption).foregroundStyle(checksTint)
+                    .help(checksTitle)
+                    .accessibilityLabel(checksTitle)
+                if let stackPosition {
+                    Text(verbatim: stackPosition).font(.caption).foregroundStyle(.secondary).fixedSize()
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Show the whole header")
+    }
+
+    private var full: some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text(detail.summary.title)
                 .font(.title3.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                AvatarView(detail.summary.author, size: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(detail.summary.author.displayName).font(.callout.weight(.medium))
-                    Text(verbatim: "\(detail.summary.headRefName) → \(detail.summary.baseRefName)")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
+            HStack(spacing: 6) {
+                AvatarView(detail.summary.author, size: 18)
+                Text(detail.summary.author.displayName).font(.callout.weight(.medium)).lineLimit(1).fixedSize()
+                Text(verbatim: "\(detail.summary.headRefName) → \(detail.summary.baseRefName)")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(Text(verbatim: "\(detail.summary.headRefName) → \(detail.summary.baseRefName)"))
                 Spacer(minLength: 0)
                 if let refresh {
                     Button(action: refresh) {
@@ -62,15 +94,12 @@ struct PullRequestHeaderView: View {
                 StatusChip(
                     "+\(detail.summary.additions) −\(detail.summary.deletions) · \(detail.changedFiles) files",
                     systemImage: "plusminus", tint: .secondary)
-            }
-            if (mergeAction != nil && merge != nil) || bypassRules != nil {
-                HStack(spacing: 8) {
-                    if let mergeAction, let merge { mergeButton(mergeAction, merge) }
-                    if let bypassRules {
-                        Button(action: bypassRules) { Label("Bypass Rules…", systemImage: "exclamationmark.shield") }
-                            .controlSize(.small)
-                            .help("Merge now although required reviews or checks are missing")
-                    }
+                // The actions in the same row: they wrap below the chips only where there is no room.
+                if let mergeAction, let merge { mergeButton(mergeAction, merge) }
+                if let bypassRules {
+                    Button(action: bypassRules) { Label("Bypass Rules…", systemImage: "exclamationmark.shield") }
+                        .controlSize(.small)
+                        .help("Merge now although required reviews or checks are missing")
                 }
             }
         }

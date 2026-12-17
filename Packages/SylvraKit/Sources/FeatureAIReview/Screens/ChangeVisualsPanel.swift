@@ -65,21 +65,21 @@ struct ChangeVisualsStrip: View {
     let visuals: ChangeVisuals
     let select: (ChangeVisualsPage) -> Void
 
-    static let tileSize = CGSize(width: 118, height: 66)
+    static let tileSize = CGSize(width: 112, height: 50)
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 6) {
                 ForEach(Array(visuals.diagrams.enumerated()), id: \.element.id) { index, diagram in
                     tile(title: diagram.title, help: diagram.summary) {
-                        FittedDiagramView(diagram: diagram, height: 38)
+                        FittedDiagramView(diagram: diagram, height: 24)
                     } action: {
                         select(ChangeVisualsPage(tab: .diagrams, diagram: index))
                     }
                 }
                 if !visuals.moves.isEmpty {
                     tile(title: String(localized: "Moved (\(visuals.moves.count))"), help: nil) {
-                        MovesMapView(moves: Array(visuals.moves.prefix(2)), isCompact: true)
+                        MovesMapView(moves: Array(visuals.moves.prefix(1)), isCompact: true)
                     } action: {
                         select(ChangeVisualsPage(tab: .moves))
                     }
@@ -87,7 +87,7 @@ struct ChangeVisualsStrip: View {
                 if !visuals.contracts.isEmpty {
                     tile(title: contractsTitle, help: nil) {
                         VStack(alignment: .leading, spacing: 1) {
-                            ForEach(visuals.contracts.prefix(2)) { contract in
+                            ForEach(visuals.contracts.prefix(1)) { contract in
                                 Text(contract.name).font(.caption2.monospaced()).lineLimit(1)
                                     .foregroundStyle(
                                         contract.isExternal
