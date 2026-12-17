@@ -59,7 +59,8 @@ struct FileRowView<Menu: View>: View {
                 .labelsHidden()
             FileKindIcon(kind: file.kind)
             Text(file.fileName).lineLimit(1)
-                .foregroundStyle(isViewed || role?.role == .noise ? .secondary : .primary)
+                .foregroundStyle(nameStyle)
+                .strikethrough(file.status == .deleted, color: SylvraColor.diffRemoved.opacity(0.6))
             if let role, role.role != .core, !role.reason.isEmpty {
                 // The group names the role; the reason says why.
                 Text(role.reason)
@@ -79,9 +80,8 @@ struct FileRowView<Menu: View>: View {
                     .help("Suggested reading order (AI)")
             }
             Spacer(minLength: 4)
-            Text(verbatim: "+\(file.additions) −\(file.deletions)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+            FileChangeCountsView(status: file.status, additions: file.additions, deletions: file.deletions)
+                .opacity(isViewed ? 0.6 : 1)
         }
         .font(.callout)
         .padding(.leading, 14)
@@ -93,6 +93,55 @@ struct FileRowView<Menu: View>: View {
         .contextMenu {
             Button(isViewed ? "Mark as not viewed" : "Mark as viewed", action: toggleViewed)
             menu
+        }
+    }
+
+    /// New files green, deleted ones red, changed ones in the text color; paler once viewed or noise.
+    private var nameStyle: AnyShapeStyle {
+        let isDimmed = isViewed || role?.role == .noise
+        switch file.status {
+        case .added: return AnyShapeStyle(SylvraColor.diffAdded.opacity(isDimmed ? 0.55 : 1))
+        case .deleted: return AnyShapeStyle(SylvraColor.diffRemoved.opacity(isDimmed ? 0.55 : 1))
+        case .modified, .renamed: return isDimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary)
+        }
+    }
+}
+
+/// A file's added and removed lines in the diff colors, with an icon for its status (pure).
+struct FileChangeCountsView: View {
+    let status: FileDiff.Status
+    let additions: Int
+    let deletions: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            switch status {
+            case .added:
+                Image(systemName: "plus.circle.fill").foregroundStyle(SylvraColor.diffAdded.opacity(0.85))
+                count("+\(additions)", SylvraColor.diffAdded)
+            case .deleted:
+                Image(systemName: "minus.circle.fill").foregroundStyle(SylvraColor.diffRemoved.opacity(0.85))
+                count("−\(deletions)", SylvraColor.diffRemoved)
+            case .modified, .renamed:
+                if status == .renamed { Image(systemName: "arrow.right.circle").foregroundStyle(.secondary) }
+                count("+\(additions)", SylvraColor.diffAdded)
+                count("−\(deletions)", SylvraColor.diffRemoved)
+            }
+        }
+        .font(.caption.monospacedDigit())
+        .help(help)
+    }
+
+    private func count(_ text: String, _ tint: Color) -> some View {
+        Text(verbatim: text).foregroundStyle(tint.opacity(0.8))
+    }
+
+    private var help: String {
+        switch status {
+        case .added: String(localized: "New file · \(additions) lines")
+        case .deleted: String(localized: "Deleted file · \(deletions) lines")
+        case .renamed: String(localized: "Renamed · \(additions) added, \(deletions) removed")
+        case .modified: String(localized: "Changed · \(additions) added, \(deletions) removed")
         }
     }
 }
@@ -134,9 +183,7 @@ struct TreeFolderRowView<Menu: View>: View {
                 Text("folded by focus").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            Text(verbatim: "+\(node.additions) −\(node.deletions)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
+            FileChangeCountsView(status: .modified, additions: node.additions, deletions: node.deletions)
             Toggle("All viewed", isOn: Binding(get: { viewedCount == fileCount }, set: { setViewed($0) }))
                 .toggleStyle(.checkbox)
                 .labelsHidden()
@@ -165,4 +212,32 @@ struct TreeFolderRowView<Menu: View>: View {
     }
     .padding()
     .frame(width: 320)
+}
+
+#Preview("File rows") {
+    let hunk = { (added: Int, removed: Int) in
+        [
+            Hunk(
+                oldStart: 1, oldCount: removed, newStart: 1, newCount: added,
+                lines: (0..<removed).map { DiffLine(kind: .removed, oldNumber: $0 + 1, newNumber: nil, text: "") }
+                    + (0..<added).map { DiffLine(kind: .added, oldNumber: nil, newNumber: $0 + 1, text: "") })
+        ]
+    }
+    let files = [
+        FileDiff(path: "Sources/Billing/InvoiceExport.swift", status: .added, hunks: hunk(120, 0)),
+        FileDiff(path: "Sources/Billing/LegacyExport.swift", status: .deleted, hunks: hunk(0, 84)),
+        FileDiff(path: "Sources/Billing/Invoice.swift", status: .modified, hunks: hunk(12, 3)),
+        FileDiff(
+            path: "Sources/Billing/Rounding.swift", previousPath: "Sources/Billing/Round.swift", status: .renamed,
+            hunks: hunk(2, 2)),
+    ]
+    VStack(alignment: .leading, spacing: 2) {
+        ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
+            FileRowView(
+                file: file, isViewed: index == 2, isSelected: index == 0, select: {}, toggleViewed: {},
+                menu: EmptyView())
+        }
+    }
+    .padding()
+    .frame(width: 340)
 }
