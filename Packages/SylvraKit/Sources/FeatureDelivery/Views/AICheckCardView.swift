@@ -161,7 +161,8 @@ private struct AICheckRowView: View {
 
     @ViewBuilder private var badge: some View {
         if column.isRunning {
-            StateBadge(symbol: "sparkles", tint: SylvraColor.brandPrimary)
+            // The system spinner, as the AI review's agents show it; `StateBadge` doesn't turn (ux.md §3).
+            ProgressView().controlSize(.small).frame(width: 20, height: 20)
         } else if let result = column.result {
             StateBadge(
                 symbol: result.verdict.badgeSymbol, tint: result.verdict.tint, isHollow: result.verdict == .unchecked)
@@ -305,7 +306,7 @@ private struct ChipFlow: Layout {
             AICheckColumn(
                 stage: dev, result: DemoDeliveryVerifier.verification(for: dev), isRunning: false, error: nil,
                 isCheckable: true),
-            AICheckColumn(stage: test, result: nil, isRunning: false, error: nil, isCheckable: true),
+            AICheckColumn(stage: test, result: nil, isRunning: true, error: nil, isCheckable: true),
         ],
         selectedStageID: dev.id, blockedTools: ["datadog · analyze_datadog_logs"],
         actions: AICheckCardActions(
