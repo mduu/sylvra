@@ -145,7 +145,8 @@ private struct AICheckRowView: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            Color.black.opacity(isSelected ? 0.32 : 0.2), in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            isSelected ? SylvraColor.surfaceSelected : SylvraColor.surfaceElevated.opacity(0.7),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
         .overlay {
             if isSelected {
