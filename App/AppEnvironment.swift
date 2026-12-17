@@ -43,6 +43,7 @@ import SylvraCore
 /// - `--expand-reading-order`: the AI summary's reading order starts expanded
 /// - `--select-finding=n`: show finding n (1-based) of the stored AI review in the diff
 /// - `--update=available|downloading|…` (demo): show that step of the update card (see `DemoUpdates`)
+/// - `--check-delivery` (demo): check the selected merged PR's dev stage with AI and show the result
 @MainActor
 final class AppEnvironment {
     let isDemo: Bool
@@ -376,4 +377,9 @@ extension AppEnvironment {
     fileprivate static func reviewChanges(_ loader: any DiffLoading) -> AIReviewModel.ChangesProvider {
         { id, base, head in ReviewableFiles.make(from: try await loader.loadDiff(for: id, from: base, to: head)) }
     }
+}
+
+extension AppEnvironment {
+    /// Screenshots: check the dev stage of the selected merged PR with AI (`--check-delivery`).
+    var checksDelivery: Bool { isDemo && CommandLine.arguments.contains("--check-delivery") }
 }

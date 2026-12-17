@@ -1,6 +1,6 @@
 # Sylvra — Delivery: from merge to production
 
-Status: **concept** (nothing built yet). Extends the product from "review a pull request" to "bring a change from pull request to live production". See `projectidea.md` §1 and §5.12.
+Status: **built** (steps 1–3, 5 and 6 of §4; a separately editable check plan, §4 step 4, is still to come). Extends the product from "review a pull request" to "bring a change from pull request to live production". See `projectidea.md` §1 and §5.12.
 
 ## 1. Intent
 

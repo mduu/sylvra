@@ -54,6 +54,7 @@ Sylvra uses the same data as the GitHub web UI: reviews, comments, threads, view
 | **Diff** | Browser page; context expandable | Native diff with a ribbon between old and new, keyboard navigation, overview ruler, go to declaration and find usages across the repository at the head commit |
 | **AI review** | Copilot posts its review as PR comments | Runs locally through your Claude Code, several models in parallel; findings stay private until you turn one into a comment; adds risk, mergeability, signs of unreviewed code, a check of the description against the diff, and change diagrams |
 | **Comments** | Plain editor | Tone check, rephrasing, shortening and EN/DE translation of drafts |
+| **After the merge** | Actions pages per run; errors in production are looked up in the monitoring tool | The PR shows its delivery stage by stage, notifies when a stage is through or failed, and an AI check reads your logs and monitoring to see whether each deployed stage is healthy |
 | **Local code** | — | Opens the PR in your IDE, a terminal or your own tools, from a separate worktree; your working copy is not touched |
 | **Before a PR exists** | — | `sylvra review` and the `sylvra-review` skill review a local branch |
 | **Fixing findings** | — | The `sylvra-fix` skill loops in Claude Code: review, fix, run the repository's checks, review again, until the change meets your bar (at most 3 rounds by default); nothing is committed or posted |
@@ -151,6 +152,23 @@ The AI review runs through your locally installed Claude Code. The agents are re
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-tone-check-dark.png"><img src="docs/screenshots/closeup-tone-check.png" alt="Tone check while writing a comment, with a factual rephrase" width="70%"></picture><br><br>
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-conversation-dark.png"><img src="docs/screenshots/closeup-conversation.png" alt="The pull request conversation with reactions and an approval" width="45%"></picture>
+</p>
+
+### Merge and delivery
+- **Merge** from the PR header: merge, squash or rebase (as the repository allows, the last method preselected), with commit title and message to edit; *Auto-Merge…* while reviews or checks are missing; *Bypass Rules…* for admins and bypass actors; *Ready for Review…* for drafts. Always a click and a confirmation; the sheet lists what blocks a merge.
+- **Delivery view**: a merged PR shows its delivery in the main area instead of the diff (*Diff · Delivery* in the toolbar switches back). Sylvra finds the workflow runs and deployments of the merge commit and draws them like GitHub: stages as bands, jobs as boxes connected by what they wait for, the running step, a log excerpt around the first error. *Approve Deployment…* for an environment waiting for you.
+- **Follow** (the bell): Sylvra polls the delivery while it runs and posts a notification when a stage is through, fails or waits for approval. Merging through Sylvra follows the delivery by itself. In the inbox, merged PRs show their stages as dots and the outcome (*Live*, *Live · checked healthy*, *dev failed*).
+- **AI check** per deployed stage or failed stage, on a click or, for followed deliveries, automatically (off by default). Claude Code checks with your locally installed and authenticated tools, read-only (e.g. a Datadog MCP server, `gh`):
+  - did the deployment start and finish;
+  - are there new or rising errors since the deployment;
+  - **does the change have the effect it was made for**: the agent derives the intent from the PR ("fixes VAT rounding") and looks for its trace in logs or metrics, e.g. an error that should disappear, a new endpoint being called, a rate or a monitor, before and after the deployment.
+
+  Each check shows its query, the figures before and after, and the log lines it relied on; what has no trace in logs or metrics is listed as *not checked*. Monitoring notes per repository (or the repository's `AGENTS.md`) tell the agent where to look.
+- **Fix with Claude Code**: on a problem, *Open Claude Session* starts an interactive session with the stage's context in the terminal; you drive it. *Ask AI about this* on any stage or result.
+- **Notifications for your own PRs**: reviews, comments by others and finished checks.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-delivery-dark.png"><img src="docs/screenshots/closeup-delivery.png" alt="The delivery of a merged pull request: the last stages of the workflow, prod waiting for approval, and the AI check of dev with the effect of the change before and after the deployment" width="90%"></picture>
 </p>
 
 ### Local code and tools

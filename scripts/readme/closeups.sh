@@ -34,3 +34,4 @@ closeup tone-check v app-21-tone-check:640,576,442,230
 closeup conversation v app-35-conversation:218,188,332,482
 closeup files v app-45-files:221,444,326,385
 closeup compact v app-34-compact:0,0,1400,879
+closeup delivery v app-50-delivery:344,55,1046,812

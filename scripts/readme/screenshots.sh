@@ -50,4 +50,5 @@ want 44 && shot app-44-hint-answers 25 $PR "--hint=Could this be done with fewer
   --ai-tab=findings $W
 want 45 && shot app-45-files 8 $PR --tab=files $W
 want 34 && shot app-34-compact 8 $PR --window-layout=compact
+want 50 && shot app-50-delivery 20 --select=acme/billing#812 --check-delivery --no-inspector --window-layout=focus
 echo DONE

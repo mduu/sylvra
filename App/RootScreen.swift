@@ -120,6 +120,17 @@ struct RootScreen: View {
                 environment.aiReview.tab = .chat
                 await environment.chat.send(question, for: id)
             }
+            .task(id: selection?.id) {
+                // Screenshots: the delivery's AI check, once the delivery has loaded.
+                guard role == .main, environment.checksDelivery, let id = selection?.id else { return }
+                let delivery = environment.delivery
+                for _ in 0..<100 where delivery.delivery(for: id) == nil {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                guard let stage = delivery.delivery(for: id)?.stages.first(where: { $0.name == "dev" }) else { return }
+                await delivery.verify(stage.id, of: id)
+                delivery.selectAICheck(stage.id, item: .check("Effect of the change"), of: id)
+            }
             .task {
                 // One follower for the app: the review window shows the same deliveries.
                 if role == .main { await environment.delivery.keepFollowing() }
