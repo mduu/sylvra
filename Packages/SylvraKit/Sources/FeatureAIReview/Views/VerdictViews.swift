@@ -335,8 +335,8 @@ private struct SlopPlaceLink: View {
     .frame(width: 380)
 }
 
-/// How well the pull request's description matches the change, one quiet line below the badges (pure): shown
-/// when it doesn't match, and when the card is expanded.
+/// How well the pull request's description matches the change (pure): green when it matches, orange when not,
+/// with the reviewers' reason.
 struct DescriptionFitLine: View {
     let assessment: DescriptionAssessment
     var isExpanded = false
@@ -352,9 +352,8 @@ struct DescriptionFitLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Image(systemName: assessment.fit == .matches ? "doc.text" : "doc.text.magnifyingglass")
-                .foregroundStyle(
-                    assessment.fit == .matches ? AnyShapeStyle(.secondary) : AnyShapeStyle(SylvraColor.statusWarning))
+            Image(systemName: assessment.fit == .matches ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(assessment.fit == .matches ? SylvraColor.diffAdded : SylvraColor.statusWarning)
             Text("\(Text(title).fontWeight(.semibold))\(assessment.reason.isEmpty ? "" : " — " + assessment.reason)")
                 .lineLimit(isExpanded ? nil : 2)
                 .fixedSize(horizontal: false, vertical: isExpanded)

@@ -58,7 +58,7 @@ struct RatingPostView: View {
             .aiFont(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            if let readiness { readinessLine(readiness) }
+            if let readiness { ReadinessLine(readiness: readiness) }
             if isOwnPullRequest, !postsAutomatically {
                 Toggle("Always post on my own pull requests", isOn: $always)
                     .toggleStyle(.checkbox)
@@ -79,10 +79,15 @@ struct RatingPostView: View {
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(AIAccent.border, lineWidth: 1))
     }
 
-    /// Meets the bar, or what keeps it below: then working on is likely better than posting.
-    private func readinessLine(_ readiness: PostReadiness) -> some View {
+}
+
+/// Meets the bar, or what keeps it below (pure): then working on is likely better than posting.
+struct ReadinessLine: View {
+    let readiness: PostReadiness
+
+    var body: some View {
         Label {
-            Text(Self.readinessText(readiness)).fixedSize(horizontal: false, vertical: true)
+            Text(RatingPostView.readinessText(readiness)).fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: readiness.isReady ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(readiness.isReady ? SylvraColor.diffAdded : SylvraColor.statusWarning)

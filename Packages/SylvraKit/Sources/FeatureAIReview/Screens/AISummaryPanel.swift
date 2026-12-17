@@ -35,6 +35,7 @@ public struct AISummaryPanel: View {
                 readingOrder: result.readingOrder, isExpanded: $isExpanded, showsReadingOrder: $showsReadingOrder,
                 openFile: openFile, openLine: openLine, pullRequest: AIReviewClipboard.pullRequestLine(id),
                 copyFindings: copyFindings(for: result, id: id), core: result.focus?.summary,
+                readiness: model.readiness(for: id),
                 visuals: AnyView(
                     ChangeVisualsPanel(model: model, pullRequestID: id) { path, line in openLine(path, line) }),
                 footer: footer)
@@ -71,8 +72,10 @@ struct AISummaryCardView: View {
     var pullRequest: String?
     /// Copies the findings to send back to the author; `nil` hides it.
     var copyFindings: (() -> String)?
-    /// What the change is at its core, in a sentence (the AI review's focus).
+    /// What the change is at its core, in a sentence (the AI review's focus): the card's lead.
     var core: String?
+    /// Whether the change meets the user's (or team's) bar, and what keeps it below.
+    var readiness: PostReadiness?
     /// The change's pictures in small (always visible).
     var visuals: AnyView?
     /// A line below the summary (always visible).
@@ -145,15 +148,6 @@ struct AISummaryCardView: View {
     }
 
     @ViewBuilder private var trailingButtons: some View {
-        // A matching description needs no line: its symbol and the reason in the tooltip.
-        if let pullRequestDescription, pullRequestDescription.fit == .matches, !isExpanded {
-            Image(systemName: "doc.text")
-                .aiFont(.caption)
-                .foregroundStyle(.secondary)
-                .help(
-                    [String(localized: "Description matches the change"), pullRequestDescription.reason]
-                        .filter { !$0.isEmpty }.joined(separator: " — "))
-        }
         if isCondensed {
             Button("Summary", systemImage: "chevron.down") { expandHeader?() }
                 .buttonStyle(.link)
@@ -169,9 +163,8 @@ struct AISummaryCardView: View {
 
     @ViewBuilder private var cardBody: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let pullRequestDescription, pullRequestDescription.fit != .matches || isExpanded {
-                DescriptionFitLine(assessment: pullRequestDescription, isExpanded: isExpanded)
-            }
+            // The description's check is in the overview, next to the description.
+            if let readiness { ReadinessLine(readiness: readiness) }
             // Expanded content scrolls inside the card (at most `maxExpandedHeight`): the card sits in the PR
             // column's pinned area, which must stay small and must not depend on the text's length.
             ScrollView {
@@ -201,19 +194,27 @@ struct AISummaryCardView: View {
     /// The summary, what the change is at its core, the reasons shown and the reading order.
     private var scrollingContent: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(summary)
-                .aiFont(.callout)
-                .lineLimit(isExpanded ? nil : 2)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            // The core leads: what the change is, in a sentence; the summary below adds why and what matters.
             if let core, !core.isEmpty {
-                Label(core, systemImage: "scope")
-                    .aiFont(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(isExpanded ? nil : 1)
+                Text(core)
+                    .aiFont(.callout)
+                    .lineLimit(isExpanded ? nil : 2)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                    .help(isExpanded ? String(localized: "What the change is about at its core") : core)
+                    .help(isExpanded ? "" : core)
+                Text(summary)
+                    .aiFont(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(isExpanded ? nil : 2)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(isExpanded ? "" : summary)
+            } else {
+                Text(summary)
+                    .aiFont(.callout)
+                    .lineLimit(isExpanded ? nil : 2)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if isExpanded {
                 details(Section.allCases)

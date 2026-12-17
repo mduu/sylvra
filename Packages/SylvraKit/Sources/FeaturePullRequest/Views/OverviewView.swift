@@ -6,6 +6,8 @@ import SylvraCore
 struct OverviewView: View {
     let detail: PullRequestDetail
     let open: (URL) -> Void
+    /// Above the description: how well it matches the change (the AI review's check, from another slice).
+    var descriptionCheck: AnyView?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -16,6 +18,7 @@ struct OverviewView: View {
                 InvolvementCardView(involvement: detail.involvement, newActivity: detail.newActivity, open: open)
             }
             section("Description") {
+                if let descriptionCheck { descriptionCheck }
                 if detail.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("No description provided.").foregroundStyle(.secondary)
                 } else {

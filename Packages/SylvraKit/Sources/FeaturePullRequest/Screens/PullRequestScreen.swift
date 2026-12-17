@@ -8,6 +8,7 @@ import SylvraCore
 /// summary), `files` (file navigator) and `conversation` (the comments on the pull request itself, with
 /// writing). Selecting a commit reviews it on its own (`selectCommit`, `nil` = all
 /// changes). `openPullRequest` opens another layer of the pull request's stack (`nil` hides the stack bar).
+/// `descriptionCheck` sits above the description in the overview (e.g. the AI review's check of it).
 /// `shareSummary` gives one or two sentences about the pull request for *Copy Link with Description* (e.g. the
 /// AI summary; `nil`: taken from its description).
 /// The details reload every minute and with the header's refresh button; `refreshOthers` reloads what the app
@@ -24,6 +25,7 @@ public struct PullRequestScreen<Files: View, Summary: View, Conversation: View>:
     private let openPullRequest: ((PullRequestSummary) -> Void)?
     private let refreshOthers: (() async -> Void)?
     private let shareSummary: (() -> String?)?
+    private let descriptionCheck: AnyView?
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The tab content is scrolled down: the header shows only a line (`HeaderCondensing`).
@@ -38,6 +40,7 @@ public struct PullRequestScreen<Files: View, Summary: View, Conversation: View>:
         openPullRequest: ((PullRequestSummary) -> Void)? = nil,
         refreshOthers: (() async -> Void)? = nil,
         shareSummary: (() -> String?)? = nil,
+        descriptionCheck: AnyView? = nil,
         @ViewBuilder summary: () -> Summary,
         @ViewBuilder files: () -> Files,
         @ViewBuilder conversation: () -> Conversation
@@ -52,6 +55,7 @@ public struct PullRequestScreen<Files: View, Summary: View, Conversation: View>:
         self.openPullRequest = openPullRequest
         self.refreshOthers = refreshOthers
         self.shareSummary = shareSummary
+        self.descriptionCheck = descriptionCheck
         self.files = files()
     }
 
@@ -145,7 +149,7 @@ public struct PullRequestScreen<Files: View, Summary: View, Conversation: View>:
     @ViewBuilder private func tabContent(_ detail: PullRequestDetail) -> some View {
         switch model.tab {
         case .overview:
-            OverviewView(detail: detail, open: open)
+            OverviewView(detail: detail, open: open, descriptionCheck: descriptionCheck)
         case .files:
             files
         case .commits:

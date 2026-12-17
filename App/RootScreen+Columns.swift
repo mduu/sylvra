@@ -146,6 +146,7 @@ extension RootScreen {
                 _ = await (conversation, threads, commits, inbox)
             },
             shareSummary: { selection.flatMap { environment.aiReview.results[$0.id]?.summary } },
+            descriptionCheck: AnyView(DescriptionCheckPanel(model: environment.aiReview, pullRequestID: selection?.id)),
             summary: {
                 AISummaryPanel(
                     model: environment.aiReview, pullRequestID: selection?.id, footer: followUpsSummaryLine,
