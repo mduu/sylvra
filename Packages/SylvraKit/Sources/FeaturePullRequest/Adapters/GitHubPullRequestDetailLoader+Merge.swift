@@ -39,6 +39,7 @@ extension DetailNode {
             viewerCanEnableAutoMerge: viewerCanEnableAutoMerge ?? false,
             viewerCanBypassRules: viewerCanMergeAsAdmin ?? false,
             autoMerge: autoMergeRequest?.mergeMethod.flatMap(MergeMethod.init(rawValue:)))
+        options.viewerCanMarkReady = viewerCanUpdate ?? false
         options.messageSettings = MergeMessageSettings(
             mergeTitle: repository.mergeCommitTitle, mergeMessage: repository.mergeCommitMessage,
             squashTitle: repository.squashMergeCommitTitle, squashMessage: repository.squashMergeCommitMessage)
@@ -81,6 +82,16 @@ extension GitHubPullRequestDetailLoader: PullRequestMerging {
             variables: ["id": .string(options.pullRequestNodeID), "method": .string(method.rawValue)]
                 .merging(message.variables) { $1 },
             as: MutationAnswer.self)
+    }
+
+    public func markReadyForReview(_ options: MergeOptions) async throws {
+        _ = try await client.graphQL(
+            """
+            mutation($id: ID!) {
+              markPullRequestReadyForReview(input: {pullRequestId: $id}) { clientMutationId }
+            }
+            """,
+            variables: ["id": .string(options.pullRequestNodeID)], as: MutationAnswer.self)
     }
 
     public func disableAutoMerge(_ options: MergeOptions) async throws {

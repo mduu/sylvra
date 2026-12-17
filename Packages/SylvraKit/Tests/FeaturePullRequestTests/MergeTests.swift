@@ -27,18 +27,20 @@ private final class RecordingMerger: PullRequestMerging, @unchecked Sendable {
         messages.append(message)
     }
     func disableAutoMerge(_ options: MergeOptions) async throws { try record("auto off") }
+    func markReadyForReview(_ options: MergeOptions) async throws { try record("ready") }
 }
 
 /// The demo pull request with a merge state and merge options.
 private struct MergeableLoader: PullRequestDetailLoading {
     var state = "CLEAN"
+    var isDraft = false
     var options = MergeOptions(pullRequestNodeID: "PR_1", methods: [.merge, .squash], viewerCanMerge: true)
 
     func loadDetail(for id: PullRequestID) async throws -> PullRequestDetail {
         var detail = DemoPullRequestDetailLoader.detail(for: id)
         detail.mergeStatus = .derive(
             state: .open, mergeStateStatus: state, reviewDecision: state == "CLEAN" ? .approved : .reviewRequired,
-            checks: [], isDraft: false)
+            checks: [], isDraft: isDraft)
         detail.mergeOptions = options
         return detail
     }
@@ -61,6 +63,11 @@ struct MergeOptionsTests {
         #expect(options().action(for: MergeStatus(kind: .merged)) == nil)
         // No write access: no button.
         #expect(options(canMerge: false).action(for: MergeStatus(kind: .ready)) == nil)
+        // A draft: only marking it ready, for whoever may change the pull request.
+        var draft = options(canMerge: false)
+        #expect(draft.action(for: MergeStatus(kind: .draft)) == nil)
+        draft.viewerCanMarkReady = true
+        #expect(draft.action(for: MergeStatus(kind: .draft)) == .markReadyForReview)
     }
 
     @Test func readsTheRepositorysMethodsWithTheViewersDefaultFirst() throws {
@@ -126,6 +133,22 @@ struct MergeModelTests {
         await model.confirmMerge()
         #expect(model.isMergeSheetPresented)
         #expect(model.mergeError?.contains("Head branch was modified") == true)
+    }
+
+    /// The author marks their draft ready, also without write access to the repository.
+    @Test func aDraftCanBeMarkedReadyForReview() async {
+        let merger = RecordingMerger()
+        var loader = MergeableLoader(state: "DRAFT", isDraft: true)
+        loader.options.viewerCanMerge = false
+        loader.options.viewerCanMarkReady = true
+        let model = PullRequestScreenModel(loader: loader, merger: merger)
+        await model.load(id)
+        #expect(model.mergeAction == .markReadyForReview)
+        #expect(!model.canBypassRules)
+        model.startMerge()
+        await model.confirmMerge()
+        #expect(merger.calls == ["ready"])
+        #expect(!model.isMergeSheetPresented)
     }
 
     @Test func blockedPullRequestsOfferAutoMerge() async {

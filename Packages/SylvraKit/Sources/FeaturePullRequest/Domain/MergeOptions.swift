@@ -38,6 +38,8 @@ public struct MergeOptions: Sendable, Equatable {
     public var viewerCanEnableAutoMerge: Bool
     /// The viewer may merge although the branch rules are not met (GitHub: "bypass rules", merge as admin).
     public var viewerCanBypassRules: Bool
+    /// The viewer may change the pull request (its author or with write access): a draft can be marked ready.
+    public var viewerCanMarkReady = false
     /// Auto-merge is on, with this method.
     public var autoMerge: MergeMethod?
     /// How GitHub writes the commit message by default.
@@ -65,6 +67,8 @@ public struct MergeOptions: Sendable, Equatable {
         case disableAutoMerge
         /// Merge now although required reviews or checks are missing (hotfixes, trivial changes).
         case bypassRules
+        /// A draft: mark it ready, GitHub then asks the reviewers for their review.
+        case markReadyForReview
     }
 
     /// Whether merging past the branch rules is offered next to the regular action: only when the rules block
@@ -79,6 +83,8 @@ public struct MergeOptions: Sendable, Equatable {
 
     /// The action for the pull request's state; `nil`: no button (merged, closed, no rights, nothing possible).
     public func action(for status: MergeStatus) -> Action? {
+        // The author may mark their draft ready without write access.
+        if status.kind == .draft { return viewerCanMarkReady ? .markReadyForReview : nil }
         guard viewerCanMerge, !methods.isEmpty else { return nil }
         if autoMerge != nil { return .disableAutoMerge }
         switch status.kind {

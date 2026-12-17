@@ -44,12 +44,15 @@ extension PullRequestScreenModel {
                 try await merger.merge(options, method: method, message: message, expectedHeadSHA: detail.headSHA)
             case .enableAutoMerge: try await merger.enableAutoMerge(options, method: method, message: message)
             case .disableAutoMerge: try await merger.disableAutoMerge(options)
+            case .markReadyForReview: try await merger.markReadyForReview(options)
             }
         } catch {
             mergeError = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
             return
         }
-        if action != .disableAutoMerge { defaults?.set(method.rawValue, forKey: Self.methodKey(detail.summary.id)) }
+        if action != .disableAutoMerge, action != .markReadyForReview {
+            defaults?.set(method.rawValue, forKey: Self.methodKey(detail.summary.id))
+        }
         isMergeSheetPresented = false
         await refresh()
         if action == .merge || action == .bypassRules { onMerged?(detail.summary.id) }

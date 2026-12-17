@@ -118,6 +118,10 @@ struct PullRequestHeaderView: View {
                 .help("Let GitHub merge once reviews and checks are through")
         case .bypassRules:
             EmptyView()
+        case .markReadyForReview:
+            Button(action: merge) { Label("Ready for Review…", systemImage: "eye") }
+                .controlSize(.small)
+                .help("Take this pull request out of draft: GitHub asks the reviewers for their review")
         case .disableAutoMerge:
             Button(action: merge) { Label("Auto-merge is on", systemImage: "checkmark.circle") }
                 .controlSize(.small)

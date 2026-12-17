@@ -15,7 +15,7 @@ extension PullRequestDetailLoading {
     public func loadStack(for detail: PullRequestDetail) async throws -> StackStatus? { nil }
 }
 
-/// Merges a pull request on GitHub — only ever on the user's click.
+/// Merges a pull request on GitHub, or marks a draft ready for review — only ever on the user's click.
 public protocol PullRequestMerging: Sendable {
     /// Merges now. `expectedHeadSHA`: the head the user saw; GitHub refuses when it moved.
     func merge(
@@ -24,4 +24,6 @@ public protocol PullRequestMerging: Sendable {
     /// Lets GitHub merge once reviews and checks are through.
     func enableAutoMerge(_ options: MergeOptions, method: MergeMethod, message: MergeMessageChoice) async throws
     func disableAutoMerge(_ options: MergeOptions) async throws
+    /// Takes the pull request out of draft; GitHub then asks the requested reviewers.
+    func markReadyForReview(_ options: MergeOptions) async throws
 }

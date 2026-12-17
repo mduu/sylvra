@@ -37,7 +37,7 @@ public struct GitHubPullRequestDetailLoader: PullRequestDetailLoading {
           repository(owner: $owner, name: $name) {
             pullRequest(number: $number) {
               id number title url isDraft createdAt updatedAt additions deletions changedFiles
-              viewerCanEnableAutoMerge viewerCanMergeAsAdmin autoMergeRequest { mergeMethod }
+              viewerCanEnableAutoMerge viewerCanMergeAsAdmin viewerCanUpdate autoMergeRequest { mergeMethod }
               headRefName baseRefName headRefOid baseRefOid reviewDecision mergeable mergeStateStatus state
               body
               repository { name owner { login } viewerPermission viewerDefaultMergeMethod mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed mergeCommitTitle mergeCommitMessage squashMergeCommitTitle squashMergeCommitMessage }
@@ -83,7 +83,7 @@ struct DetailResponse: Decodable, Sendable {
 
 struct DetailNode: Decodable, Sendable {
     let id: String?
-    let viewerCanEnableAutoMerge, viewerCanMergeAsAdmin: Bool?
+    let viewerCanEnableAutoMerge, viewerCanMergeAsAdmin, viewerCanUpdate: Bool?
     let autoMergeRequest: AutoMergeNode?
     let number: Int
     let title: String

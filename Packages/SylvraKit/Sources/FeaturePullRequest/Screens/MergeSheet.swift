@@ -43,6 +43,9 @@ struct MergeSheetView: View {
             if action == .disableAutoMerge {
                 Text("GitHub no longer merges this pull request on its own once reviews and checks are through.")
                     .fixedSize(horizontal: false, vertical: true)
+            } else if action == .markReadyForReview {
+                Text("The pull request leaves draft: GitHub asks the requested reviewers and code owners to review it.")
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 methodPicker
                 if method != .rebase { commitMessage }
@@ -135,6 +138,7 @@ struct MergeSheetView: View {
         case .merge: String(localized: "Merge pull request?")
         case .enableAutoMerge: String(localized: "Enable auto-merge?")
         case .disableAutoMerge: String(localized: "Disable auto-merge?")
+        case .markReadyForReview: String(localized: "Mark as ready for review?")
         case .bypassRules: String(localized: "Merge and bypass the branch rules?")
         }
     }
@@ -144,6 +148,7 @@ struct MergeSheetView: View {
         case .merge: String(localized: "Merge")
         case .enableAutoMerge: String(localized: "Enable Auto-Merge")
         case .disableAutoMerge: String(localized: "Disable Auto-Merge")
+        case .markReadyForReview: String(localized: "Ready for Review")
         case .bypassRules: String(localized: "Bypass Rules and Merge")
         }
     }
