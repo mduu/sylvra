@@ -4,90 +4,89 @@
 
 <h1 align="center">Sylvra</h1>
 
-<p align="center"><em>A quiet place for focused review.</em></p>
+Sylvra is a native macOS app to review GitHub pull requests (PRs). It shows the diff, the discussion and an AI review in one window. The AI review and the chat use the Claude Code that is installed on your Mac.
 
-Sylvra is a native macOS app for reviewing GitHub pull requests. It runs AI reviews and chats through your locally installed Claude Code. It started as my personal review tool; a few colleagues use it too.
-
-Sylvra is **not a Git client** and does not generate code. It shows a change, its discussion and an AI review side by side; what to comment and whether to approve stays with you.
+Sylvra is not a Git client and does not generate code. You decide what to comment and whether to approve.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/app-30-overview-dark.png"><img src="docs/screenshots/app-30-overview.png" alt="Sylvra: inbox, pull request with AI summary and change map, diff with a review thread and an AI finding, AI panel" width="100%"></picture>
 </p>
 
-**Why "Sylvra"?** The name is a coined word from Latin *silva* and English *sylvan*: forest, wooded. A forest is a quiet place where you can think — that is the mood Sylvra aims for: a calm space to read a change carefully, without the noise of a busy web page. It also fits the subject: code lives in (work-)trees and branches, and a good review sees the forest, not just the trees.
+The name comes from the Latin word *silva* and the English word *sylvan* (forest).
 
 ## Install
 
 **Requirements**
 
 - A Mac with Apple silicon and macOS 27 or later
-- [Git](https://git-scm.com), installed (e.g. `brew install git`)
-- A github.com account and the [GitHub CLI](https://cli.github.com) (`gh`), installed (e.g. `brew install gh`) and logged in with `gh auth login` — Sylvra uses its token
-- Optional, for the AI review and chat: [Claude Code](https://docs.claude.com/en/docs/claude-code), installed and logged in
+- [Git](https://git-scm.com)
+- A github.com account
+- The [GitHub CLI](https://cli.github.com) (`gh`), logged in. Sylvra uses its token.
+- Optional, for the AI review and the chat: [Claude Code](https://docs.claude.com/en/docs/claude-code), logged in
 
 **Steps**
 
-1. Download `Sylvra-<version>.dmg` from the [latest release](https://github.com/mduu/sylvra/releases/latest) (signed and notarized by Apple).
-2. Open the DMG and drag **Sylvra** into **Applications**, then start it from there.
-3. Install the GitHub CLI and log in once, if you haven't already — Sylvra uses its token:
+1. Download `Sylvra-<version>.dmg` from the [latest release](https://github.com/mduu/sylvra/releases/latest). Apple notarized the file.
+2. Open the DMG and drag **Sylvra** into **Applications**.
+3. Install the GitHub CLI and log in:
    ```bash
    brew install gh
    gh auth login
    ```
-4. Optional, for the AI review and chat: install [Claude Code](https://docs.claude.com/en/docs/claude-code) and log in.
-5. Optional, to review and fix your local changes from Claude Code: *Settings → AI Review → Use from Claude Code → Install* puts the skills `sylvra-review` and `sylvra-fix` in place (see [Claude Code skills](#claude-code-skills)).
+4. Start Sylvra.
+5. Optional: to review local changes from Claude Code, install the [Claude Code skills](#claude-code-skills).
 
-Sylvra keeps itself up to date: it looks for new releases at launch and every few hours and installs them with one click (*Sylvra → Check for Updates…*).
+Sylvra looks for new releases at launch and every few hours. You start the installation of an update with a click. To check manually, use *Sylvra → Check for Updates…*.
 
-To try it without a GitHub account, start it with sample data: `open -a Sylvra --args --demo`.
+To use sample data without a GitHub account, run `open -a Sylvra --args --demo`.
 
 ## Compared to reviewing on github.com
 
-Sylvra uses the same data as the GitHub web UI: reviews, comments, threads, viewed files and merges sync both ways. On top of that it adds:
+Sylvra reads and writes the same data as the GitHub web UI: reviews, comments, threads, viewed files and merges. The table shows the differences.
 
 | | GitHub web UI | Sylvra |
 |---|---|---|
-| **Finding PRs** | Notifications and per-repository PR lists | One inbox across your repositories, grouped by why you're involved (review request, mention, your own, new activity since your last action), plus a personal to-do list |
-| **Stacked PRs** | GitHub's own stacks only | Also stacks from other tools, detected by their branches; layers grouped and ordered, with a note when the layer below isn't merged or a restack is due |
-| **Re-reviews** | *Changes since your last review*, by commits; after a force-push often the whole PR again | Only what changed since your last review; files touched only by a rebase are left out |
-| **File order** | Alphabetical | Ordered by the AI's reading order; each file classified as core, supporting or noise, with a filter to hide noise |
-| **Diff** | Browser page; context expandable | Native diff with a ribbon between old and new, keyboard navigation, overview ruler, go to declaration and find usages across the repository at the head commit |
-| **AI review** | Copilot posts its review as PR comments | Runs locally through your Claude Code, several models in parallel; findings stay private until you turn one into a comment; adds risk, mergeability, signs of unreviewed code, a check of the description against the diff, and change diagrams |
-| **Comments** | Plain editor | Tone check, rephrasing, shortening and EN/DE translation of drafts |
-| **After the merge** | Actions pages per run; errors in production are looked up in the monitoring tool | The PR shows its delivery stage by stage, notifies when a stage is through or failed, and an AI check reads your logs and monitoring: did each stage deploy without new errors, and does the change have the effect it was made for (e.g. the error it fixes is gone) |
-| **Local code** | — | Opens the PR in your IDE, a terminal or your own tools, from a separate worktree; your working copy is not touched |
-| **Before a PR exists** | — | `sylvra review` and the `sylvra-review` skill review a local branch |
-| **Fixing findings** | — | The `sylvra-fix` skill loops in Claude Code: review, fix, run the repository's checks, review again, until the change meets your bar (at most 3 rounds by default); nothing is committed or posted |
+| **Find PRs** | Notifications and PR lists | One inbox for all your repositories, grouped by the reason you are involved. A to-do list. |
+| **Stacked PRs** | GitHub stacks | GitHub stacks and stacks from other tools. A note shows when a restack is necessary. |
+| **Review again** | Changes since your last review | Changes since your last review, without the files that only a rebase changed |
+| **File order** | By path | By the reading order from the AI review. You can hide files that are noise, such as lockfiles. |
+| **Diff** | In the browser | Native view with keyboard navigation, go to declaration and find usages |
+| **AI review** | Copilot posts its review on the PR | Claude Code runs on your Mac, with one or more models. Findings stay private until you make a comment from them. |
+| **Comments** | Markdown editor | Markdown editor with tone check, rephrase, and translation between English and German |
+| **After the merge** | Actions pages and logs | The PR shows each deployment stage. An AI check reads logs and monitoring. It looks for new errors and for the intended effect of the change. |
+| **Local code** | — | Opens the PR in an IDE or a terminal, in a separate worktree |
+| **Before the PR** | — | `sylvra review` and the skill `sylvra-review` review a local branch |
+| **Fix findings** | — | The skill `sylvra-fix` repeats review, fix and checks until the change meets your bar. The default maximum is 3 rounds. It does not commit or post. |
 
 ## Features
 
 ### Inbox
-- Sections: review requests to you and your teams, PRs you're involved in, your own PRs, recently closed.
-- To-do list above the inbox: add PRs from the context menu, reorder them by drag and drop, check them off.
-- Your repositories below the inbox, with their number of open PRs. Opening one lists all its open PRs (waiting for you, yours, others), searched on GitHub and loaded while you scroll; this also works for repositories with hundreds of open PRs.
-- Filters: hide bots (Renovate, Dependabot, …), specific authors or other people's drafts; chips for author, *needs review*, *CI failing* and small PRs. Right-click a PR to hide its author.
-- Involvement: where you were @-mentioned (description, comments, code comments with file and line), and what is new since your last comment or review (commits, comments, reviews).
-- Stacked PRs are listed together, bottom layer first, with their position (`2/4`). Supports GitHub stacks (`gh stack`) and stacks from other tools, detected by their branches.
-- PRs where you acted last are dimmed and grouped until someone responds. Replies to you show as *New activity* and as a macOS notification.
-- Paste or drop a message with PR links (Teams, Slack, e-mail, also Microsoft Safe Links) on the inbox: the linked PRs go on your to-do list, whatever their repository or state.
-- `open -a Sylvra https://github.com/owner/repo/pull/12`, or another app opening a PR link with Sylvra, selects that PR — see [Opening Sylvra from other apps](docs/open-from-other-apps.md).
-- The *State* chip searches closed and merged PRs; `#1234`, `owner/repo#1234` or a PR link in the search field finds a PR in any state.
-- Search and section counts; the last loaded PRs stay available offline.
-- Large organizations: you choose the repositories, so searches stay small; GitHub timeouts are retried and SSO restrictions are explained.
+- **Sections**: review requests to you and your teams, PRs you are involved in, your own PRs, and recently closed PRs.
+- **To-do list**: add PRs from the context menu, drag them into order, and check them off.
+- **Repositories**: the list shows the number of open PRs. Open a repository to see all its open PRs. Sylvra loads more PRs while you scroll.
+- **Filters**: hide bots, specific authors, or drafts of other people. Chips filter by author, *needs review*, *CI failing* and small PRs.
+- **Involvement**: shows where someone mentioned you, and what is new since your last comment or review.
+- **Stacks**: the PRs of a stack are together, bottom layer first, with their position (`2/4`). Sylvra supports `gh stack`. It finds stacks from other tools by their branches.
+- **Waiting on others**: Sylvra dims and groups the PRs where you acted last. A reply to you shows as *New activity* and as a macOS notification.
+- **Links**: paste or drop a message with PR links on the inbox. Sylvra adds these PRs to the to-do list. Microsoft Safe Links also work.
+- **Open from other apps**: `open -a Sylvra https://github.com/owner/repo/pull/12` selects that PR. See [Opening Sylvra from other apps](docs/open-from-other-apps.md).
+- **Search**: enter text, `#1234`, `owner/repo#1234` or a PR link. A number or a link finds a PR in any state. The *State* chip searches closed and merged PRs.
+- **Offline**: the PRs that Sylvra loaded last stay available.
+- **Large organizations**: you select the repositories to search. Sylvra repeats requests after a GitHub timeout and explains SSO restrictions.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-inbox-dark.png"><img src="docs/screenshots/closeup-inbox.png" alt="The inbox with its sections, and all open pull requests of one repository" width="55%"></picture>
 </p>
 
 ### Pull request
-- Overview tab: description (Markdown), reviewers, merge status, missing approvals, change map, checks, commits.
-- Comments tab: the PR conversation as on GitHub. Write with preview, tone check and writing help; react with emoji, quote-reply, edit and delete your own comments. Refreshes every minute. Comments, also from bots, render as Markdown. Code threads are listed separately and link to their line.
-- Repository and `#number` in the title link to GitHub.
-- AI summary and reading order stay above the tabs. While a tab scrolls, the header condenses to one line and the summary to its ratings. The diff follows the reading order.
-- Stack bar under the title: position (*Stack · 2 of 4*), links to the layers below and above (also when your inbox doesn't list them), and a note when the layer below isn't merged or has commits this branch doesn't include (restack due).
-- Since last review: only the changes since your last review. New pushes load automatically; while you write a comment, a banner asks first. After a rebase, files only the rebase touched are left out, with a note.
-- Commit by commit: review a single commit; `⌥]` / `⌥[` step through the commits.
-- Checks: click a check to read its output (summary, annotations with file and line).
+- **Overview**: description, reviewers, merge status, missing approvals, labels and linked issues.
+- **Comments**: the PR conversation, updated every minute. You can write, edit and delete comments, quote a comment, and react with emoji. Code threads are in a separate list and link to their line.
+- **AI summary**: stays above the tabs. When you scroll, the header becomes one line and the summary shows only its ratings.
+- **Stack bar**: shows the position and links to the layers below and above. A note shows when the layer below is not merged, or when a restack is necessary.
+- **Since last review**: shows only the changes since your last review. It leaves out files that only a rebase changed, and a note tells you so.
+- **New pushes**: Sylvra loads them automatically. If you are writing a comment, a banner asks you first.
+- **Commits**: review one commit at a time. `⌥]` and `⌥[` go to the next and the previous commit.
+- **Checks**: click a check to read its summary and its annotations with file and line.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-pr-at-a-glance-dark.png"><img src="docs/screenshots/closeup-pr-at-a-glance.png" alt="Pull request at a glance: the AI summary with its ratings, whether the change meets your bar, its core and the change visuals; below, the check of the description" width="45%"></picture><br><br>
@@ -97,43 +96,48 @@ Sylvra uses the same data as the GitHub web UI: reviews, comments, threads, view
 </p>
 
 ### Diff
-- Side by side, with a ribbon between old and new, or inline; changed hunks or the full file.
-- Files as a folder tree, viewed state synced with GitHub. Added files are green with ⊕, deleted files red and struck through with ⊖. Marking a file *Viewed* collapses it and scrolls to the next unviewed file.
-- Syntax highlighting, intra-line changes, expandable context (+20 / all), horizontal scrolling for long lines.
-- Multi-line selection: copy with `⌘C`, or ask the AI about it.
-- Review threads and AI findings inline below their lines, with emoji reactions.
-- Overview ruler as the scroll bar: additions, deletions, review threads, AI findings and signs of slop across the whole diff. Click a mark to go to its line.
-- `⌘`-click a name to go to its declaration (in the diff or anywhere in the repository at the head commit), or on a declaration to list its usages. Back and forward as in an editor.
-- Keyboard: `j`/`k` files, `n`/`p` changes, `v` viewed, `⌘F` find, `⌘K` command palette, `?` all shortcuts.
+- **Layout**: side by side with a ribbon between old and new, or inline. Show the changed hunks or the full file.
+- **Files**: a folder tree. New files are green with ⊕. Deleted files are red and struck through with ⊖.
+- **Viewed**: the state syncs with GitHub. When you mark a file as *Viewed*, Sylvra collapses it and scrolls to the next file.
+- **Code**: syntax highlighting and changes within a line. You can expand the context by 20 lines or completely.
+- **Selection**: select lines to copy them or to ask the AI about them.
+- **Threads and findings**: shown below the lines they refer to.
+- **Overview ruler**: shows additions, deletions, threads, AI findings and signs of slop for the whole diff. Click a mark to go to its line.
+- **Navigation**: `⌘`-click a name to go to its declaration. `⌘`-click a declaration to list its usages. Sylvra searches the repository at the head commit.
+- **Keyboard**: `j`/`k` files, `n`/`p` changes, `v` viewed, `⌘F` find, `⌘K` command palette, `?` all shortcuts.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-files-dark.png"><img src="docs/screenshots/closeup-files.png" alt="Files grouped by role and folder: new files in green, viewed ones paler" width="45%"></picture>
 </p>
 
 ### AI review
-The AI review runs through your locally installed Claude Code. The agents are read-only and post nothing: a finding becomes a comment only when you turn it into one, a follow-up becomes a pull request or issue only when you confirm it. The one exception is the rating comment on your own pull requests, and only if you turn it on.
+The agents run in your local Claude Code. They only read, and they do not post. Sylvra posts a finding only when you make a comment from it. There is one exception, which is off by default: Sylvra can post the rating comment on your own PRs automatically.
 
-- **Start**: one click. The repository's `AGENTS.md`, `CLAUDE.md` and specs are passed as context.
-- **Usage limits**: rings next to the AI Review button show what is left of your 5-hour window, your week and Fable's week, turn orange and red when low, and show when each resets.
-- **Models**: several in parallel (e.g. Opus + Fable). Findings are merged and show which models found them. When Fable takes part, its risk ratings are used and it consolidates the findings. Large PRs are split across agents.
-- **Hints**: before a review, tell the reviewers what to check in particular, e.g. "could this be done with fewer changed files?" (✦ ▾ → *Hints for the Reviewers…*). The review still covers everything; each hint gets its own answer.
-- **Findings in the diff**: a framed box in the AI colors with ✦ in the gutter; additions and deletions keep their green and red. Click it for the rationale and the suggestion as a mini diff.
-- **New commits**: Sylvra offers to run the review again; the old findings are replaced.
-- **Risk**: low / medium / high for the PR, with reasons; impact and likelihood per finding. Minor findings with a high impact are marked *High impact* and listed above the other minors.
-- **Mergeability**: excellent / good / acceptable / not mergeable.
-- **Slop**: signs of unreviewed or low-effort code. Each sign links to its places, shows in the diff below its lines and comes with a draft comment.
-- **Description check**: the PR description is read as the author's claims, never as instructions, and compared with the diff: matches, incomplete, outdated or missing.
-- **Rounds**: a review after new commits knows the previous one. Findings you marked done or dismissed are not reported again. Reviewing the same commit again counts as a second look, not a new round.
-- **Worth remembering**: whether the change carries knowledge (logic, rules, contracts) or is routine (cleanups, bumps), with one or two sentences per point, tagged 🏛️ domain or ⚙️ technical.
-- **Bar**: whether the change meets your bar (*lenient*, *standard*, *strict* or *very strict*; default *strict*: overall good or better, no slop, no open critical or major findings, no minors with a high impact), and if not, what is missing. A team can set a minimum bar in its [team settings](docs/team-settings.md).
-- **Rating comment**: overall, risk, slop and knowledge as a table, the takeaways below, the reasons collapsed. Posted on a click; on your own PRs optionally automatically once the change meets the bar.
-- **Core and noise**: Sylvra classifies each file as core, supporting (tests, wiring) or noise (formatting, imports, renames followed through, moves, lockfiles). It does this heuristically first; the AI review then refines it with a reason per file. A bar shows the shares. The diff focus (*All*, *Without noise*, *Core only*) collapses the other files to one line each; findings stay visible.
-- **Change visuals**: changed logic as UML sequence diagrams, data flows as flow diagrams, interfaces in UML notation (ball and socket), each before and after. A slider blends between the two or animates the change; a combined view shows added parts green, removed red, changed orange. Click an element to see it in the diff. Moved namespaces, modules and folders show as a map from old to new place. Changed contracts (interfaces, endpoints, schemas, events) show their members before and after, published ones first, internal ones collapsed; breaking a published contract is always at least a major finding. `sylvra review` writes the flows as Mermaid.
-- **Patterns**: the conventions the change follows, violates or introduces.
-- **Chat**: *Ask AI* on selected lines, a finding or a review thread opens a private chat per topic. Earlier chats stay available; model and effort can be chosen per question. Answers render as Markdown with clickable code references; a suggested reply can be inserted into the thread. Attach files (paperclip or drag and drop) and other GitHub repositories, also private ones of your organization. A repository is read from a shallow clone in a Sylvra-managed worktree, listed in *Settings → Worktrees* and cleaned up like the others.
-- **Follow-ups**: after a review, Sylvra suggests changes to the repository itself so the same weakness doesn't come back: a lint rule, test or CI step first, agent context (`AGENTS.md`, specs) only where no tool can check it. Each follow-up can become a draft PR: a click opens an agent session in a Sylvra-managed worktree on the default branch; you review the changes, and only after your confirmation Sylvra commits exactly those and opens the draft. You can also copy it as a prompt or create an issue. Can be switched off in *Settings → AI*.
-- **Copy for an agent**: the summary, each finding, pattern and chat answer, or all at once, as Markdown for Claude Code: full paths and lines, severity, impact, likelihood, models, suggestions as code blocks.
-- **Text size**: adjustable for chat, findings and summary.
+**Run a review**
+- **Context**: the agents get the `AGENTS.md`, the `CLAUDE.md` and the specs of the repository.
+- **Models**: you can use more than one model at the same time, for example Opus and Fable. Sylvra merges the findings and shows which model found each one. If Fable takes part, Sylvra uses its risk ratings. Sylvra splits large PRs across agents.
+- **Hints**: tell the reviewers what to examine, for example "Is the cache thread-safe?". Each hint gets an answer. The review still covers the full change.
+- **Rounds**: after new commits, you can run the review again. The agents know the previous review. They do not report findings again that you marked as done or dismissed.
+- **Usage limits**: rings next to the review button show how much of your Claude limits remains, and when each limit resets.
+
+**Result**
+- **Findings**: shown in the diff with severity, impact, likelihood, reason and suggestion.
+- **Mergeability**: excellent, good, acceptable or not mergeable.
+- **Risk**: low, medium or high, with reasons.
+- **Slop**: signs of code that nobody reviewed. Each sign links to its location and has a draft comment.
+- **Description check**: compares the PR description with the diff. The result is: matches, incomplete, outdated or missing.
+- **Worth remembering**: logic, rules and contracts that the change adds or modifies. Each point has the tag *domain* or *technical*.
+- **Patterns**: conventions that the change follows, violates or introduces.
+- **Core and noise**: Sylvra classifies each file as core, supporting (tests, wiring) or noise (formatting, imports, moves, lockfiles). Rules make the first classification, and the AI review refines it. The diff can collapse the files that are not core. Findings stay visible.
+- **Change visuals**: diagrams of the state before and after the change. There are sequence diagrams for logic, flow diagrams for data, and UML diagrams for interfaces. Click an element to see it in the diff.
+- **Moves and contracts**: a map shows moved namespaces, modules and folders. Changed contracts (interfaces, endpoints, schemas, events) show their members before and after. A breaking change of a published contract is always a major finding or worse.
+
+**Use the result**
+- **Bar**: the minimum quality before you post the rating: *lenient*, *standard*, *strict* (default) or *very strict*. *Strict* means: rated good or better, no slop, no open critical or major findings, and no minor findings with a high impact. A team can set a minimum in the [team settings](docs/team-settings.md).
+- **Rating comment**: a table with mergeability, risk, slop and knowledge. You post it with a click.
+- **Chat**: ask about selected lines, a finding or a thread. Each topic has its own private chat. You can attach files and other GitHub repositories as context.
+- **Follow-ups**: suggestions to change the repository so that the same problem does not occur again, for example a lint rule or a test. An agent can build a follow-up in a separate worktree. Sylvra opens a draft PR only after you confirm the changes. You can also create an issue or copy a prompt.
+- **Copy for an agent**: copies findings, summary or chat answers as Markdown, with paths and lines.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-ai-finding-dark.png"><img src="docs/screenshots/closeup-ai-finding.png" alt="An AI finding framed in the diff, with ✦ in the gutter, and its card" width="90%"></picture><br><br>
@@ -144,10 +148,10 @@ The AI review runs through your locally installed Claude Code. The agents are re
 </p>
 
 ### Review comments
-- Comments with code suggestions, replies, resolve, pending reviews and submit.
-- Writing help: rephrase as observation → effect → suggestion, shorten, undo.
-- Language per comment (English or German); switching translates the draft.
-- Tone check while you type: flags dismissive, loaded or absolute wording ("obviously", "falsch", "you always", …) and offers a rephrase.
+- Comments with code suggestions, replies, resolved threads and pending reviews.
+- **Rephrase**: changes a draft to the form observation, effect, suggestion. You can also shorten a draft, and undo each change.
+- **Language**: English or German for each comment. If you change the language, Sylvra translates the draft.
+- **Tone check**: marks dismissive, loaded or absolute words while you type, for example "obviously" or "you always". It offers a different text.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-tone-check-dark.png"><img src="docs/screenshots/closeup-tone-check.png" alt="Tone check while writing a comment, with a factual rephrase" width="70%"></picture><br><br>
@@ -155,48 +159,44 @@ The AI review runs through your locally installed Claude Code. The agents are re
 </p>
 
 ### Merge and delivery
-- **Merge** from the PR header: merge, squash or rebase (as the repository allows, the last method preselected), with commit title and message to edit; *Auto-Merge…* while reviews or checks are missing; *Bypass Rules…* for admins and bypass actors; *Ready for Review…* for drafts. Always a click and a confirmation; the sheet lists what blocks a merge.
-- **Delivery view**: a merged PR shows its delivery in the main area instead of the diff (*Diff · Delivery* in the toolbar switches back). Sylvra finds the workflow runs and deployments of the merge commit and draws them like GitHub: stages as bands, jobs as boxes connected by what they wait for, the running step, a log excerpt around the first error. *Approve Deployment…* for an environment waiting for you.
-- **Follow** (the bell): Sylvra polls the delivery while it runs and posts a notification when a stage is through, fails or waits for approval. Merging through Sylvra follows the delivery by itself. In the inbox, merged PRs show their stages as dots and the outcome (*Live*, *Live · checked healthy*, *dev failed*).
-- **AI check** per deployed stage or failed stage, on a click or, for followed deliveries, automatically (off by default). Claude Code checks with your locally installed and authenticated tools, read-only (e.g. a Datadog MCP server, `gh`):
-  - did the deployment start and finish;
-  - are there new or rising errors since the deployment;
-  - **does the change have the effect it was made for**: the agent derives the intent from the PR ("fixes VAT rounding") and looks for its trace in logs or metrics, e.g. an error that should disappear, a new endpoint being called, a rate or a monitor, before and after the deployment.
+- **Merge**: merge, squash or rebase, as the repository permits. You can edit the commit title and message. *Auto-Merge…*, *Bypass Rules…* and *Ready for Review…* are available when GitHub permits them. You must confirm each action.
+- **Delivery view**: after the merge, Sylvra shows the workflow runs and deployments of the merge commit. The graph shows stages, jobs and their dependencies. For a failed job, Sylvra shows the log around the first error. You can approve a deployment that waits for you.
+- **Follow**: Sylvra polls the delivery while the app runs. You get a notification when a stage succeeds, fails or waits for approval. If you merge in Sylvra, it follows the delivery automatically.
+- **AI check**: examines a deployed or a failed stage. You start it with a click. For deliveries that you follow, it can also start automatically (off by default). Claude Code uses the tools on your Mac, for example `gh` or a Datadog MCP server, and only reads. It answers these questions:
+  - Did the deployment start and finish?
+  - Are there new errors, or more errors, since the deployment?
+  - Does the change have the intended effect? The agent gets the intent from the PR. Then it compares logs and metrics before and after the deployment. Example: the error that the PR fixes does not occur again.
 
-  Each check shows its query, the figures before and after, and the log lines it relied on; what has no trace in logs or metrics is listed as *not checked*. Monitoring notes per repository (or the repository's `AGENTS.md`) tell the agent where to look.
-- **Fix with Claude Code**: on a problem, *Open Claude Session* starts an interactive session with the stage's context in the terminal; you drive it. *Ask AI about this* on any stage or result.
-- **Notifications for your own PRs**: reviews, comments by others and finished checks.
+  Each answer shows the query, the values and the log lines. If logs and metrics have no data for a point, the result is *not checked*. To tell the agent where to look, add monitoring notes in Sylvra or in `AGENTS.md`.
+- **Fix a problem**: start an interactive Claude Code session in the terminal. It gets the context of the stage.
+- **Notifications for your own PRs**: reviews, comments from other people, and finished checks.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-delivery-dark.png"><img src="docs/screenshots/closeup-delivery.png" alt="The delivery of a merged pull request: the last stages of the workflow, prod waiting for approval, and the AI check of dev with the effect of the change before and after the deployment" width="90%"></picture>
 </p>
 
 ### Local code and tools
-- **Open in IDE** (Rider, VS Code, Xcode or the default app) from a Sylvra-managed worktree; your working copy is not touched. Open any diff line from its gutter (on hover) or its context menu.
-- **Worktrees**: attached to your existing clone when Sylvra finds one (no extra clone; *Settings → Repositories* sets where it looks, e.g. `~/dev`). Removed after the PR is merged or closed, or after a week unused; never while in use or with changed files. *Settings → Worktrees* lists them, with *Clean Up Now* and *Show in Finder* (also in the app menu).
-- **Terminal panel** with tabs and adjustable font size; *Open in Terminal* in your terminal app; **custom tools** for files, folders and PRs with placeholders like `{file}` or `{headSHA}`.
-- **Commands** (`⌥⌘K`): every GitHub request and command Sylvra ran, without tokens or code.
-- **Log window** (Help → Show Log, `⌥⌘L`): the errors of the current run, ready to copy.
+- **Open in IDE**: opens a file or a line in Rider, VS Code, Xcode or the default app. Sylvra uses a separate worktree and does not change your working copy.
+- **Worktrees**: Sylvra attaches them to your existing clone if it finds one. *Settings → Repositories* sets where it looks. Sylvra removes a worktree when the PR is closed, or after one week without use. It does not remove a worktree that is in use or has changed files.
+- **Terminal**: a panel with tabs. You can also open the worktree in your terminal app.
+- **Custom tools**: your own commands for files, folders and PRs, with placeholders such as `{file}` and `{headSHA}`.
+- **Commands** (`⌥⌘K`): lists each GitHub request and each command that Sylvra ran. The list contains no tokens and no code.
+- **Log** (`⌥⌘L`): shows the errors since the last start.
 
 ### Window layouts
-- `⌃⌘0`–`⌃⌘4`: *Automatic*, *Wide* (all columns), *Compact* for laptops (inbox and AI panel slide in on demand), *Focus* (pull request, diff and AI; the inbox slides in on demand), *Two windows* for two screens.
-- Inbox and AI panel collapse with their edge handles. Layout, column widths and window frames are saved per screen setup (laptop, 34", 49", two 27", …).
-- Light, dark or automatic appearance.
+- `⌃⌘0` to `⌃⌘4` select a layout: *Automatic*, *Wide*, *Compact* (laptops), *Focus* (no inbox) or *Two windows*.
+- Sylvra saves the layout, the column widths and the window frames for each screen setup.
+- The appearance is light, dark or automatic.
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/closeup-compact-dark.png"><img src="docs/screenshots/closeup-compact.png" alt="Compact layout for laptops: pull request and a wide diff" width="90%"></picture>
 </p>
 
 ### Local review from the terminal or Claude Code
-The same multi-model AI review works on a local branch without a pull request, for example on code your Claude Code just wrote, before you push.
+You can run the same AI review on a local branch. A PR is not necessary.
 
 #### `sylvra review`
-- Reviews what your branch adds to its base branch: commits, uncommitted changes and new files. The result has the summary, merge verdict and risk, signs of slop, what is worth remembering, reading order, findings with impact and likelihood, and patterns. After severe findings, or in a repository without agent configuration, it adds follow-ups; `--no-follow-ups` skips them.
-- **Defaults** come from your Sylvra settings (models, effort, agents, language, bar), with the repository's [team settings](docs/team-settings.md) on top; options override them per run.
-- **Hints and focus**: `--hint "…"` for a point to check in particular (each gets an answer), `--focus "Billing/**"` for paths to review with extra care.
-- **Bar**: the result says whether the change meets the bar (`--bar strict`); `--require-ready` exits with code 3 below it. `--rating-comment <file>` writes the rating comment to a file; it is not posted.
-- **Rounds**: `--round <file>` keeps the review for the next round, `--settle <file>` marks findings as fixed or dismissed. The next round doesn't report those again, and reports new points on unchanged code only if they are major or worse, so a fix loop ends.
-- **Output**: Markdown (or `--json`), progress on standard error. The agents only read the repository; nothing is changed, committed or posted.
+The command reviews the difference between your branch and its base branch. This includes uncommitted changes and new files. The agents only read the repository. The command does not change, commit or post anything.
 
 ```bash
 SYLVRA=/Applications/Sylvra.app/Contents/Helpers/sylvra
@@ -209,20 +209,32 @@ $SYLVRA review --json -o review.json             # structured result in a file
 $SYLVRA help
 ```
 
-The tool ships inside the app (release builds); a review takes a few minutes, longer with several models.
+| Option | Function |
+|---|---|
+| `--hint "…"` | Tells the reviewers what to examine. Each hint gets an answer. |
+| `--focus "Billing/**"` | Sets paths that need a more careful review |
+| `--bar strict` | Sets the bar for this run |
+| `--require-ready` | Exits with code 3 if the change does not meet the bar |
+| `--rating-comment <file>` | Writes the rating comment to a file |
+| `--round <file>` | Keeps the review for the next round |
+| `--settle <file>` | Reads which findings are fixed or dismissed. The next round does not report them again. |
+| `--no-follow-ups` | Does not suggest follow-ups |
+| `--json` | Writes JSON. The default is Markdown. |
+
+The defaults come from your Sylvra settings and the [team settings](docs/team-settings.md). Progress goes to standard error. The command is part of the app. A review takes a few minutes, and more time with several models.
 
 #### Claude Code skills
-*Settings → AI Review → Use from Claude Code → Install* puts two skills in `~/.claude/skills/`. Sylvra offers to update them when a new version changes them.
+*Settings → AI Review → Use from Claude Code → Install* copies two skills to `~/.claude/skills/`. Sylvra offers an update when a new version changes them.
 
-- **`sylvra-review`** (`/sylvra-review`, or ask Claude Code for a Sylvra review): runs the review in the background, reports progress, shows the rating, what is worth remembering and the findings, and checks each finding against the code before changing anything. Points you ask it to check become hints.
-- **`sylvra-fix`** (`/sylvra-fix`): loops review → fix → the repository's checks → review, until the change meets your bar; at most 3 rounds unless you say otherwise. It fixes the verified critical and major findings, signs of slop and unneeded comments; minors with a high impact too, other minors only on request. Nothing is committed, pushed or posted.
+- **`/sylvra-review`** runs a review in the background and shows the result. Claude Code compares each finding with the code before it changes anything.
+- **`/sylvra-fix`** does a review, fixes the findings, runs the checks of the repository, and starts again. It stops when the change meets your bar, or after 3 rounds. You can set a different number. It fixes critical and major findings, minor findings with a high impact, signs of slop, and unnecessary comments. It does not commit, push or post.
 
 <p align="center">
   <img src="marketing/sylvra-fix-loop.jpg" alt="The sylvra-fix loop: review, fix, check, review again until the change is ready to post" width="80%">
 </p>
 
 ### Team settings
-**`.github/sylvra.yml`** sets how Sylvra reviews a repository, the same for everyone: in the app, with `sylvra review` and with the skills.
+The file `.github/sylvra.yml` sets how Sylvra reviews a repository. The settings apply to the app, to `sylvra review` and to the skills.
 
 ```yaml
 bar: strict              # minimum bar before the rating is posted
@@ -239,27 +251,28 @@ ratingComment:
 language: English
 ```
 
-- The team's bar is a **minimum**: anyone may be stricter, nobody more lenient. A team can restrict the rating comment, but never post in someone's name.
-- In the app the settings come from the PR's base branch, so a PR can't loosen its own review; locally from the working copy.
-- Personal choices (models, effort, agents) stay in each person's settings; rules for the code stay in `AGENTS.md` or `CLAUDE.md`.
-- *Settings → AI Review → Team settings → Create for a Repository…* suggests a file and opens a PR with it. Every setting is explained in [docs/team-settings.md](docs/team-settings.md), also linked from the app.
+- The bar is a minimum. Each person can use a stricter bar, but not a more lenient one.
+- The app reads the file from the base branch of the PR. Thus a PR cannot change the rules for its own review. `sylvra review` reads the file from the working copy.
+- Models, effort and number of agents are personal settings. Rules for the code belong in `AGENTS.md` or `CLAUDE.md`.
+- *Settings → AI Review → Team settings → Create for a Repository…* opens a PR with a suggested file.
 
-## Principles
+[docs/team-settings.md](docs/team-settings.md) describes each setting.
 
-1. **You review, the AI assists.** AI content is always marked as such and is never posted on its own — the one exception is the rating comment on your own pull requests, if you turn it on.
-2. **Comments stay factual.** Sylvra nudges towards short, neutral, constructive wording.
-3. **Your working copy is yours.** PR checkouts go into separate worktrees; nothing is stashed or changed silently.
-4. **No backend, no telemetry.** GitHub tokens stay in the macOS Keychain. Code reaches an AI model only through your own Claude Code, and only when you start a review or chat (or run `sylvra review`).
+## Privacy and security
+
+- Sylvra has no backend and no telemetry.
+- Sylvra gets the GitHub token from `gh` when it needs it, and does not store it.
+- Code goes to an AI model only through your own Claude Code. This occurs when you start an AI function, or when you switch on an automatic one.
+- Sylvra always marks AI content.
+- Sylvra checks out PRs in separate worktrees. It does not stash or change your working copy.
 
 ## Status
 
-Started as a personal project and now in daily use by me and a few colleagues for their reviews; it gets frequent releases (see [Releases](https://github.com/mduu/sylvra/releases)). Some edges are still being smoothed — feedback is welcome as an [issue](https://github.com/mduu/sylvra/issues).
+Sylvra started as a personal project. I use it each day, and some colleagues use it too. There are frequent [releases](https://github.com/mduu/sylvra/releases). Report problems as an [issue](https://github.com/mduu/sylvra/issues).
 
-To install it, see [Install](#install); to build it yourself, read on.
+## Build from source
 
-## Building from source
-
-Needs macOS 27 and Xcode (latest release), plus what the [Install](#install) section lists (`gh` logged in; optionally Claude Code).
+You need macOS 27, the latest Xcode release, and the items in [Install](#install).
 
 ```bash
 git clone git@github.com:mduu/sylvra.git
@@ -267,9 +280,9 @@ cd sylvra
 open Sylvra.xcodeproj      # run the "Sylvra" scheme
 ```
 
-Launch with the argument `--demo` to try the app with sample data, without a GitHub account.
+To use sample data, start the app with the argument `--demo`.
 
-To build an installable, signed and notarized `Sylvra-<version>.dmg` for another Mac (needs a Developer ID certificate):
+To build a signed and notarized DMG, you need a Developer ID certificate:
 
 ```bash
 xcrun notarytool store-credentials sylvra-notary --apple-id <apple-id> --team-id <team-id>   # once
@@ -290,10 +303,10 @@ swift run --package-path Packages/SylvraKit sylvra review -C <repo>   # the CLI 
 
 | Document | Content |
 |---|---|
-| [specs/projectidea.md](specs/projectidea.md) | Vision, problem, features, non-goals |
+| [specs/projectidea.md](specs/projectidea.md) | Purpose, features, non-goals |
 | [specs/architecture.md](specs/architecture.md) | Feature slices, integrations (GitHub, git, AI agents, IDEs), CI |
 | [specs/ux.md](specs/ux.md) | Layout, interactions, color system, motion, shortcuts |
-| [specs/roadmap.md](specs/roadmap.md) · [specs/backlog.md](specs/backlog.md) | What's done and what might come |
+| [specs/roadmap.md](specs/roadmap.md) · [specs/backlog.md](specs/backlog.md) | Completed and possible work |
 | [docs/team-settings.md](docs/team-settings.md) | Team settings `.github/sylvra.yml`: every setting explained |
 | [docs/open-from-other-apps.md](docs/open-from-other-apps.md) | Opening a pull request in Sylvra from another app or a script |
 | [AGENTS.md](AGENTS.md) | Guidelines for AI coding agents working on this repo |
@@ -301,7 +314,7 @@ swift run --package-path Packages/SylvraKit sylvra review -C <repo>   # the CLI 
 
 ## Contributing
 
-Issues and pull requests are welcome. Since this is a personal tool, I'll prioritize what fits my own review workflow and the principles above.
+Issues and pull requests are welcome. Sylvra is a personal tool, so I give priority to changes that fit my own review workflow. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
