@@ -64,7 +64,7 @@ sylvra/
 │   ├── Package.swift
 │   ├── Sources/
 │   │   ├── SylvraCore/         # Domain models + protocols shared across slices (no UI, no I/O)
-│   │   ├── Platform/           # Shared infrastructure: GitHubClient, GitRunner, ProcessRunner, Keychain,
+│   │   ├── Platform/           # Shared infrastructure: GitHubClient, GitRunner, ProcessRunner,
 │   │   │                       # Persistence (SQLite), Logging, Notifications
 │   │   ├── DesignSystem/       # Color tokens (from the app icon), typography, materials, animations,
 │   │   │                       # AI highlight styles, reusable components (Avatar + AvatarCache, Badge, CopyableSHA…)
@@ -183,7 +183,7 @@ Diff-specific models (`FileDiff`, `Hunk`, `DiffLine`) live in `FeatureDiff/Domai
 ## 5. GitHub integration (`Platform/GitHubClient`)
 
 - **API**: GraphQL v4 for PR lists, PR details, commits, checks, review threads and review mutations; REST v3 where simpler (raw diffs, file contents).
-- **Authentication**: token from the GitHub CLI (`gh auth token`) if available, otherwise OAuth device flow. Tokens are stored in the **Keychain** only.
+- **Authentication**: the token comes from the GitHub CLI (`gh auth token`) when Sylvra needs it. Sylvra does not store it. If Sylvra ever stores a secret, it goes into the **Keychain** only.
 - **Inbox queries**: search qualifiers such as `is:pr is:open review-requested:@me`, `team-review-requested:<org>/<team>`, `involves:@me`, plus configured watched repositories and path rules (CODEOWNERS-like, evaluated locally).
 - **Refresh**: polling with conditional requests (`ETag`), adaptive interval (faster when active, slower in background), respecting rate limits.
 - **Review parity** — everything GitHub offers for reviewing:
@@ -466,7 +466,7 @@ Rider keeps every opened folder in its *recent projects*; deleted worktrees rema
 
 | Data | Storage |
 |---|---|
-| GitHub tokens | Keychain |
+| GitHub tokens | Not stored: read from `gh auth token` on demand |
 | User settings | `UserDefaults` / `@AppStorage` (non-secret) |
 | PR cache, review runs, findings, patterns, chat transcripts, viewed state, last-reviewed SHA, per-PR overrides | SQLite (GRDB) in Application Support |
 | Worktrees, cache clones | `~/Library/Application Support/Sylvra/` (configurable) |
@@ -476,7 +476,7 @@ Rider keeps every opened folder in its *recent projects*; deleted worktrees rema
 ## 13. Security and privacy
 
 - No telemetry by default. No third-party analytics.
-- Tokens only in Keychain; never logged.
+- Tokens are not stored (read from `gh` on demand) and never logged. Any secret Sylvra stores goes into the Keychain only.
 - Code is only sent to an AI provider via the user's own agent CLI, and only when an AI review or chat is explicitly started. Files and repositories the user attaches to a chat become readable for the agent, so what it reads of them goes to the AI provider as well; nothing else of the user's disk is given to it.
 - AI agents run with read-only tools. Reviews and chat use no MCP servers. Only the delivery check (see `delivery.md` §7) sees the user's own MCP servers, and there every tool call needs the user's own permission rules.
 - All `Process` invocations use argument arrays (no shell string interpolation) to avoid injection via branch names, paths or PR titles. Custom tools are the only place where user-configured shell commands run.
