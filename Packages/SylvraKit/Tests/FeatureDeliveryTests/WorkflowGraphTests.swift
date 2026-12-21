@@ -83,9 +83,10 @@ struct WorkflowGraphLayoutTests {
     @Test func jobsStandInColumnsByWhatTheyWaitFor() throws {
         let layout = WorkflowGraphLayout(stages: stages)
         let frame = { (id: String) in layout.nodes.first { $0.id == id }?.frame ?? .zero }
-        // The split: three jobs in the second column, one above the other, centred on the first.
+        // The split: three jobs in the second column, one above the other; every column starts at the top.
         #expect(frame("Unit").minX == frame("Integration").minX && frame("Unit").minX > frame("Compile").maxX)
-        #expect(frame("Integration").midY == frame("Compile").midY)
+        #expect(frame("Unit").minY == frame("Compile").minY)
+        #expect(frame("Deploy dev").minY == frame("Compile").minY)
         #expect(frame("Unit").maxY < frame("Integration").minY)
         // Stages side by side, each in its own band; a stage without jobs is one box.
         #expect(layout.bands.map(\.id) == ["build", "dev", "prod"])

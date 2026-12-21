@@ -60,6 +60,8 @@ public struct WorkflowGraphLayout: Equatable, Sendable {
     /// Room for the band's name above its boxes.
     static let bandTitle: CGFloat = 34
     static let bandGap: CGFloat = 28
+    /// The middle of the first row of boxes, where every column starts.
+    static var firstRowMidY: CGFloat { bandTitle + nodeSize.height / 2 }
 
     public let bands: [Band]
     public let nodes: [Node]
@@ -84,9 +86,9 @@ public struct WorkflowGraphLayout: Equatable, Sendable {
             let boxWidth = node.width
             let width = 2 * Self.bandPadding + CGFloat(count) * boxWidth + CGFloat(count - 1) * Self.columnGap
             bands.append(Band(id: group.id, frame: CGRect(x: x, y: 0, width: width, height: bandHeight)))
+            // Boxes start at the top of every column, so short columns line up with long ones.
             for (column, items) in group.columns.enumerated() {
-                let columnHeight = CGFloat(items.count) * node.height + CGFloat(items.count - 1) * Self.rowGap
-                var y = Self.bandTitle + (contentHeight - columnHeight) / 2
+                var y = Self.bandTitle
                 let left = x + Self.bandPadding + CGFloat(column) * (boxWidth + Self.columnGap)
                 for item in items {
                     let frame = CGRect(x: left, y: y, width: boxWidth, height: node.height)

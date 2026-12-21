@@ -41,7 +41,7 @@ struct WorkflowGraphView<Card: View>: View {
                     DashedConnector()
                         .stroke(AIAccent.border.opacity(0.8), style: StrokeStyle(lineWidth: 1.8, dash: [5, 4]))
                         .frame(width: Self.cardGap, height: 12)
-                        .offset(x: layout.size.width, y: layout.size.height / 2 - 6)
+                        .offset(x: layout.size.width, y: WorkflowGraphLayout.firstRowMidY - 6)
                         .accessibilityHidden(true)
                     card
                         .frame(width: Self.cardWidth, height: height)
