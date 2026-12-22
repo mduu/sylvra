@@ -59,7 +59,7 @@ struct JobNodeView: View {
         .padding(.vertical, 10)
         // The box fills its cell: the shape is the cell, not the text.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .graphBox(isSelected: isSelected, accent: isAlerting ? state.tint : nil, isWaiting: state == .waiting)
+        .graphBox(isSelected: isSelected, accent: accent, isWaiting: state == .waiting)
         // Running: a steady ring in the state's colour.
         .overlay {
             if state == .running {
@@ -73,6 +73,12 @@ struct JobNodeView: View {
 
     /// Running, failed or waiting for approval: the box takes the state's colour.
     private var isAlerting: Bool { state == .running || state == .failed || state == .needsApproval }
+
+    /// The border's colour: the state's when alerting, a quieter green when it went through.
+    private var accent: Color? {
+        if isAlerting { return state.tint }
+        return state == .succeeded ? state.tint.opacity(0.6) : nil
+    }
 
     /// The steps tell something while the job runs or where it broke; all green says nothing new.
     private var showsSteps: Bool {
