@@ -9,6 +9,8 @@ struct InboxRowView: View {
     var isWaitingOnOthers = false
     /// A merged pull request's delivery (`nil`: none known).
     var delivery: DeliveryBadge?
+    /// Hidden by the filters, listed only while they are revealed: dimmed, with a crossed-out eye.
+    var isHidden = false
     /// Selected rows sit on the accent color: brand-colored text would vanish into it.
     @Environment(\.backgroundProminence) private var backgroundProminence
     @Environment(\.inboxSelection) private var selection
@@ -37,6 +39,10 @@ struct InboxRowView: View {
                             isOnSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(SylvraColor.brandPrimary)
                         )
                         .fixedSize()
+                    if isHidden {
+                        Image(systemName: "eye.slash").font(.caption).foregroundStyle(.secondary)
+                            .help("Hidden by the filters")
+                    }
                     Text(pullRequest.title)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)
@@ -73,7 +79,7 @@ struct InboxRowView: View {
             }
         }
         .padding(.vertical, 3)
-        .opacity(isWaitingOnOthers && !isOnSelection ? 0.55 : 1)
+        .opacity((isWaitingOnOthers || isHidden) && !isOnSelection ? 0.55 : 1)
     }
 
     /// Merged or closed: lists searched on GitHub mix them with open ones.

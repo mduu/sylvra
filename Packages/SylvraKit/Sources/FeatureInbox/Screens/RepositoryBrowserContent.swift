@@ -60,7 +60,8 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
                 ForEach(group.pullRequests) { pullRequest in
                     InboxRowView(
                         pullRequest: pullRequest,
-                        isWaitingOnOthers: group.title == String(localized: "Waiting on others")
+                        isWaitingOnOthers: group.title == String(localized: "Waiting on others"),
+                        isHidden: model.isRevealedHidden(pullRequest)
                     )
                     .tag(pullRequest.id)
                     .contextMenu { rowMenu(pullRequest) }
@@ -93,9 +94,12 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
         if !recent.isEmpty {
             Section(isExpanded: $showsRecentlyClosed) {
                 ForEach(recent) { pullRequest in
-                    InboxRowView(pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id))
-                        .tag(pullRequest.id)
-                        .contextMenu { rowMenu(pullRequest) }
+                    InboxRowView(
+                        pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id),
+                        isHidden: model.isRevealedHidden(pullRequest)
+                    )
+                    .tag(pullRequest.id)
+                    .contextMenu { rowMenu(pullRequest) }
                 }
             } header: {
                 SectionHeading(title: InboxSection.recentlyClosed.title, count: recent.count)

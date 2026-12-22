@@ -53,7 +53,8 @@ public struct InboxScreen: View {
                         filter: model.filter, authors: model.authors, hiddenCount: model.shownHiddenCount,
                         searchesStates: model.repositoryLoader != nil,
                         toggle: model.toggle, showOnlyAuthor: model.showOnly(author:), setState: model.setState,
-                        clear: model.clearTemporaryFilters, updatePreferences: model.updatePreferences)
+                        clear: model.clearTemporaryFilters, toggleRevealsHidden: model.toggleRevealsHidden,
+                        updatePreferences: model.updatePreferences)
                 }
             }
             .background(SylvraColor.surfaceSidebar)
@@ -111,8 +112,15 @@ public struct InboxScreen: View {
         Divider()
         Button("Show only PRs by \(login)", systemImage: "person") { model.showOnly(author: login) }
         Button("Hide PRs by \(login)", systemImage: "eye.slash") { model.updatePreferences { $0.hideAuthor(login) } }
-        Button("Hide This Pull Request", systemImage: "eye.slash") {
-            withAnimation(.snappy) { model.updatePreferences { $0.hide(pullRequest.id, title: pullRequest.title) } }
+        if let hidden = model.filter.preferences.hiddenPullRequests.first(where: { $0.id == pullRequest.id.description }
+        ) {
+            Button("Unhide This Pull Request", systemImage: "eye") {
+                withAnimation(.snappy) { model.updatePreferences { $0.show(hidden) } }
+            }
+        } else {
+            Button("Hide This Pull Request", systemImage: "eye.slash") {
+                withAnimation(.snappy) { model.updatePreferences { $0.hide(pullRequest.id, title: pullRequest.title) } }
+            }
         }
         if let url = pullRequest.url {
             Divider()
@@ -170,7 +178,7 @@ public struct InboxScreen: View {
                 InboxRowView(
                     pullRequest: pullRequest,
                     isWaitingOnOthers: InboxScreenModel.showsWaiting(pullRequest, in: entry.section),
-                    delivery: model.deliveryBadge?(pullRequest.id)
+                    delivery: model.deliveryBadge?(pullRequest.id), isHidden: model.isRevealedHidden(pullRequest)
                 )
                 .tag(pullRequest.id)
                 .contextMenu { rowMenu(pullRequest) }

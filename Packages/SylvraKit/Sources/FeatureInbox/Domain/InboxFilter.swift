@@ -124,6 +124,8 @@ public struct PullRequestFilter: Equatable, Sendable {
     public var state: PullRequestStateFilter = .open
     /// The signed-in user, whose drafts are never hidden.
     public var viewerLogin: String?
+    /// For a moment, list what the persistent preferences hide (dimmed), to show some of it again.
+    public var revealsHidden = false
 
     public init(
         preferences: InboxFilterPreferences = InboxFilterPreferences(), quickFilters: Set<QuickFilter> = [],
@@ -136,16 +138,23 @@ public struct PullRequestFilter: Equatable, Sendable {
     }
 
     /// Quick filters or an author are selected (cleared with one click).
-    public var hasTemporaryFilters: Bool { !quickFilters.isEmpty || author != nil || state != .open }
+    public var hasTemporaryFilters: Bool {
+        !quickFilters.isEmpty || author != nil || state != .open || revealsHidden
+    }
 
     public func matches(_ pullRequest: PullRequestSummary) -> Bool {
+        if let author, author.lowercased() != pullRequest.author.login.lowercased() { return false }
+        if !revealsHidden, hidesByPreference(pullRequest) { return false }
+        return quickFilters.allSatisfy { $0.matches(pullRequest) }
+    }
+
+    /// The persistent preferences hide it (hidden by hand, its author hidden, a bot, someone else's draft).
+    public func hidesByPreference(_ pullRequest: PullRequestSummary) -> Bool {
         let login = pullRequest.author.login.lowercased()
         let isMine = viewerLogin.map { $0.lowercased() == login } ?? false
-        if let author, author.lowercased() != login { return false }
-        if preferences.isHidden(pullRequest.id) { return false }
-        if preferences.hiddenAuthors.contains(login), !isMine { return false }
-        if preferences.hidesBots, pullRequest.isByBot { return false }
-        if preferences.hidesOthersDrafts, pullRequest.isDraft, !isMine { return false }
-        return quickFilters.allSatisfy { $0.matches(pullRequest) }
+        if preferences.isHidden(pullRequest.id) { return true }
+        if preferences.hiddenAuthors.contains(login), !isMine { return true }
+        if preferences.hidesBots, pullRequest.isByBot { return true }
+        return preferences.hidesOthersDrafts && pullRequest.isDraft && !isMine
     }
 }

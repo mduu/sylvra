@@ -278,6 +278,13 @@ struct InboxFilterTests {
         filter.preferences.show(hidden)
         #expect(filter.matches(mine))
 
+        // Revealed for a moment, it is listed again (dimmed by the view) until hidden again.
+        filter.preferences.hide(mine.id, title: mine.title)
+        filter.revealsHidden = true
+        #expect(filter.matches(mine) && filter.hidesByPreference(mine) && filter.hasTemporaryFilters)
+        filter.revealsHidden = false
+        #expect(!filter.matches(mine))
+
         let old = Data(#"{"hidesBots":true,"hidesOthersDrafts":false,"hiddenAuthors":["twagner"]}"#.utf8)
         let decoded = try JSONDecoder().decode(InboxFilterPreferences.self, from: old)
         #expect(decoded.hidesBots && decoded.hiddenAuthors == ["twagner"] && decoded.hiddenPullRequests.isEmpty)

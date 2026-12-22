@@ -77,7 +77,7 @@ extension InboxScreenModel {
     public var shownHiddenCount: Int {
         if browser != nil { return browserHiddenCount }
         if gitHubSearchMode == .replacesSections {
-            return gitHubSearch.map { $0.pullRequests.filter { !activeFilter.matches($0) }.count } ?? 0
+            return gitHubSearch.map { $0.pullRequests.filter { !hidingFilter.matches($0) }.count } ?? 0
         }
         return hiddenCount
     }

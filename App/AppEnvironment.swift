@@ -44,6 +44,7 @@ import SylvraCore
 /// - `--select-finding=n`: show finding n (1-based) of the stored AI review in the diff
 /// - `--update=available|downloading|…` (demo): show that step of the update card (see `DemoUpdates`)
 /// - `--check-delivery` (demo): check the selected merged PR's dev stage with AI and show the result
+/// - `--hide-pr=owner/repo#number` (demo): hide that PR in the inbox; `--reveal-hidden`: list the hidden ones
 @MainActor
 final class AppEnvironment {
     let isDemo: Bool
@@ -295,9 +296,7 @@ final class AppEnvironment {
                 for name in ["billing", "payments", "identity", "catalog", "ios-app"] {
                     await inbox.addRepository(InboxRepository(owner: "acme", name: name))
                 }
-                if let name = value(of: "--repository", in: arguments) {
-                    inbox.openRepository(InboxRepository(owner: "acme", name: name))
-                }
+                applyDemoInboxArguments(arguments, to: inbox)
             }
         }
         return inbox
@@ -382,4 +381,17 @@ extension AppEnvironment {
 extension AppEnvironment {
     /// Screenshots: check the dev stage of the selected merged PR with AI (`--check-delivery`).
     var checksDelivery: Bool { isDemo && CommandLine.arguments.contains("--check-delivery") }
+}
+
+extension AppEnvironment {
+    /// `--repository=billing`, `--hide-pr=owner/repo#number` and `--reveal-hidden` (demo screenshots).
+    fileprivate static func applyDemoInboxArguments(_ arguments: [String], to inbox: InboxScreenModel) {
+        if let name = value(of: "--repository", in: arguments) {
+            inbox.openRepository(InboxRepository(owner: "acme", name: name))
+        }
+        if let text = value(of: "--hide-pr", in: arguments), let id = PullRequestID(text) {
+            inbox.updatePreferences { $0.hide(id, title: "Add invoice export") }
+        }
+        if arguments.contains("--reveal-hidden") { inbox.toggleRevealsHidden() }
+    }
 }

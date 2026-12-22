@@ -48,7 +48,9 @@ struct GitHubSearchContent<RowMenu: View>: View {
                 }
                 ForEach(results) { pullRequest in
                     HStack(alignment: .center, spacing: 6) {
-                        InboxRowView(pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id))
+                        InboxRowView(
+                            pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id),
+                            isHidden: model.isRevealedHidden(pullRequest))
                         // Named by a link from elsewhere: one click keeps it in the inbox.
                         if mode == .namedPullRequests { addTodoButton(pullRequest) }
                     }

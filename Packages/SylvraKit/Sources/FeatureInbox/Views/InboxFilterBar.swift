@@ -12,6 +12,8 @@ struct InboxFilterBar: View {
     var showOnlyAuthor: (String?) -> Void = { _ in }
     var setState: (PullRequestStateFilter) -> Void = { _ in }
     var clear: () -> Void = {}
+    /// Lists what the filters hide for a moment (dimmed), or hides it again.
+    var toggleRevealsHidden: () -> Void = {}
     var updatePreferences: ((inout InboxFilterPreferences) -> Void) -> Void = { _ in }
 
     var body: some View {
@@ -34,7 +36,12 @@ struct InboxFilterBar: View {
             if hiddenCount > 0 || filter.hasTemporaryFilters {
                 HStack(spacing: 4) {
                     if hiddenCount > 0 {
-                        Text("\(hiddenCount) hidden by filters")
+                        Text(
+                            filter.revealsHidden ? "Showing \(hiddenCount) hidden" : "\(hiddenCount) hidden by filters")
+                        Button(filter.revealsHidden ? "Hide Again" : "Show", action: toggleRevealsHidden)
+                            .buttonStyle(.link)
+                            .foregroundStyle(SylvraColor.brandPrimary)
+                            .help("List what the filters hide, dimmed; right-click one to unhide it")
                     }
                     Spacer()
                     if filter.hasTemporaryFilters {

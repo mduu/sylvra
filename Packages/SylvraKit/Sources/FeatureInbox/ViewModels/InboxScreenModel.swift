@@ -235,7 +235,7 @@ public final class InboxScreenModel {
 
     /// Pull requests of the browsed repository the client-side filters hide.
     public var browserHiddenCount: Int {
-        browser.map { $0.pullRequests.filter { !activeFilter.matches($0) }.count } ?? 0
+        browser.map { $0.pullRequests.filter { !hidingFilter.matches($0) }.count } ?? 0
     }
 
     private func refreshRepositoryCounts() async {
@@ -255,7 +255,7 @@ public final class InboxScreenModel {
 
     /// Pull requests the filters hide (shown as a hint, so an emptier list isn't confusing).
     public var hiddenCount: Int {
-        snapshot.sections.values.joined().filter { matchesSearch($0) && !activeFilter.matches($0) }.count
+        snapshot.sections.values.joined().filter { matchesSearch($0) && !hidingFilter.matches($0) }.count
     }
 
     /// Authors of the loaded pull requests, for the author filter.
@@ -285,6 +285,7 @@ public final class InboxScreenModel {
         filter.quickFilters = []
         filter.author = nil
         filter.state = .open
+        filter.revealsHidden = false
     }
 
     public func updatePreferences(_ change: (inout InboxFilterPreferences) -> Void) {
