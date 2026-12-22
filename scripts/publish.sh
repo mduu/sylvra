@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
-# Publishes the DMG built by scripts/release.sh as a GitHub Release (tag v<version>), with notes listing the
-# commits since the previous release. Run it only when you want colleagues to get this version.
+# Publishes the DMG built by scripts/release.sh as a GitHub Release (tag v<version>). The notes: install steps,
+# what changed for the user (from --notes, written from the user's point of view), and the commits since the
+# previous release, folded. Prints the notes as GitHub stored them. Run it only when you want colleagues to get
+# this version.
 #
-#   scripts/release.sh && scripts/publish.sh            # build, then publish
-#   scripts/publish.sh --draft                          # create a draft release to review on GitHub first
+#   scripts/publish.sh --notes whats-new.md             # publish with user-facing notes
+#   scripts/publish.sh --notes whats-new.md --draft     # create a draft release to review on GitHub first
 #
 # Download link for others: https://github.com/mduu/sylvra/releases/latest
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DRAFT=()
-[[ "${1:-}" == "--draft" ]] && DRAFT=(--draft)
+WHATS_NEW=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --draft) DRAFT=(--draft) ;;
+    --notes) WHATS_NEW=${2:?--notes needs a file}; shift ;;
+    *) echo "Unknown option $1" >&2; exit 1 ;;
+  esac
+  shift
+done
+[[ -z "$WHATS_NEW" || -s "$WHATS_NEW" ]] || { echo "$WHATS_NEW is missing or empty." >&2; exit 1; }
 
 DMG=$(ls .build/release/Sylvra-*.dmg 2>/dev/null | head -1 || true)
 [[ -n "$DMG" ]] || { echo "No DMG in .build/release — run scripts/release.sh first." >&2; exit 1; }
@@ -40,10 +51,18 @@ trap 'rm -f "$NOTES"' EXIT
   echo "Download **Sylvra-$VERSION.dmg**, open it and drag Sylvra into Applications."
   echo "Needs the [GitHub CLI](https://cli.github.com) (\`gh auth login\`); the AI features need [Claude Code](https://docs.claude.com/en/docs/claude-code)."
   echo
+  if [[ -n "$WHATS_NEW" ]]; then
+    echo "## What's new"
+    echo
+    cat "$WHATS_NEW"
+    echo
+  fi
   if [[ -n "$PREVIOUS" ]]; then
-    echo "## Changes since $PREVIOUS"
+    echo "<details><summary>Commits since $PREVIOUS</summary>"
     echo
     git log --no-merges --format='- %s' "$RANGE" | grep -v -E '^- (Bump (version|build number)|README:)' || true
+    echo
+    echo "</details>"
   else
     echo "First published release. See the [README](https://github.com/mduu/sylvra#readme) for what Sylvra does."
   fi
@@ -53,3 +72,6 @@ git tag -a "$TAG" -m "Sylvra $VERSION"
 git push --quiet origin "$TAG"
 gh release create "$TAG" "$DMG" --title "Sylvra $VERSION" --notes-file "$NOTES" ${DRAFT[@]+"${DRAFT[@]}"}
 echo "✅ https://github.com/mduu/sylvra/releases/tag/$TAG"
+echo
+echo "----- Release notes as published -----"
+gh release view "$TAG" --json body --jq .body
