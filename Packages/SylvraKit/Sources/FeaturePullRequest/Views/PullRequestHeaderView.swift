@@ -82,7 +82,7 @@ struct PullRequestHeaderView: View {
                 }
                 if copyLink != nil { copyLinkMenu }
                 Button(action: openOnGitHub) {
-                    Image(systemName: "arrow.up.right.square")
+                    Image(systemName: "arrow.up.forward.app")
                 }
                 .buttonStyle(.borderless)
                 .help("Open on GitHub")

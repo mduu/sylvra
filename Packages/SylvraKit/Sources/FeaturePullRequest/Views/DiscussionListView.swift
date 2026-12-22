@@ -37,7 +37,7 @@ struct DiscussionRowView: View {
                 Text(item.date, format: .relative(presentation: .named)).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
                 if item.url != nil {
-                    Button("Open on GitHub", systemImage: "arrow.up.right.square") { open(item.url) }
+                    Button("Open on GitHub", systemImage: "arrow.up.forward.app") { open(item.url) }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .help("Open on GitHub")

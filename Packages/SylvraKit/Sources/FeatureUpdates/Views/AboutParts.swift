@@ -96,7 +96,7 @@ struct AcknowledgementCard: View {
                         } label: {
                             Label(
                                 url.absoluteString.replacingOccurrences(of: "https://", with: ""),
-                                systemImage: "arrow.up.right")
+                                systemImage: "arrow.up.forward.app")
                         }
                         .buttonStyle(.link)
                         .font(.caption)

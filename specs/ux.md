@@ -63,6 +63,7 @@ Rules:
 
 - SF Pro for UI, SF Mono (configurable) for code. Clear hierarchy, few sizes.
 - SF Symbols, consistent weight.
+- Whatever opens in another app (GitHub in the browser, a file in the IDE, a session in the external terminal, a log in the text editor) uses one symbol: `arrow.up.forward.app`. Arrows apart (`arrow.up.left.and.arrow.down.right`) would mean a larger view inside Sylvra.
 - **Avatars**: user avatars from GitHub wherever a person appears (inbox rows, PR header, commits, reviewers, comments), circular, with initials as fallback.
 
 ### 3.4 Motion and micro-animations

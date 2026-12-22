@@ -32,7 +32,7 @@ struct CheckReportSheet: View {
             }
             Divider()
             HStack {
-                Button("Open on GitHub", systemImage: "safari", action: openOnGitHub)
+                Button("Open on GitHub", systemImage: "arrow.up.forward.app", action: openOnGitHub)
                     .disabled(check.url == nil)
                 Spacer()
                 Button("Done") { dismiss() }

@@ -66,7 +66,7 @@ struct ContinueInSessionMenu: View {
     var body: some View {
         Menu {
             Button("In Sylvra's Terminal", systemImage: "terminal") { open(false) }
-            Button("In the External Terminal", systemImage: "macwindow") { open(true) }
+            Button("In the External Terminal", systemImage: "arrow.up.forward.app") { open(true) }
         } label: {
             Label("Continue in Claude Code", systemImage: "apple.terminal")
         } primaryAction: {

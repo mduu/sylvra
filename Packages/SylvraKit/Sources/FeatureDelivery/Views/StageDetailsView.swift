@@ -279,7 +279,7 @@ private struct StageListView: View {
         if let openSession = actions.openSession {
             let menu = Menu {
                 Button("In Sylvra's Terminal", systemImage: "terminal") { openSession(false) }
-                Button("In the External Terminal", systemImage: "macwindow") { openSession(true) }
+                Button("In the External Terminal", systemImage: "arrow.up.forward.app") { openSession(true) }
             } label: {
                 Label(hasProblem ? "Fix with Claude Code" : "Open Claude Session", systemImage: "terminal")
             } primaryAction: {

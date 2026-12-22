@@ -150,7 +150,7 @@ struct CheckRowView: View {
                     .monospacedDigit()
             }
             Button(action: open) {
-                Image(systemName: "arrow.up.right.square")
+                Image(systemName: "arrow.up.forward.app")
             }
             .buttonStyle(.borderless)
             .disabled(check.url == nil)

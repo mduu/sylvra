@@ -92,7 +92,9 @@ extension RootScreen {
             .init(id: "submit", title: String(localized: "Submit review…"), subtitle: "", icon: "paperplane") {
                 environment.review.isSubmitSheetPresented = true
             },
-            .init(id: "github", title: String(localized: "Open on GitHub"), subtitle: "⌘⇧G", icon: "safari") {
+            .init(
+                id: "github", title: String(localized: "Open on GitHub"), subtitle: "⌘⇧G", icon: "arrow.up.forward.app"
+            ) {
                 actions.openOnGitHub()
             },
             .init(

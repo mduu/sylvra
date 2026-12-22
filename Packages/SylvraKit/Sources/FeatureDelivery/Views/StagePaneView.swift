@@ -330,7 +330,7 @@ private struct OpenInEditorButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
+            Image(systemName: "arrow.up.forward.app")
                 .font(.caption.weight(.semibold))
                 .frame(width: 22, height: 22)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))

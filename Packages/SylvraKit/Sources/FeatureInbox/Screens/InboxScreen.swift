@@ -116,7 +116,7 @@ public struct InboxScreen: View {
         }
         if let url = pullRequest.url {
             Divider()
-            Link(destination: url) { Label("Open on GitHub", systemImage: "safari") }
+            Link(destination: url) { Label("Open on GitHub", systemImage: "arrow.up.forward.app") }
         }
     }
 
