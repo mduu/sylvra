@@ -17,7 +17,11 @@ struct StagePaneView: View {
                 if let job = stage.jobs.first(where: { $0.id == id }) { jobPane(job) }
             case .check(let title):
                 if let check = verification?.checks.first(where: { $0.title == title }) {
-                    CheckEvidenceView(check: check, path: path(String(localized: "AI check")))
+                    CheckEvidenceView(
+                        check: check, path: path(String(localized: "AI check")),
+                        openInEditor: actions.openInEditor.map { open in
+                            { open("\(stage.name) – \(check.title)", check.evidenceText) }
+                        })
                 }
             case .notChecked:
                 pathView(path(String(localized: "AI check")), title: String(localized: "Not checked"))
@@ -80,7 +84,11 @@ struct StagePaneView: View {
         } else if let number = job.jobID {
             switch logs[number] {
             case .loaded(let log):
-                JobLogView(log: log)
+                JobLogView(
+                    log: log,
+                    openInEditor: actions.openInEditor.map { open in
+                        { open("\(stage.name) – \(job.name)", log.text) }
+                    })
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle.fill").font(.caption)
                     .foregroundStyle(SylvraColor.statusCritical)
@@ -196,6 +204,8 @@ private struct StepListView: View {
 /// A log excerpt in a code box; *Show all* opens the rest (pure but for that switch).
 struct JobLogView: View {
     let log: JobLog
+    /// Opens the whole log in the default text editor (`nil`: not offered).
+    var openInEditor: (() -> Void)?
     @State private var showsAll = false
 
     var body: some View {
@@ -220,6 +230,9 @@ struct JobLogView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(SylvraColor.codeSurface, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(alignment: .topTrailing) {
+                if let openInEditor { OpenInEditorButton(action: openInEditor) }
+            }
             if log.hiddenCount > 0 {
                 Button(showsAll ? "Show Excerpt" : "Show All \(log.lines.count) Lines") {
                     withAnimation(.snappy) { showsAll.toggle() }
@@ -245,6 +258,8 @@ struct JobLogView: View {
 struct CheckEvidenceView: View {
     let check: StageVerification.Check
     let path: String
+    /// Opens the evidence (query, figures, lines) in the default text editor (`nil`: not offered).
+    var openInEditor: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -285,6 +300,9 @@ struct CheckEvidenceView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(SylvraColor.codeSurface, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(alignment: .topTrailing) {
+                    if let openInEditor { OpenInEditorButton(action: openInEditor) }
+                }
             }
         }
         .padding(12)
@@ -303,6 +321,26 @@ struct CheckEvidenceView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A small button on a code box: opens its text large, in the system's default text editor.
+private struct OpenInEditorButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.caption.weight(.semibold))
+                .frame(width: 22, height: 22)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .padding(6)
+        .help("Open in Text Editor")
+        .accessibilityLabel("Open in Text Editor")
     }
 }
 

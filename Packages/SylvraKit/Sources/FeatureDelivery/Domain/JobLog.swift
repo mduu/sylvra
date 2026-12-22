@@ -13,6 +13,8 @@ public struct JobLog: Equatable, Sendable {
     }
 
     public let lines: [Line]
+    /// The log as GitHub sent it (full timestamps, all lines), for opening it in a text editor.
+    public let text: String
     /// Lines shown before *Show all* (around the first error, else the end).
     public let excerpt: Range<Int>
 
@@ -21,6 +23,7 @@ public struct JobLog: Equatable, Sendable {
     static let excerptLength = 24
 
     public init(text: String) {
+        self.text = text
         var lines: [Line] = []
         for raw in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).suffix(Self.limit) {
             var rest = Substring(raw)

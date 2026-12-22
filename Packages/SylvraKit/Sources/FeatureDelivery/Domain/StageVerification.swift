@@ -178,3 +178,18 @@ extension StageVerification {
             .map(\.element)
     }
 }
+
+extension StageVerification.Check {
+    /// The evidence as plain text, for a text editor: title, finding, where it was looked, the query, the figures
+    /// and the telling lines.
+    public var evidenceText: String {
+        var parts = [title, finding]
+        if let evidence { parts.append(evidence) }
+        if let query, !query.isEmpty { parts.append("Query: \(query)") }
+        if before != nil || after != nil {
+            parts.append("Before the deployment: \(before ?? "–")\nSince: \(after ?? "–")")
+        }
+        if !excerpt.isEmpty { parts.append(excerpt.joined(separator: "\n")) }
+        return parts.joined(separator: "\n\n") + "\n"
+    }
+}

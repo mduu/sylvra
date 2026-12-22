@@ -14,6 +14,8 @@ struct StageDetailsActions {
     /// `true`: in the external terminal app.
     var openSession: ((Bool) -> Void)?
     var loadLog: (Int) -> Void
+    /// Opens a text (a log, a check's evidence) in the system's default text editor: file name, text.
+    var openInEditor: ((String, String) -> Void)?
     /// Shows the stage's AI check (its column in the AI check band); `nil`: none.
     var showAICheck: (() -> Void)?
     /// Tools Claude Code refused in the check and that are still not allowed (full names).

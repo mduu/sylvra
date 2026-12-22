@@ -50,3 +50,21 @@ struct MeasuredEffectTests {
         #expect(!MeasuredEffectView.fitsInline(long))
     }
 }
+
+struct OpenInEditorTests {
+    @Test func fileNamesHaveNoSeparatorsAndEndInTxt() {
+        #expect(TextEditorOpener.fileName("dev – deploy / dev: api") == "dev – deploy - dev- api.txt")
+        #expect(TextEditorOpener.fileName("  ") == "Log.txt")
+        #expect(TextEditorOpener.fileName(String(repeating: "a", count: 200)).count == 84)
+    }
+
+    @Test func theEvidenceReadsAsText() {
+        let check = StageVerification.Check(
+            title: "No new errors", outcome: .ok, finding: "Unchanged.", evidence: "Datadog logs",
+            query: "status:error",
+            before: "0.21 %", after: "0.19 %", excerpt: ["14:32 INFO up"])
+        let text = check.evidenceText
+        #expect(
+            text.contains("Query: status:error") && text.contains("Since: 0.19 %") && text.hasSuffix("14:32 INFO up\n"))
+    }
+}

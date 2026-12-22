@@ -200,6 +200,7 @@ public struct DeliveryScreen: View {
                 }
             },
             loadLog: { number in Task { await model.loadLog(number, of: id) } },
+            openInEditor: { name, text in TextEditorOpener.open(text, named: name) },
             showAICheck: model.aiColumns(for: id).contains { $0.stage.id == stage.id }
                 ? { withAnimation(.snappy) { model.selectAICheck(stage.id, of: id) } } : nil,
             deniedTools: check.map(model.stillDenied) ?? [],
