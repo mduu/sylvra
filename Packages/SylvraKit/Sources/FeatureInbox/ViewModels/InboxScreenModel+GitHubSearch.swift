@@ -30,6 +30,22 @@ extension InboxScreenModel {
         return groups.filter { !$0.1.isEmpty }.map { (title: $0.0, pullRequests: $0.1) }
     }
 
+    /// The browsed repository's pull requests closed or merged in the last 7 days, filtered like the list (shown
+    /// only with the open ones and no search).
+    public var browserRecentlyClosedPullRequests: [PullRequestSummary] {
+        guard let browser, browser.query.state == .open, browser.query.text.isEmpty,
+            let recent = browserRecentlyClosed
+        else { return [] }
+        return recent.pullRequests.filter { !todos.contains($0.id) && activeFilter.matches($0) }
+    }
+
+    /// Loads the browsed repository's recently closed pull requests (first page).
+    public func loadBrowserRecentlyClosed() async {
+        await browserRecentlyClosed?.load(
+            matching: InboxSection.recentlyClosedQualifier(), state: .closed,
+            excludingAuthors: filter.preferences.hiddenAuthors)
+    }
+
     /// How the inbox (not a browsed repository) uses the search on GitHub.
     public enum GitHubSearchMode: Equatable, Sendable {
         /// Closed and merged (or all) pull requests replace the inbox sections.

@@ -9,6 +9,7 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
     let repository: InboxRepository
     let browser: PullRequestSearchModel
     let rowMenu: (PullRequestSummary) -> RowMenu
+    @State private var showsRecentlyClosed = true
 
     /// Reload when the repository, the search, the state or the hidden authors change.
     private struct LoadKey: Equatable {
@@ -23,6 +24,7 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
             header
         }
         .task(id: loadKey) { await load() }
+        .task(id: recentKey) { if recentKey != nil { await model.loadBrowserRecentlyClosed() } }
 
         switch browser.loadState {
         case .loading:
@@ -69,6 +71,7 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
                     isProminent: group.title == String(localized: "Waiting for you"))
             }
         }
+        recentlyClosed
         if browser.canLoadMore {
             HStack(spacing: 6) {
                 if browser.isLoadingMore { ProgressView().controlSize(.small) }
@@ -81,6 +84,22 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
             .selectionDisabled()
             // Scrolling to the end loads the next page.
             .onAppear { Task { await browser.loadMore() } }
+        }
+    }
+
+    /// Closed or merged in the last 7 days, after the open ones (like the inbox's section); folds.
+    @ViewBuilder private var recentlyClosed: some View {
+        let recent = model.browserRecentlyClosedPullRequests
+        if !recent.isEmpty {
+            Section(isExpanded: $showsRecentlyClosed) {
+                ForEach(recent) { pullRequest in
+                    InboxRowView(pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id))
+                        .tag(pullRequest.id)
+                        .contextMenu { rowMenu(pullRequest) }
+                }
+            } header: {
+                SectionHeading(title: InboxSection.recentlyClosed.title, count: recent.count)
+            }
         }
     }
 
@@ -125,6 +144,12 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
         LoadKey(
             repository: repository.id, search: model.searchText.trimmingCharacters(in: .whitespaces),
             state: model.filter.state, hiddenAuthors: model.filter.preferences.hiddenAuthors)
+    }
+
+    /// Reload what was closed recently when the repository or the hidden authors change (only with the open list).
+    private var recentKey: String? {
+        guard model.filter.state == .open else { return nil }
+        return repository.id + "|" + model.filter.preferences.hiddenAuthors.joined(separator: ",")
     }
 
     private func load() async {

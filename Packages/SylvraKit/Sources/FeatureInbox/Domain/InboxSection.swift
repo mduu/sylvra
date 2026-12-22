@@ -25,12 +25,17 @@ public enum InboxSection: String, CaseIterable, Identifiable, Sendable, Codable 
     func searchQuery(now: Date = .now) -> String {
         let state: String
         if self == .recentlyClosed {
-            let since = Calendar.current.date(byAdding: .day, value: -7, to: now) ?? now
-            state = "is:closed closed:>=\(since.formatted(.iso8601.year().month().day()))"
+            state = "is:closed \(Self.recentlyClosedQualifier(now: now))"
         } else {
             state = "is:open"
         }
         return "is:pr \(state) archived:false sort:updated-desc \(searchQualifiers)"
+    }
+
+    /// Closed in the last 7 days (`closed:>=YYYY-MM-DD`): the inbox's section and a browsed repository's.
+    static func recentlyClosedQualifier(now: Date = .now) -> String {
+        let since = Calendar.current.date(byAdding: .day, value: -7, to: now) ?? now
+        return "closed:>=\(since.formatted(.iso8601.year().month().day()))"
     }
 
     /// Section-specific qualifiers.

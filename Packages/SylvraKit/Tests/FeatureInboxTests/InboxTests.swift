@@ -352,6 +352,22 @@ struct RepositoryBrowserTests {
         #expect(model.browser == nil)
     }
 
+    /// A browsed repository lists what was closed in the last week below its open pull requests, not while
+    /// searching or listing another state.
+    @Test func aBrowsedRepositoryShowsWhatWasClosedRecently() async {
+        let model = InboxScreenModel(loader: DemoInboxLoader(), repositoryLoader: DemoRepositoryPullRequestLoader())
+        model.openRepository(billing)
+        await model.browser?.load(matching: "", excludingAuthors: [])
+        await model.loadBrowserRecentlyClosed()
+        #expect(model.browserRecentlyClosed?.query.text.hasPrefix("closed:>=") == true)
+        #expect(model.browserRecentlyClosed?.query.state == .closed)
+        #expect(!model.browserRecentlyClosedPullRequests.isEmpty)
+        await model.browser?.load(matching: "tax", excludingAuthors: [])
+        #expect(model.browserRecentlyClosedPullRequests.isEmpty)
+        model.closeRepository()
+        #expect(model.browserRecentlyClosed == nil)
+    }
+
     @Test func persistsCollapsedSections() throws {
         let defaults = try #require(UserDefaults(suiteName: "InboxCollapsed-\(UUID().uuidString)"))
         let model = InboxScreenModel(loader: DemoInboxLoader(), defaults: defaults)

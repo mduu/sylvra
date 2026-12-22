@@ -158,6 +158,8 @@ public struct DemoRepositoryPullRequestLoader: RepositoryPullRequestLoading {
         -> RepositoryPullRequestPage
     {
         let repositories = query.repositories.isEmpty ? DemoRepositorySearcher.repositories : query.repositories
+        // Qualifiers such as `closed:>=2026-12-15` are GitHub's to evaluate; the demo matches the words.
+        let words = query.text.split(separator: " ").filter { !$0.contains(":") }.joined(separator: " ")
         let all = repositories.flatMap { repository in
             switch query.state {
             case .open: Self.pullRequests(in: repository)
@@ -167,7 +169,7 @@ public struct DemoRepositoryPullRequestLoader: RepositoryPullRequestLoading {
         }
         .filter { pullRequest in
             !query.excludedAuthors.contains(pullRequest.author.login.lowercased())
-                && (query.text.isEmpty || pullRequest.title.localizedCaseInsensitiveContains(query.text))
+                && (words.isEmpty || pullRequest.title.localizedCaseInsensitiveContains(words))
         }
         .sorted { $0.updatedAt > $1.updatedAt }
         let start = cursor.flatMap(Int.init) ?? 0

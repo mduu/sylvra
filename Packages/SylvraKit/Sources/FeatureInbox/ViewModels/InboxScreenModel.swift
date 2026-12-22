@@ -50,6 +50,8 @@ public final class InboxScreenModel {
     public private(set) var browsedRepository: InboxRepository?
     /// All pull requests of the browsed repository (`nil` = inbox).
     public private(set) var browser: PullRequestSearchModel?
+    /// What was closed or merged in the browsed repository in the last 7 days (below its open pull requests).
+    public private(set) var browserRecentlyClosed: PullRequestSearchModel?
     /// The inbox repositories searched on GitHub: closed and merged pull requests, or ones named by number or
     /// link (see `gitHubSearchMode`).
     public private(set) var gitHubSearch: PullRequestSearchModel?
@@ -202,6 +204,7 @@ public final class InboxScreenModel {
         searchText = ""
         browsedRepository = repository
         browser = PullRequestSearchModel(repositories: [repository], loader: repositoryLoader)
+        browserRecentlyClosed = PullRequestSearchModel(repositories: [repository], loader: repositoryLoader)
         defaults?.set(try? JSONEncoder().encode(repository), forKey: Self.browsedKey)
     }
 
@@ -209,6 +212,7 @@ public final class InboxScreenModel {
         searchText = ""
         browsedRepository = nil
         browser = nil
+        browserRecentlyClosed = nil
         defaults?.removeObject(forKey: Self.browsedKey)
     }
 
