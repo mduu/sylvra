@@ -66,7 +66,7 @@ struct StagePaneView: View {
             Button("Open on GitHub") { actions.open(job.url) }.buttonStyle(.link).font(.caption)
                 .disabled(job.url == nil)
         }
-        if !job.steps.isEmpty { StepListView(steps: job.steps, isFinishedFine: job.state == .succeeded) }
+        if !job.steps.isEmpty { StepListView(steps: job.steps) }
         if !job.errors.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(job.errors, id: \.self) { error in
@@ -133,15 +133,14 @@ private struct NoLogView: View {
     }
 }
 
-/// A job's steps as GitHub lists them (pure): state, number, name, duration. A job that went through fine
-/// starts folded ("7 steps · all done"); a running or failed one shows them, its current step marked.
+/// A job's steps as GitHub lists them (pure): state, number, name, duration; shown unfolded, the current or
+/// failed step marked.
 private struct StepListView: View {
     let steps: [JobStep]
-    let isFinishedFine: Bool
-    @State private var isExpanded: Bool?
+    @State private var isExpanded = true
 
     var body: some View {
-        DisclosureGroup(isExpanded: expansion) {
+        DisclosureGroup(isExpanded: $isExpanded) {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(steps, id: \.number) { step in row(step) }
             }
@@ -149,10 +148,6 @@ private struct StepListView: View {
         } label: {
             Text(summary).font(.caption.weight(.medium)).foregroundStyle(.secondary)
         }
-    }
-
-    private var expansion: Binding<Bool> {
-        Binding(get: { isExpanded ?? !isFinishedFine }, set: { isExpanded = $0 })
     }
 
     private var summary: String {
