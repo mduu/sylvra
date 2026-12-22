@@ -171,33 +171,53 @@ extension DeliveryModel {
 
     // MARK: Automatic verification
 
-    /// Plans the checks for stages that just finished: a deployed environment after the settling time (and
-    /// production once more later), a failed stage at once.
+    /// Plans the checks of finished stages not checked since they finished: a deployed environment once it has
+    /// settled (and production once more later), a failed stage at once. Times count from the stage's end, so a
+    /// delivery first seen (or seen again after a restart) when its stages are long through is checked too; one
+    /// that ended more than a day ago is left alone. Each check is planned once per finish (a failed or stopped
+    /// one doesn't come back on every reload).
     func scheduleVerifications(from old: Delivery?, to new: Delivery, now: Date) {
-        guard verifiesAutomatically, canVerify, let old else { return }
-        let before = Dictionary(old.stages.map { ($0.id, $0.state) }, uniquingKeysWith: { first, _ in first })
-        for stage in new.stages where before[stage.id] != stage.state {
+        guard verifiesAutomatically, canVerify else { return }
+        let before = Dictionary(
+            (old?.stages ?? []).map { ($0.id, $0.state) }, uniquingKeysWith: { first, _ in first })
+        for stage in new.stages {
+            // Without an end time only a change seen just now dates it.
+            let changed = old != nil && before[stage.id] != stage.state
+            guard let finished = stage.finishedAt ?? (changed ? now : nil),
+                now.timeIntervalSince(finished) < Self.followLimit
+            else { continue }
+            let result = verifications[new.pullRequest]?[stage.id]
+            let checkedSince = result.map { $0.checkedAt >= finished } ?? false
             switch stage.state {
-            case .failed:
-                schedule(new.pullRequest, stage.id, at: now, isSecondLook: false)
+            case .failed where !checkedSince:
+                schedule(new.pullRequest, stage.id, at: now, isSecondLook: false, finished: finished)
             case .succeeded where stage.kind == .environment:
-                schedule(new.pullRequest, stage.id, at: now + Self.verificationDelay, isSecondLook: false)
-                if stage.id == new.productionStage?.id {
-                    schedule(new.pullRequest, stage.id, at: now + Self.secondLookDelay, isSecondLook: true)
+                let isProduction = stage.id == new.productionStage?.id
+                let secondLookAt = finished + Self.secondLookDelay
+                // Seen only after the second look was due: one check, as the second look.
+                let lateForFirst = isProduction && now >= secondLookAt
+                if !checkedSince, !lateForFirst {
+                    schedule(
+                        new.pullRequest, stage.id, at: max(now, finished + Self.verificationDelay),
+                        isSecondLook: false, finished: finished)
+                }
+                if isProduction, !(checkedSince && result?.isSecondLook == true) {
+                    schedule(
+                        new.pullRequest, stage.id, at: max(now, secondLookAt), isSecondLook: true, finished: finished)
                 }
             default: break
             }
         }
     }
 
-    private func schedule(_ id: PullRequestID, _ stageID: String, at date: Date, isSecondLook: Bool) {
-        let entry = ScheduledVerification(pullRequest: id, stageID: stageID, dueAt: date, isSecondLook: isSecondLook)
-        guard
-            !scheduled.contains(where: {
-                $0.stageID == stageID && $0.pullRequest == id && $0.isSecondLook == isSecondLook
-            })
-        else { return }
-        scheduled.append(entry)
+    private func schedule(
+        _ id: PullRequestID, _ stageID: String, at date: Date, isSecondLook: Bool, finished: Date
+    ) {
+        let attempt = "\(Self.verificationKey(id, stageID))|\(isSecondLook)|\(finished.timeIntervalSince1970)"
+        guard !plannedChecks.contains(attempt) else { return }
+        plannedChecks.insert(attempt)
+        scheduled.append(
+            ScheduledVerification(pullRequest: id, stageID: stageID, dueAt: date, isSecondLook: isSecondLook))
     }
 
     /// Runs what is due for a pull request, one after the other.

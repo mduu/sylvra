@@ -63,6 +63,8 @@ public final class DeliveryModel {
     @ObservationIgnored var reportedChecks: Set<String> = []
     /// Verifications that are due later (in memory: a restart drops them).
     @ObservationIgnored var scheduled: [ScheduledVerification] = []
+    /// Automatic checks planned in this launch, per stage, look and finish time: each is planned once.
+    @ObservationIgnored var plannedChecks: Set<String> = []
     let verifier: (any DeliveryVerifying)?
     let cache: JSONCache?
 
@@ -163,6 +165,7 @@ public final class DeliveryModel {
         followed.removeAll { $0 == id }
         settledSince[id] = nil
         scheduled.removeAll { $0.pullRequest == id }
+        plannedChecks = plannedChecks.filter { !$0.hasPrefix(id.description + "|") }
         saveFollowed()
     }
 
