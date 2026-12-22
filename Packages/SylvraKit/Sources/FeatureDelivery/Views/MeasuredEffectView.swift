@@ -18,14 +18,16 @@ struct MeasuredEffectView: View {
                     Image(systemName: "chevron.right").font(.caption2.weight(.bold))
                 }
                 .foregroundStyle(tint)
-                HStack(alignment: .center, spacing: 12) {
-                    Text(check.finding)
-                        .font(.caption)
-                        .foregroundStyle(.primary)
-                        .lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    figures
+                // Short figures ("14 → 0") stand large beside the finding; long ones (sentences) below it, wrapping
+                // within the column instead of widening it.
+                if isShort {
+                    HStack(alignment: .center, spacing: 12) {
+                        finding
+                        figures.fixedSize()
+                    }
+                } else {
+                    finding
+                    longFigures
                 }
             }
             .padding(10)
@@ -41,6 +43,40 @@ struct MeasuredEffectView: View {
         .accessibilityLabel(Text("Measured effect: \(check.finding) \(goal)"))
     }
 
+    /// Both figures fit on one line next to the finding.
+    private var isShort: Bool { Self.fitsInline(check) }
+
+    /// Figures short enough to stand large on one line ("14 matches" → "0 matches"); longer ones would widen
+    /// the column, so they wrap below the finding.
+    static func fitsInline(_ check: StageVerification.Check) -> Bool {
+        (check.before ?? "").count + (check.after ?? "").count <= 28
+    }
+
+    private var finding: some View {
+        Text(check.finding)
+            .font(.caption)
+            .foregroundStyle(.primary)
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var longFigures: some View {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
+            GridRow {
+                Text("Before").font(.caption2).foregroundStyle(.secondary)
+                Text(check.before ?? "").foregroundStyle(.secondary)
+            }
+            GridRow {
+                Text("Since").font(.caption2).foregroundStyle(.secondary)
+                Text(check.after ?? "").foregroundStyle(tint)
+            }
+        }
+        .font(.callout.weight(.semibold))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var figures: some View {
         VStack(alignment: .trailing, spacing: 1) {
             HStack(spacing: 6) {
@@ -52,7 +88,6 @@ struct MeasuredEffectView: View {
             .monospacedDigit()
             Text("before → since").font(.caption2).foregroundStyle(.secondary)
         }
-        .fixedSize()
     }
 
     private var goal: String {
@@ -72,5 +107,14 @@ struct MeasuredEffectView: View {
         finding: "\"VAT total mismatch\" appeared 14 times in the hour before, not since.",
         evidence: "Datadog logs · 60 min before / 20 min after", before: "14 matches", after: "0 matches",
         isEffect: true)
-    MeasuredEffectView(check: check) {}.frame(width: 360).padding()
+    let long = StageVerification.Check(
+        title: "No engagement rows written", outcome: .ok, finding: "The switch is off since the deployment.",
+        before: "Switch true; 5 UserEngagedHandler, 5 POST to BigQuery",
+        after: "Switch false; 2 UserEngagedHandler, 0 POST to BigQuery", isEffect: true)
+    VStack {
+        MeasuredEffectView(check: check) {}
+        MeasuredEffectView(check: long) {}
+    }
+    .frame(width: 360)
+    .padding()
 }

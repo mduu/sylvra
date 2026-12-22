@@ -262,7 +262,9 @@ struct CheckListView: View {
                     Text(check.finding).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                if check.isEffect, let before = check.before, let after = check.after {
+                if check.isEffect, let before = check.before, let after = check.after,
+                    MeasuredEffectView.fitsInline(check)
+                {
                     Text("\(before) → \(after)").font(.caption.weight(.bold)).foregroundStyle(check.outcome.tint)
                         .monospacedDigit().lineLimit(1)
                 }

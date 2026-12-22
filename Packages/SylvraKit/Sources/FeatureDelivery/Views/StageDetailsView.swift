@@ -40,13 +40,16 @@ struct StageDetailsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            // Clipped: a column never draws over its neighbour, whatever its content's width.
             ScrollView { list(.jobs) }
                 .frame(width: hasAICheck ? 290 : 360)
+                .clipped()
                 .scrollIndicators(.never)
             if hasAICheck {
                 Divider()
                 ScrollView { list(.aiCheck) }
                     .frame(width: 370)
+                    .clipped()
                     .scrollIndicators(.never)
                     .background(AIAccent.lineGradient(opacity: 0.08))
             }

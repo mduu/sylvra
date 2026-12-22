@@ -38,4 +38,15 @@ struct MeasuredEffectTests {
         let plain = StageVerification.Check(title: "Effect", outcome: .ok, finding: "f", isEffect: true)
         #expect(plain.isEffect && plain.before == nil)
     }
+
+    /// Regression: long figures (sentences) stood inline at a fixed width and widened the column over the jobs.
+    @Test func onlyShortFiguresStandInline() {
+        let short = StageVerification.Check(
+            title: "t", outcome: .ok, finding: "f", before: "14 matches", after: "0 matches", isEffect: true)
+        let long = StageVerification.Check(
+            title: "t", outcome: .ok, finding: "f", before: "Switch true; 5 UserEngagedHandler, 5 POST",
+            after: "Switch false; 2 UserEngagedHandler, 0 POST", isEffect: true)
+        #expect(MeasuredEffectView.fitsInline(short))
+        #expect(!MeasuredEffectView.fitsInline(long))
+    }
 }

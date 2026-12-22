@@ -295,8 +295,14 @@ struct CheckEvidenceView: View {
     private func figure(_ label: String, _ value: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value ?? "–").font(.title3.weight(.semibold).monospacedDigit())
+            // A figure is large; a sentence the agent wrote instead wraps in body size.
+            Text(value ?? "–")
+                .font(
+                    (value ?? "").count > 24 ? .callout.weight(.semibold) : .title3.weight(.semibold).monospacedDigit()
+                )
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
