@@ -58,6 +58,7 @@ struct VerificationPromptTests {
         #expect(prompt.contains("Datadog service:billing-api"))
         #expect(prompt.contains("new errors or more errors since the deployment"))
         #expect(prompt.contains("AGENTS.md / CLAUDE.md"))
+        #expect(prompt.contains("states its result") && prompt.contains("No new errors"))
         // The agent only reads, and says what it could not check instead of guessing.
         #expect(prompt.contains("You only read") && prompt.contains("notChecked"))
         #expect(!prompt.contains("second look"))

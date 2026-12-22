@@ -129,7 +129,7 @@ struct RootScreen: View {
                 }
                 guard let stage = delivery.delivery(for: id)?.stages.first(where: { $0.name == "dev" }) else { return }
                 await delivery.verify(stage.id, of: id)
-                delivery.selectAICheck(stage.id, item: .check("Effect of the change"), of: id)
+                delivery.selectAICheck(stage.id, item: .check("Rounding error is gone"), of: id)
             }
             .task {
                 // One follower for the app: the review window shows the same deliveries.

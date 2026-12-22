@@ -60,6 +60,9 @@ public enum VerificationPrompt {
             under `notChecked` with the reason (e.g. "Datadog tools are not allowed in Claude Code's settings").
             - First state in `intent` what the change is meant to fix or introduce (one or two sentences, from \
             the description and, if needed, the diff via `gh pr diff`).
+            - A check's `title` states its result in a few words, so it reads right on its own: "No new \
+            errors", "Error rate up since the deployment", "Rounding error is gone". Never only the topic or \
+            question ("New errors", "Effect of the change"): a title that names a problem must mean one.
             - Every check names its evidence: the tool and time window in `evidence`, the exact query or command \
             in `query`, the figures in `before` and `after` (e.g. "14 matches" / "0 matches") where comparing \
             makes sense, and up to 12 telling lines of the log or output in `excerpt` (keep timestamps; leave \

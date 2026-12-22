@@ -27,11 +27,11 @@ public struct DemoDeliveryVerifier: DeliveryVerifying {
                         "14:32:04 INFO Deployment billing-api 4f9c2e1 rolled out (3/3 pods ready)"
                     ]),
                 .init(
-                    title: "New errors", outcome: .ok, finding: "Error rate unchanged: 0.21 % before, 0.19 % after.",
+                    title: "No new errors", outcome: .ok, finding: "Error rate unchanged: 0.21 % before, 0.19 % after.",
                     evidence: "Datadog logs · 30 min before / after",
                     query: "service:billing-api env:\(stage.name) status:error", before: "0.21 %", after: "0.19 %"),
                 .init(
-                    title: "Effect of the change", outcome: .ok,
+                    title: "Rounding error is gone", outcome: .ok,
                     finding: "\"VAT total mismatch\" appeared 14 times in the hour before, not since.",
                     evidence: "Datadog logs · 60 min before / 20 min after",
                     query: "service:billing-api env:\(stage.name) \"VAT total mismatch\"", before: "14 matches",

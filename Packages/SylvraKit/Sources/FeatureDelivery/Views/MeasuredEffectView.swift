@@ -68,7 +68,7 @@ struct MeasuredEffectView: View {
 
 #Preview {
     let check = StageVerification.Check(
-        title: "Effect of the change", outcome: .ok,
+        title: "Rounding error is gone", outcome: .ok,
         finding: "\"VAT total mismatch\" appeared 14 times in the hour before, not since.",
         evidence: "Datadog logs · 60 min before / 20 min after", before: "14 matches", after: "0 matches",
         isEffect: true)

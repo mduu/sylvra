@@ -305,7 +305,7 @@ struct CheckEvidenceView: View {
     let stage = delivery.stages[1]
     let check = DemoDeliveryVerifier.verification(for: stage)
     StagePaneView(
-        stage: stage, item: .check("Effect of the change"), verification: check, logs: [:],
+        stage: stage, item: .check("Rounding error is gone"), verification: check, logs: [:],
         actions: StageDetailsActions(select: { _ in }, open: { _ in }, loadLog: { _ in })
     )
     .frame(width: 700, height: 420)
