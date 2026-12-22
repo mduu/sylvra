@@ -42,8 +42,8 @@ public final class DeliveryModel {
     public internal(set) var verifying: Set<String> = []
     /// Why the last verification of a stage failed (`verificationKey`).
     public internal(set) var verificationErrors: [String: String] = [:]
-    /// Followed deliveries are verified without a click: each deployed stage after a settling time, a failed
-    /// one at once (persisted; off by default).
+    /// Deliveries that are followed or shown are verified without a click: each deployed stage after a settling
+    /// time, a failed one at once (persisted; off by default; Settings › AI).
     public var verifiesAutomatically: Bool {
         didSet { defaults?.set(verifiesAutomatically, forKey: Self.autoVerifyKey) }
     }
@@ -129,6 +129,8 @@ public final class DeliveryModel {
             guard !Task.isCancelled, let id else { return }
             // Followed deliveries are reloaded by the follower; finished ones don't change any more.
             if !isFollowing(id), deliveries[id]?.isFinished() != true { await load(id) }
+            // The follower runs the checks of followed deliveries; a shown one starts its own.
+            if !isFollowing(id) { startDueVerifications(for: id, now: .now) }
         }
     }
 
@@ -140,9 +142,10 @@ public final class DeliveryModel {
             deliveries[id] = loaded
             saveDeliveries()
         }
-        guard let loaded, isFollowing(id) else { return }
-        for event in DeliveryEvent.changes(from: old, to: loaded) { onEvent?(event) }
+        guard let loaded else { return }
         scheduleVerifications(from: old, to: loaded, now: now)
+        guard isFollowing(id) else { return }
+        for event in DeliveryEvent.changes(from: old, to: loaded) { onEvent?(event) }
     }
 
     // MARK: Following

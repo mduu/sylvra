@@ -38,7 +38,7 @@ struct DeliveryHeadlineView: View {
             }
             if let verifiesAutomatically {
                 Menu {
-                    Toggle("Check Followed Deliveries with AI", isOn: verifiesAutomatically)
+                    Toggle("Check Deployments with AI When Through", isOn: verifiesAutomatically)
                     if let editNotes { Button("Monitoring Notes for This Repository…", action: editNotes) }
                     if !allowedTools.isEmpty, let stopAllowing {
                         Section("Tools Allowed for AI Checks") {

@@ -272,6 +272,21 @@ struct VerificationModelTests {
         #expect(quiet.requests.isEmpty)
     }
 
+    /// A shown delivery that is not followed is checked too, in a task of its own (moving on doesn't stop it).
+    @Test func aShownDeliveryIsCheckedWithTheOptionOn() async {
+        let verifier = RecordingVerifier()
+        let model = DeliveryModel(
+            loader: ScriptedDeliveries([delivery([("build", .running)]), delivery([("build", .failed)])]),
+            verifier: verifier)
+        model.verifiesAutomatically = true
+        await model.load(id)
+        await model.load(id)
+        model.startDueVerifications(for: id, now: .now)
+        for task in model.verificationTasks.values { await task.value }
+        #expect(verifier.requests.map(\.stage.name) == ["build"])
+        #expect(!model.isFollowing(id))
+    }
+
     @Test func productionIsTheEnvironmentNamedLikeItElseTheLast() {
         #expect(
             delivery([("build", .succeeded), ("production", .succeeded), ("smoke", .succeeded)]).productionStage?.name

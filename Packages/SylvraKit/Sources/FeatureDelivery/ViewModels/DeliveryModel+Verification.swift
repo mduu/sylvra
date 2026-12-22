@@ -153,12 +153,12 @@ extension DeliveryModel {
         }
     }
 
-    /// Starts a check from the view (*Check with AI*); `stopVerifying` ends it.
-    public func startVerifying(_ stageID: String, of id: PullRequestID) {
+    /// Starts a check from the view (*Check with AI*), or a due one of a shown delivery; `stopVerifying` ends it.
+    public func startVerifying(_ stageID: String, of id: PullRequestID, isSecondLook: Bool = false) {
         let key = Self.verificationKey(id, stageID)
         guard verificationTasks[key] == nil else { return }
         verificationTasks[key] = Task {
-            await verify(stageID, of: id)
+            await verify(stageID, of: id, isSecondLook: isSecondLook)
             verificationTasks[key] = nil
         }
     }
@@ -169,7 +169,7 @@ extension DeliveryModel {
         verificationTasks.removeValue(forKey: key)?.cancel()
     }
 
-    // MARK: Automatic verification of followed deliveries
+    // MARK: Automatic verification
 
     /// Plans the checks for stages that just finished: a deployed environment after the settling time (and
     /// production once more later), a failed stage at once.
@@ -207,6 +207,14 @@ extension DeliveryModel {
         for entry in due {
             await verify(entry.stageID, of: id, isSecondLook: entry.isSecondLook, now: now)
         }
+    }
+
+    /// Starts what is due for a shown delivery without waiting for it: the check goes on when the user moves to
+    /// another pull request.
+    func startDueVerifications(for id: PullRequestID, now: Date) {
+        let due = scheduled.filter { $0.pullRequest == id && $0.dueAt <= now }
+        scheduled.removeAll { due.contains($0) }
+        for entry in due { startVerifying(entry.stageID, of: id, isSecondLook: entry.isSecondLook) }
     }
 
     private func saveVerifications() {
