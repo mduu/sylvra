@@ -182,7 +182,7 @@ struct PullRequestNode: Decodable, Sendable {
     static let fragment = """
         fragment PR on PullRequest {
           id number title url state isDraft createdAt updatedAt additions deletions
-          headRefName baseRefName reviewDecision mergeable
+          headRefName baseRefName isCrossRepository reviewDecision mergeable
           repository { name owner { login } }
           author { __typename login avatarUrl ... on User { name } }
           commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
@@ -205,6 +205,7 @@ struct PullRequestNode: Decodable, Sendable {
     let additions: Int?
     let deletions: Int?
     let headRefName: String?
+    let isCrossRepository: Bool?
     let baseRefName: String?
     let reviewDecision: String?
     let mergeable: String?
@@ -293,6 +294,7 @@ struct PullRequestNode: Decodable, Sendable {
         )
         summary.authorFeedback = authorFeedback
         summary.state = state.flatMap(PullRequestListState.init(rawValue:))
+        summary.isCrossRepository = isCrossRepository
         return summary
     }
 

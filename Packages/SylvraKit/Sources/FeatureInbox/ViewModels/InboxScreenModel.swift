@@ -24,6 +24,8 @@ public final class InboxScreenModel {
     @ObservationIgnored public var onOwnPullRequestEvents: (([OwnPullRequestEvent]) -> Void)?
     /// A merged pull request's delivery in short (wired by the app; read while rows render, so they update).
     @ObservationIgnored public var deliveryBadge: ((PullRequestID) -> DeliveryBadge?)?
+    /// Where a pull request's branch is checked out on this Mac (wired by the app; `nil`: not checked out).
+    @ObservationIgnored public var localCheckout: ((PullRequestSummary) -> InboxLocalCheckout?)?
     public private(set) var loadState: LoadState = .idle
     /// A refresh runs (manual or periodic); the refresh button shows a spinner meanwhile.
     public var isRefreshing: Bool { runningRefreshes > 0 }
@@ -50,6 +52,8 @@ public final class InboxScreenModel {
     public private(set) var browsedRepository: InboxRepository?
     /// All pull requests of the browsed repository (`nil` = inbox).
     public private(set) var browser: PullRequestSearchModel?
+    /// Counts finished refreshes, also those that changed nothing (`snapshot` only changes with its content).
+    public private(set) var completedRefreshes = 0
     /// What was closed or merged in the browsed repository in the last 7 days (below its open pull requests).
     public private(set) var browserRecentlyClosed: PullRequestSearchModel?
     /// The inbox repositories searched on GitHub: closed and merged pull requests, or ones named by number or
@@ -170,6 +174,7 @@ public final class InboxScreenModel {
             if todos.update(with: latestSummary(for:)) { saveTodos() }
             if loadState != .loaded { loadState = .loaded }
             hasRefreshed = true
+            completedRefreshes += 1
             cache?.saveInBackground(loaded, key: "inbox")
             let active = loaded.newActivity(comparedTo: previous)
             if !active.isEmpty { onNewActivity?(active) }

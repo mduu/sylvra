@@ -50,7 +50,8 @@ struct GitHubSearchContent<RowMenu: View>: View {
                     HStack(alignment: .center, spacing: 6) {
                         InboxRowView(
                             pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id),
-                            isHidden: model.isRevealedHidden(pullRequest))
+                            isHidden: model.isRevealedHidden(pullRequest),
+                            localCheckout: model.localCheckout?(pullRequest))
                         // Named by a link from elsewhere: one click keeps it in the inbox.
                         if mode == .namedPullRequests { addTodoButton(pullRequest) }
                     }

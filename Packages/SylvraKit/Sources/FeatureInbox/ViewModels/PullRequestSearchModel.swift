@@ -33,6 +33,9 @@ public final class PullRequestSearchModel {
         query = PullRequestQuery(repositories: repositories)
     }
 
+    /// Counts finished loads and pages, also those that changed nothing.
+    public private(set) var completedLoads = 0
+
     public var canLoadMore: Bool { nextCursor != nil }
     /// Search text of the list (the sidebar search, sent to GitHub).
     public var searchText: String { query.text }
@@ -52,6 +55,7 @@ public final class PullRequestSearchModel {
             totalCount = page.totalCount
             nextCursor = page.nextCursor
             loadState = .loaded
+            completedLoads += 1
         } catch is CancellationError {
         } catch {
             Self.logger.error("Searching pull requests failed: \(String(describing: error), privacy: .public)")
@@ -75,6 +79,7 @@ public final class PullRequestSearchModel {
             guard query == self.query else { return }
             let known = Set(pullRequests.map(\.id))
             pullRequests += page.pullRequests.filter { !known.contains($0.id) }
+            completedLoads += 1
             nextCursor = page.nextCursor
         } catch {
             Self.logger.error("Loading more pull requests failed: \(String(describing: error), privacy: .public)")

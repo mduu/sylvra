@@ -12,6 +12,8 @@ struct InboxTodoRow: View {
     var isClosed = false
     /// Drag and drop works (not while searching).
     var canReorder = true
+    /// The branch is checked out on this Mac (`nil`: not, or unknown).
+    var localCheckout: InboxLocalCheckout?
     let markDone: () -> Void
 
     var body: some View {
@@ -28,7 +30,7 @@ struct InboxTodoRow: View {
             .help("Mark as done: removes it from your to-do list")
             .accessibilityLabel(isDone ? "Done" : "Mark as done")
             VStack(alignment: .leading, spacing: 3) {
-                InboxRowView(pullRequest: pullRequest)
+                InboxRowView(pullRequest: pullRequest, localCheckout: localCheckout)
                 if isClosed {
                     Label("Merged or closed", systemImage: "checkmark.seal")
                         .font(.caption2.weight(.medium))

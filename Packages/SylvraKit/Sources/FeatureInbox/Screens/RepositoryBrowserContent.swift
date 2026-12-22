@@ -61,7 +61,7 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
                     InboxRowView(
                         pullRequest: pullRequest,
                         isWaitingOnOthers: group.title == String(localized: "Waiting on others"),
-                        isHidden: model.isRevealedHidden(pullRequest)
+                        isHidden: model.isRevealedHidden(pullRequest), localCheckout: model.localCheckout?(pullRequest)
                     )
                     .tag(pullRequest.id)
                     .contextMenu { rowMenu(pullRequest) }
@@ -96,7 +96,7 @@ struct RepositoryBrowserContent<RowMenu: View>: View {
                 ForEach(recent) { pullRequest in
                     InboxRowView(
                         pullRequest: pullRequest, delivery: model.deliveryBadge?(pullRequest.id),
-                        isHidden: model.isRevealedHidden(pullRequest)
+                        isHidden: model.isRevealedHidden(pullRequest), localCheckout: model.localCheckout?(pullRequest)
                     )
                     .tag(pullRequest.id)
                     .contextMenu { rowMenu(pullRequest) }

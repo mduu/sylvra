@@ -2,6 +2,18 @@ import DesignSystem
 import SwiftUI
 import SylvraCore
 
+/// Where a pull request's branch is checked out on this Mac (filled by the app from the user's clones).
+public struct InboxLocalCheckout: Equatable, Sendable {
+    public let path: String
+    /// A worktree of the clone, not its main folder.
+    public let isWorktree: Bool
+
+    public init(path: String, isWorktree: Bool) {
+        self.path = path
+        self.isWorktree = isWorktree
+    }
+}
+
 /// One pull request in the inbox (pure, presentational).
 struct InboxRowView: View {
     let pullRequest: PullRequestSummary
@@ -11,6 +23,8 @@ struct InboxRowView: View {
     var delivery: DeliveryBadge?
     /// Hidden by the filters, listed only while they are revealed: dimmed, with a crossed-out eye.
     var isHidden = false
+    /// The branch is checked out on this Mac (`nil`: not, or unknown).
+    var localCheckout: InboxLocalCheckout?
     /// Selected rows sit on the accent color: brand-colored text would vanish into it.
     @Environment(\.backgroundProminence) private var backgroundProminence
     @Environment(\.inboxSelection) private var selection
@@ -74,12 +88,47 @@ struct InboxRowView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                if !pullRequest.headRefName.isEmpty { branchLine }
                 activityLabel
                 if let delivery { DeliveryBadgeView(badge: delivery) }
             }
         }
         .padding(.vertical, 3)
         .opacity((isWaitingOnOthers || isHidden) && !isOnSelection ? 0.55 : 1)
+    }
+
+    /// The head branch, led by where it is on this Mac: a tree for a worktree of the user's clone, a laptop for
+    /// the clone itself (both in the accent colour), else the plain branch symbol.
+    private var branchLine: some View {
+        HStack(spacing: 4) {
+            Image(systemName: branchSymbol)
+                .imageScale(.small)
+                .foregroundStyle(
+                    localCheckout == nil
+                        ? AnyShapeStyle(.secondary)
+                        : isOnSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(SylvraColor.brandPrimary)
+                )
+                .help(branchHelp)
+                .accessibilityLabel(branchHelp)
+            Text(verbatim: pullRequest.headRefName)
+                .font(.caption2.monospaced())
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+    }
+
+    private var branchSymbol: String {
+        guard let localCheckout else { return "arrow.triangle.branch" }
+        return localCheckout.isWorktree ? "tree.fill" : "laptopcomputer"
+    }
+
+    private var branchHelp: String {
+        guard let localCheckout else { return String(localized: "Branch, not checked out on this Mac") }
+        return localCheckout.isWorktree
+            ? String(localized: "Checked out in a worktree: \(localCheckout.path)")
+            : String(localized: "Checked out in your clone: \(localCheckout.path)")
     }
 
     /// Merged or closed: lists searched on GitHub mix them with open ones.

@@ -178,7 +178,8 @@ public struct InboxScreen: View {
                 InboxRowView(
                     pullRequest: pullRequest,
                     isWaitingOnOthers: InboxScreenModel.showsWaiting(pullRequest, in: entry.section),
-                    delivery: model.deliveryBadge?(pullRequest.id), isHidden: model.isRevealedHidden(pullRequest)
+                    delivery: model.deliveryBadge?(pullRequest.id), isHidden: model.isRevealedHidden(pullRequest),
+                    localCheckout: model.localCheckout?(pullRequest)
                 )
                 .tag(pullRequest.id)
                 .contextMenu { rowMenu(pullRequest) }

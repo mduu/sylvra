@@ -79,6 +79,8 @@ public struct PullRequestSummary: Identifiable, Hashable, Sendable, Codable {
     public var authorFeedback: AuthorFeedback?
     /// Open, merged or closed (`nil`: unknown, e.g. a summary cached before Sylvra loaded the state).
     public var state: PullRequestListState?
+    /// The head branch is in a fork, not in the repository itself (`nil`: unknown, e.g. cached earlier).
+    public var isCrossRepository: Bool?
 
     public init(
         id: PullRequestID,

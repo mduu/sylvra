@@ -25,7 +25,7 @@ extension InboxScreen {
         InboxTodoRow(
             pullRequest: pullRequest, isDone: completing.contains(pullRequest.id),
             isClosed: model.isClosed(pullRequest.id), canReorder: canReorder,
-            markDone: { complete(pullRequest.id) }
+            localCheckout: model.localCheckout?(pullRequest), markDone: { complete(pullRequest.id) }
         )
         .tag(pullRequest.id)
         .contextMenu {
