@@ -23,17 +23,11 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -z "$WHATS_NEW" || -s "$WHATS_NEW" ]] || { echo "$WHATS_NEW is missing or empty." >&2; exit 1; }
 
-DMG=$(ls .build/release/Sylvra-*.dmg 2>/dev/null | head -1 || true)
-[[ -n "$DMG" ]] || { echo "No DMG in .build/release — run scripts/release.sh first." >&2; exit 1; }
-VERSION=$(basename "$DMG" .dmg | sed 's/^Sylvra-//')
+# The DMG must be the build of the checked-out version (older builds may still lie next to it).
+VERSION=$(git show HEAD:Sylvra.xcodeproj/project.pbxproj | grep -m1 'MARKETING_VERSION = ' | sed -E 's/.*= ([^;]+);/\1/')
+DMG=".build/release/Sylvra-$VERSION.dmg"
+[[ -f "$DMG" ]] || { echo "No $DMG — run scripts/release.sh first." >&2; exit 1; }
 TAG="v$VERSION"
-
-# The DMG must be the build of the checked-out version (not one left over from an earlier build).
-HEAD_VERSION=$(git show HEAD:Sylvra.xcodeproj/project.pbxproj | grep -m1 'MARKETING_VERSION = ' | sed -E 's/.*= ([^;]+);/\1/')
-[[ "$VERSION" == "$HEAD_VERSION" ]] || {
-  echo "$DMG is version $VERSION, but HEAD is $HEAD_VERSION — run scripts/release.sh first." >&2
-  exit 1
-}
 
 xcrun stapler validate "$DMG" >/dev/null || { echo "$DMG is not notarized." >&2; exit 1; }
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Commit your changes first." >&2; exit 1; }
