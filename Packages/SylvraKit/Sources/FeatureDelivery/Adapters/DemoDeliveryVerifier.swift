@@ -41,7 +41,7 @@ public struct DemoDeliveryVerifier: DeliveryVerifying {
                         "14:27:31 ERROR InvoiceTotals: VAT total mismatch invoice=INV-88262 lines=9.51 total=9.50",
                         "14:32:04 INFO  Deployment billing-api 4f9c2e1 rolled out (3/3 pods ready)",
                         "14:33:40 INFO  InvoiceTotals: computed invoice=INV-88271 total=63.40 vat=4.76",
-                    ]),
+                    ], isEffect: true),
             ],
             notChecked: ["The invoice preview in the UI (no trace in logs or metrics)."])
         result.activity = [

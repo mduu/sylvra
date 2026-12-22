@@ -41,10 +41,12 @@ public struct StageVerification: Hashable, Sendable, Codable {
         public var after: String?
         /// The lines of the log or output that show it (a short excerpt).
         public var excerpt: [String]
+        /// The check of the effect the change was made for (shown as the measured effect).
+        public var isEffect: Bool
 
         public init(
             title: String, outcome: Outcome, finding: String, evidence: String? = nil, query: String? = nil,
-            before: String? = nil, after: String? = nil, excerpt: [String] = []
+            before: String? = nil, after: String? = nil, excerpt: [String] = [], isEffect: Bool = false
         ) {
             self.title = title
             self.outcome = outcome
@@ -54,10 +56,11 @@ public struct StageVerification: Hashable, Sendable, Codable {
             self.before = before
             self.after = after
             self.excerpt = excerpt
+            self.isEffect = isEffect
         }
 
         enum CodingKeys: String, CodingKey {
-            case title, outcome, finding, evidence, query, before, after, excerpt
+            case title, outcome, finding, evidence, query, before, after, excerpt, isEffect
         }
 
         public init(from decoder: any Decoder) throws {
@@ -70,6 +73,7 @@ public struct StageVerification: Hashable, Sendable, Codable {
             before = try container.decodeIfPresent(String.self, forKey: .before)
             after = try container.decodeIfPresent(String.self, forKey: .after)
             excerpt = try container.decodeIfPresent([String].self, forKey: .excerpt) ?? []
+            isEffect = try container.decodeIfPresent(Bool.self, forKey: .isEffect) ?? false
         }
     }
 
@@ -153,5 +157,24 @@ public struct VerificationRequest: Sendable {
         self.stage = stage
         self.monitoringNotes = monitoringNotes
         self.isSecondLook = isSecondLook
+    }
+}
+
+extension StageVerification {
+    /// The check of the change's effect with figures to compare (`nil`: the change leaves no measurable trace,
+    /// or the agent found none).
+    public var measuredEffect: Check? {
+        checks.first { check in
+            check.isEffect && !(check.before ?? "").isEmpty && !(check.after ?? "").isEmpty
+        }
+    }
+
+    /// The checks as listed below the measured effect: problems first, then open ones, then those that are fine.
+    public var listedChecks: [Check] {
+        let effect = measuredEffect?.title
+        let rank: [Check.Outcome: Int] = [.problem: 0, .unchecked: 1, .ok: 2]
+        return checks.filter { $0.title != effect }.enumerated()
+            .sorted { (rank[$0.element.outcome] ?? 3, $0.offset) < (rank[$1.element.outcome] ?? 3, $1.offset) }
+            .map(\.element)
     }
 }

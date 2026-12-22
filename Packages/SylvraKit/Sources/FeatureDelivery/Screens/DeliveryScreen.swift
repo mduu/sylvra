@@ -172,7 +172,7 @@ public struct DeliveryScreen: View {
         let item = model.shownItem(for: id)
         if let stage = model.shownStage(for: id) {
             StageDetailsView(
-                stage: stage, showsAICheck: model.isShowingAICheck(for: id), item: item,
+                stage: stage, item: item,
                 verification: model.verification(of: stage, in: id),
                 isVerifying: model.isVerifying(stage, in: id),
                 verificationError: model.verificationError(of: stage, in: id), isApproving: model.isApproving,

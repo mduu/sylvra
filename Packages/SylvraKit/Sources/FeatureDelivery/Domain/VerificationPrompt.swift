@@ -91,7 +91,8 @@ public enum VerificationPrompt {
             2. Does the deployed service throw new errors or more errors since the deployment than before \
             (logs, error tracking, monitors, alerts for this environment)?
             3. Does the change show the effect it was made for, if that leaves a trace in logs or metrics \
-            (an error that should be gone, a new endpoint or job being called, a rate, a monitor)?
+            (an error that should be gone, a new endpoint or job being called, a rate, a monitor)? Mark this \
+            check with `isEffect: true` (only this one), with the figures in `before` and `after`.
 
             \(common)
             """
@@ -105,7 +106,7 @@ public enum VerificationPrompt {
         "title":{"type":"string"},"outcome":{"type":"string","enum":["ok","problem","unchecked"]},
         "finding":{"type":"string"},"evidence":{"type":"string"},"query":{"type":"string"},
         "before":{"type":"string"},"after":{"type":"string"},
-        "excerpt":{"type":"array","items":{"type":"string"},"maxItems":12}}}},
+        "excerpt":{"type":"array","items":{"type":"string"},"maxItems":12},"isEffect":{"type":"boolean"}}}},
         "notChecked":{"type":"array","items":{"type":"string"}}}}
         """
 

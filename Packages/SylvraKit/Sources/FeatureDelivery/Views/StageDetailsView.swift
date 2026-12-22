@@ -22,13 +22,11 @@ struct StageDetailsActions {
     var allowDeniedTools: (() -> Void)?
 }
 
-/// The details of the selected band (pure): for a stage its jobs, for the AI check the stage's checks; on the
-/// right what the selected row shows — a job's log, a check's evidence, what the agent did. The selected row and
-/// the pane share their colour and meet without a gap, so they read as one.
+/// The details of the selected stage (pure), in columns: its jobs, its AI check (when it can be or was checked),
+/// and on the right what the selected row shows — a job's log, a check's evidence, what the agent did. The
+/// selected row and the pane share their colour and meet without a gap, so they read as one.
 struct StageDetailsView: View {
     let stage: DeliveryStage
-    /// The details are the stage's AI check, not its jobs.
-    var showsAICheck = false
     let item: DeliveryItem?
     let verification: StageVerification?
     var isVerifying = false
@@ -42,15 +40,16 @@ struct StageDetailsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ScrollView {
-                StageListView(
-                    stage: stage, showsAICheck: showsAICheck, item: item, verification: verification,
-                    isVerifying: isVerifying,
-                    verificationError: verificationError, isApproving: isApproving, approvalError: approvalError,
-                    actions: actions)
+            ScrollView { list(.jobs) }
+                .frame(width: hasAICheck ? 290 : 360)
+                .scrollIndicators(.never)
+            if hasAICheck {
+                Divider()
+                ScrollView { list(.aiCheck) }
+                    .frame(width: 370)
+                    .scrollIndicators(.never)
+                    .background(AIAccent.lineGradient(opacity: 0.08))
             }
-            .frame(width: 360)
-            .scrollIndicators(.never)
             StagePaneView(stage: stage, item: item, verification: verification, logs: logs, actions: actions)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Self.paneColor)
@@ -59,12 +58,26 @@ struct StageDetailsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(SylvraColor.brandPrimary.opacity(0.7), lineWidth: 1.5))
     }
+
+    /// The stage has an AI check column: it can be checked, or was.
+    private var hasAICheck: Bool {
+        actions.showAICheck != nil || verification != nil || isVerifying || verificationError != nil
+    }
+
+    private func list(_ part: StageListView.Part) -> some View {
+        StageListView(
+            stage: stage, part: part, item: item, verification: verification, isVerifying: isVerifying,
+            verificationError: verificationError, isApproving: isApproving, approvalError: approvalError,
+            actions: actions)
+    }
 }
 
-/// The left side: header, approval, jobs, AI check rows, actions (pure).
+/// One column of the details (pure): the jobs (header, approval, jobs, actions) or the AI check.
 private struct StageListView: View {
+    enum Part { case jobs, aiCheck }
+
     let stage: DeliveryStage
-    let showsAICheck: Bool
+    let part: Part
     let item: DeliveryItem?
     let verification: StageVerification?
     let isVerifying: Bool
@@ -75,10 +88,10 @@ private struct StageListView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            header
-            if showsAICheck {
+            if part == .aiCheck {
                 aiCheck
             } else {
+                header
                 if stage.state == .needsApproval { approval }
                 if !stage.jobs.isEmpty { sectionTitle("Jobs") }
                 ForEach(stage.jobs) { job in
@@ -89,9 +102,8 @@ private struct StageListView: View {
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                 }
-                aiCheckLink
+                buttons.padding(.top, 12)
             }
-            buttons.padding(.top, 12)
         }
         .padding(.leading, 12)
         .padding(.vertical, 12)
@@ -99,8 +111,7 @@ private struct StageListView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(showsAICheck ? String(localized: "AI check · \(stage.name)") : stage.name)
-                .font(.title3.weight(.semibold))
+            Text(stage.name).font(.title3.weight(.semibold))
             Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             Spacer(minLength: 4)
             Button("Open on GitHub") { actions.open(stage.url) }
@@ -151,7 +162,8 @@ private struct StageListView: View {
         if actions.verify != nil || verification != nil || isVerifying || verificationError != nil {
             HStack(spacing: 6) {
                 Label("AI check", systemImage: "sparkles")
-                    .font(.caption.weight(.bold))
+                    .font(.caption.weight(.heavy))
+                    .textCase(.uppercase)
                     .foregroundStyle(AIAccent.border)
                 if let verification {
                     Text(verification.verdict.title).font(.caption.weight(.semibold))
@@ -173,9 +185,8 @@ private struct StageListView: View {
                         .font(.caption)
                 }
             }
-            .padding(.top, 14)
             .padding(.trailing, 12)
-            .padding(.bottom, 2)
+            .padding(.bottom, 4)
             if let verification {
                 Text(verification.summary)
                     .aiFont(.callout)
@@ -186,9 +197,16 @@ private struct StageListView: View {
                         .aiFont(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.trailing, 12)
-                        .padding(.bottom, 4)
                 }
-                ForEach(verification.checks) { check in
+                if let effect = verification.measuredEffect {
+                    MeasuredEffectView(check: effect, isSelected: item == .check(effect.title)) {
+                        actions.select(.check(effect.title))
+                    }
+                    .padding(.trailing, 12)
+                    .padding(.top, 8)
+                }
+                outcomeCounts(verification).padding(.top, 8).padding(.bottom, 2)
+                ForEach(verification.listedChecks) { check in
                     row(.check(check.title), symbol: check.outcome.symbol, tint: check.outcome.tint) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(check.title).font(.callout.weight(.medium))
@@ -220,54 +238,53 @@ private struct StageListView: View {
         }
     }
 
-    /// Below the jobs: where the stage's AI check stands, a click shows it.
-    @ViewBuilder private var aiCheckLink: some View {
-        if let show = actions.showAICheck {
-            Button(action: show) {
-                HStack(spacing: 6) {
-                    Label("AI check", systemImage: "sparkles").foregroundStyle(AIAccent.border)
-                    Text(
-                        isVerifying
-                            ? String(localized: "checking…")
-                            : verification?.verdict.title ?? String(localized: "not checked yet")
-                    )
-                    .foregroundStyle(verification?.verdict.tint ?? .secondary)
-                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                }
-                .font(.caption.weight(.semibold))
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
+    /// How the checks came out, in counts coloured like their rows.
+    private func outcomeCounts(_ verification: StageVerification) -> some View {
+        let checks = verification.checks
+        let problems = checks.count { $0.outcome == .problem }
+        let open = checks.count { $0.outcome == .unchecked }
+        let fine = checks.count { $0.outcome == .ok }
+        return HStack(spacing: 12) {
+            if problems > 0 {
+                Text("\(problems) problems").foregroundStyle(StageVerification.Check.Outcome.problem.tint)
             }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
+            if fine > 0 { Text("\(fine) ok").foregroundStyle(StageVerification.Check.Outcome.ok.tint) }
+            if open > 0 { Text("\(open) open").foregroundStyle(.secondary) }
         }
+        .font(.caption.weight(.semibold))
     }
 
     /// The stage failed or the AI check found problems: fixing is one click away.
     private var hasProblem: Bool { stage.state == .failed || verification?.verdict == .problems }
 
+    /// Side by side when they fit, else one above the other (a narrow jobs column next to the AI check).
     private var buttons: some View {
-        HStack(spacing: 8) {
-            if let askAI = actions.askAI {
-                Button(action: askAI) { Label("Ask AI about this", systemImage: "sparkles") }
-                    .controlSize(.small)
-            }
-            if let openSession = actions.openSession {
-                let menu = Menu {
-                    Button("In Sylvra's Terminal", systemImage: "terminal") { openSession(false) }
-                    Button("In the External Terminal", systemImage: "macwindow") { openSession(true) }
-                } label: {
-                    Label(hasProblem ? "Fix with Claude Code" : "Open Claude Session", systemImage: "terminal")
-                } primaryAction: {
-                    openSession(false)
-                }
-                .controlSize(.small)
-                .fixedSize()
-                .help("An interactive Claude Code session with this stage, its errors and the AI check as context")
-                if hasProblem { menu.buttonStyle(.borderedProminent) } else { menu }
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { buttonRow }
+            VStack(alignment: .leading, spacing: 6) { buttonRow }
         }
         .padding(.trailing, 12)
+    }
+
+    @ViewBuilder private var buttonRow: some View {
+        if let askAI = actions.askAI {
+            Button(action: askAI) { Label("Ask AI about this", systemImage: "sparkles") }
+                .controlSize(.small)
+        }
+        if let openSession = actions.openSession {
+            let menu = Menu {
+                Button("In Sylvra's Terminal", systemImage: "terminal") { openSession(false) }
+                Button("In the External Terminal", systemImage: "macwindow") { openSession(true) }
+            } label: {
+                Label(hasProblem ? "Fix with Claude Code" : "Open Claude Session", systemImage: "terminal")
+            } primaryAction: {
+                openSession(false)
+            }
+            .controlSize(.small)
+            .fixedSize()
+            .help("An interactive Claude Code session with this stage, its errors and the AI check as context")
+            if hasProblem { menu.buttonStyle(.borderedProminent) } else { menu }
+        }
     }
 
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {

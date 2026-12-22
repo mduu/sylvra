@@ -102,6 +102,10 @@ extension DeliveryModel {
 
     /// Shows an item in the details; a job's log is loaded on the way.
     public func select(_ item: DeliveryItem, of id: PullRequestID) {
+        // Jobs and the AI check sit side by side in the details: the graph marks the part the item is in.
+        if let stage = shownStage(for: id) {
+            selectedStage[id] = item.isAICheck ? Self.aiPrefix + stage.id : stage.id
+        }
         selectedItem[id] = item
         if case .job(let jobID) = item, let job = shownStage(for: id)?.jobs.first(where: { $0.id == jobID }),
             job.hasLog, let number = job.jobID, needsLog(number, running: job.state == .running)
