@@ -264,6 +264,25 @@ struct InboxFilterTests {
         #expect(filter.matches(pr("twagner")))
     }
 
+    /// A single pull request hidden by hand stays hidden, the user's own too, until shown again; preferences saved
+    /// before this existed still load.
+    @Test func hidesSinglePullRequestsAndReadsOlderPreferences() throws {
+        var filter = PullRequestFilter(viewerLogin: "mduu")
+        let mine = pr("mduu")
+        filter.preferences.hide(mine.id, title: mine.title)
+        filter.preferences.hide(mine.id, title: mine.title)
+        #expect(!filter.matches(mine))
+        #expect(filter.matches(pr("mduu")))
+        #expect(filter.preferences.activeCount == 1)
+        let hidden = try #require(filter.preferences.hiddenPullRequests.first)
+        filter.preferences.show(hidden)
+        #expect(filter.matches(mine))
+
+        let old = Data(#"{"hidesBots":true,"hidesOthersDrafts":false,"hiddenAuthors":["twagner"]}"#.utf8)
+        let decoded = try JSONDecoder().decode(InboxFilterPreferences.self, from: old)
+        #expect(decoded.hidesBots && decoded.hiddenAuthors == ["twagner"] && decoded.hiddenPullRequests.isEmpty)
+    }
+
     @Test func quickFiltersAndAuthorCombine() {
         let filter = PullRequestFilter(quickFilters: [.ciFailing, .small], author: "lkeller")
         #expect(filter.matches(pr("lkeller", checks: .failure)))

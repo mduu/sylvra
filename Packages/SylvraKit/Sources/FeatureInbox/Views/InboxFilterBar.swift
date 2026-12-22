@@ -75,6 +75,15 @@ struct InboxFilterBar: View {
                     }
                 }
             }
+            if !filter.preferences.hiddenPullRequests.isEmpty {
+                Section("Hidden pull requests — click to show again") {
+                    ForEach(filter.preferences.hiddenPullRequests) { hidden in
+                        Button("\(hidden.id) \(hidden.title)", systemImage: "eye.slash") {
+                            updatePreferences { $0.show(hidden) }
+                        }
+                    }
+                }
+            }
         } label: {
             Label(
                 filter.preferences.activeCount > 0 ? "Filters (\(filter.preferences.activeCount))" : "Filters",
@@ -83,7 +92,7 @@ struct InboxFilterBar: View {
         .menuIndicator(.hidden)
         .buttonStyle(ChipStyle(isOn: filter.preferences.activeCount > 0))
         .fixedSize()
-        .help("Hide bots, drafts of others and specific authors")
+        .help("Hide bots, drafts of others, specific authors and pull requests")
     }
 
     private var stateMenu: some View {

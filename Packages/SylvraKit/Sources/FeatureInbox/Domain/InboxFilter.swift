@@ -1,7 +1,19 @@
 import Foundation
 import SylvraCore
 
-/// Persistent filter preferences of the pull request lists.
+/// A pull request hidden by hand, with its title for the list of hidden ones.
+public struct HiddenPullRequest: Equatable, Sendable, Codable, Identifiable {
+    /// `owner/repository#number`.
+    public let id: String
+    public let title: String
+
+    public init(id: PullRequestID, title: String) {
+        self.id = id.description
+        self.title = title
+    }
+}
+
+/// Persistent filter preferences of the pull request lists (kept on this Mac only).
 public struct InboxFilterPreferences: Equatable, Sendable, Codable {
     /// Hide pull requests by bot accounts (Renovate, Dependabot …).
     public var hidesBots = false
@@ -9,24 +21,61 @@ public struct InboxFilterPreferences: Equatable, Sendable, Codable {
     public var hidesOthersDrafts = false
     /// Logins whose pull requests are hidden (lowercased, sorted).
     public private(set) var hiddenAuthors: [String] = []
+    /// Single pull requests hidden by hand, the user's own too (e.g. private ones on the office Mac).
+    public private(set) var hiddenPullRequests: [HiddenPullRequest] = []
 
-    public init(hidesBots: Bool = false, hidesOthersDrafts: Bool = false, hiddenAuthors: [String] = []) {
+    public init(
+        hidesBots: Bool = false, hidesOthersDrafts: Bool = false, hiddenAuthors: [String] = [],
+        hiddenPullRequests: [HiddenPullRequest] = []
+    ) {
         self.hidesBots = hidesBots
         self.hidesOthersDrafts = hidesOthersDrafts
         self.hiddenAuthors = Array(Set(hiddenAuthors.map { $0.lowercased() })).sorted()
+        self.hiddenPullRequests = hiddenPullRequests
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case hidesBots, hidesOthersDrafts, hiddenAuthors, hiddenPullRequests
+    }
+
+    /// Preferences saved by an earlier version lack the newer fields.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            hidesBots: try container.decodeIfPresent(Bool.self, forKey: .hidesBots) ?? false,
+            hidesOthersDrafts: try container.decodeIfPresent(Bool.self, forKey: .hidesOthersDrafts) ?? false,
+            hiddenAuthors: try container.decodeIfPresent([String].self, forKey: .hiddenAuthors) ?? [],
+            hiddenPullRequests: try container.decodeIfPresent([HiddenPullRequest].self, forKey: .hiddenPullRequests)
+                ?? [])
     }
 
     public mutating func hideAuthor(_ login: String) {
         self = InboxFilterPreferences(
-            hidesBots: hidesBots, hidesOthersDrafts: hidesOthersDrafts, hiddenAuthors: hiddenAuthors + [login])
+            hidesBots: hidesBots, hidesOthersDrafts: hidesOthersDrafts, hiddenAuthors: hiddenAuthors + [login],
+            hiddenPullRequests: hiddenPullRequests)
     }
 
     public mutating func showAuthor(_ login: String) {
         hiddenAuthors.removeAll { $0 == login.lowercased() }
     }
 
+    public mutating func hide(_ id: PullRequestID, title: String) {
+        guard !isHidden(id) else { return }
+        hiddenPullRequests.append(HiddenPullRequest(id: id, title: title))
+    }
+
+    public mutating func show(_ hidden: HiddenPullRequest) {
+        hiddenPullRequests.removeAll { $0.id == hidden.id }
+    }
+
+    public func isHidden(_ id: PullRequestID) -> Bool {
+        hiddenPullRequests.contains { $0.id == id.description }
+    }
+
     /// Number of active preferences (for the filter button badge).
-    public var activeCount: Int { (hidesBots ? 1 : 0) + (hidesOthersDrafts ? 1 : 0) + hiddenAuthors.count }
+    public var activeCount: Int {
+        (hidesBots ? 1 : 0) + (hidesOthersDrafts ? 1 : 0) + hiddenAuthors.count + hiddenPullRequests.count
+    }
 }
 
 /// Quick filters shown as chips above the list (not persisted).
@@ -93,6 +142,7 @@ public struct PullRequestFilter: Equatable, Sendable {
         let login = pullRequest.author.login.lowercased()
         let isMine = viewerLogin.map { $0.lowercased() == login } ?? false
         if let author, author.lowercased() != login { return false }
+        if preferences.isHidden(pullRequest.id) { return false }
         if preferences.hiddenAuthors.contains(login), !isMine { return false }
         if preferences.hidesBots, pullRequest.isByBot { return false }
         if preferences.hidesOthersDrafts, pullRequest.isDraft, !isMine { return false }

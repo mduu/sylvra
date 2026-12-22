@@ -111,6 +111,9 @@ public struct InboxScreen: View {
         Divider()
         Button("Show only PRs by \(login)", systemImage: "person") { model.showOnly(author: login) }
         Button("Hide PRs by \(login)", systemImage: "eye.slash") { model.updatePreferences { $0.hideAuthor(login) } }
+        Button("Hide This Pull Request", systemImage: "eye.slash") {
+            withAnimation(.snappy) { model.updatePreferences { $0.hide(pullRequest.id, title: pullRequest.title) } }
+        }
         if let url = pullRequest.url {
             Divider()
             Link(destination: url) { Label("Open on GitHub", systemImage: "safari") }
