@@ -15,8 +15,8 @@ struct AICheckCardActions {
 }
 
 /// The AI check at the end of the graph as a verdict, not as workflow boxes (pure): the overall result in a
-/// sentence, then one row per checked or checkable stage with its verdict and its checks as chips. AI content:
-/// the AI accent.
+/// sentence, then one block per checked or checkable stage with its verdict and its checks as a list, problems
+/// first. AI content: the AI accent.
 struct AICheckCardView: View {
     let columns: [AICheckColumn]
     /// The stage whose AI check the details show (`nil`: none) and the check selected there.
@@ -35,7 +35,8 @@ struct AICheckCardView: View {
         let summary = columns.last { $0.result != nil }?.result?.summary.count ?? 60
         let headline = CGFloat(max(1, Int((Double(summary) / 48).rounded(.up)))) * 26
         return headerHeight + headline
-            + columns.map { 60 + CGFloat($0.result?.checks.count ?? 0) * 30 }.reduce(0, +)
+            + columns.map { 60 + CGFloat(min($0.result?.checks.count ?? 0, CheckListView.maxRows + 1)) * 40 }
+            .reduce(0, +)
     }
 
     var body: some View {
@@ -135,8 +136,8 @@ private struct AICheckRowView: View {
                 Spacer(minLength: 4)
                 trailing
             }
-            if let checks = column.result?.checks, !checks.isEmpty, !column.isRunning {
-                FlowChips(checks: checks, selected: selectedCheck) { title in actions.select(column.stage, title) }
+            if let result = column.result, !result.checks.isEmpty, !column.isRunning {
+                CheckListView(result: result, selected: selectedCheck) { title in actions.select(column.stage, title) }
             } else if let error = column.error {
                 Text(error).font(.caption).foregroundStyle(SylvraColor.statusCritical).lineLimit(2)
             }
@@ -190,111 +191,93 @@ private struct AICheckRowView: View {
             Button(column.error == nil ? "Check with AI" : "Retry") { verify(column.stage) }
                 .buttonStyle(.link).font(.caption)
         } else if let checks = column.result?.checks, !checks.isEmpty {
-            let done = checks.count { $0.outcome != .unchecked }
-            let open = checks.count - done
-            Text(open > 0 ? "\(done) checked · \(open) open" : "\(done) checked")
-                .font(.caption).foregroundStyle(.secondary)
+            let problems = checks.count { $0.outcome == .problem }
+            let fine = checks.count { $0.outcome == .ok }
+            let open = checks.count { $0.outcome == .unchecked }
+            HStack(spacing: 4) {
+                if problems > 0 {
+                    Text("\(problems) problems").foregroundStyle(StageVerification.Check.Outcome.problem.tint)
+                }
+                if fine > 0 { Text("\(fine) ok").foregroundStyle(StageVerification.Check.Outcome.ok.tint) }
+                if open > 0 { Text("\(open) open").foregroundStyle(.secondary) }
+            }
+            .font(.caption.weight(.semibold))
             Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
         }
     }
 }
 
-/// The checks of a stage as chips that wrap (pure): a filled dot when checked, a ring when open, red on a
-/// problem.
-private struct FlowChips: View {
-    let checks: [StageVerification.Check]
+/// The checks of a stage as a list (pure): a status column, the title and its finding in one line; problems and
+/// open checks first, the measured effect with its figures. Past `maxRows` the remaining checks (all fine, by the
+/// order) are counted in one row that shows the stage.
+struct CheckListView: View {
+    static let maxRows = 6
+
+    let result: StageVerification
     let selected: String?
-    let select: (String) -> Void
+    let select: (String?) -> Void
 
     var body: some View {
-        ChipFlow(spacing: 6) {
-            ForEach(checks) { check in
+        let checks = ordered
+        let shown = checks.count > Self.maxRows ? Array(checks.prefix(Self.maxRows - 1)) : checks
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(shown) { check in row(check) }
+            if shown.count < checks.count {
+                let rest = checks.dropFirst(shown.count)
                 Button {
-                    select(check.title)
+                    select(nil)
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: check.outcome == .unchecked ? "circle" : "circle.fill")
-                            .font(.system(size: 6, weight: .bold))
-                        Text(check.title).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(chipColor(check))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(chipColor(check).opacity(0.14), in: Capsule())
-                    .overlay {
-                        if check.title == selected { Capsule().strokeBorder(SylvraColor.brandPrimary, lineWidth: 1.2) }
-                    }
+                    Text("\(rest.count) more ok · \(rest.map(\.title).joined(separator: ", "))")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .padding(.leading, 22).padding(.vertical, 5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("\(check.title)\n\(check.finding)")
             }
         }
     }
 
-    private func chipColor(_ check: StageVerification.Check) -> Color {
-        switch check.outcome {
-        case .ok: .green
-        case .problem: SylvraColor.statusCritical
-        case .unchecked: .secondary
-        }
-    }
-}
-
-/// Lays chips out in lines, wrapping when a line is full.
-private struct ChipFlow: Layout {
-    var spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        let lines = arrange(subviews, width: width)
-        let height = lines.map(\.height).reduce(0, +) + CGFloat(max(0, lines.count - 1)) * spacing
-        return CGSize(width: proposal.width ?? lines.map(\.width).max() ?? 0, height: height)
+    /// The measured effect leads the fine checks; problems and open checks stay first.
+    private var ordered: [StageVerification.Check] {
+        let listed = result.listedChecks
+        guard let effect = result.measuredEffect else { return listed }
+        let index = listed.firstIndex { $0.outcome == .ok } ?? listed.endIndex
+        var checks = listed
+        checks.insert(effect, at: effect.outcome == .ok ? index : 0)
+        return checks
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for line in arrange(subviews, width: bounds.width) {
-            var x = bounds.minX
-            for index in line.indices {
-                let size = Self.size(of: subviews[index], in: bounds.width)
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
+    private func row(_ check: StageVerification.Check) -> some View {
+        Button {
+            select(check.title)
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: check.outcome.symbol)
+                    .font(.caption.weight(.bold)).foregroundStyle(check.outcome.tint).frame(width: 14)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(check.title)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(check.outcome == .problem ? check.outcome.tint : .primary)
+                    Text(check.finding).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                if check.isEffect, let before = check.before, let after = check.after {
+                    Text("\(before) → \(after)").font(.caption.weight(.bold)).foregroundStyle(check.outcome.tint)
+                        .monospacedDigit().lineLimit(1)
+                }
             }
-            y += line.height + spacing
+            .padding(.vertical, 5)
+            .padding(.horizontal, 6)
+            .background(
+                check.title == selected ? SylvraColor.brandPrimary.opacity(0.14) : .clear,
+                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+            )
+            .contentShape(Rectangle())
         }
-    }
-
-    /// A chip as wide as its text, at most the whole line (a longer title wraps).
-    private static func size(of subview: LayoutSubview, in width: CGFloat) -> CGSize {
-        let ideal = subview.sizeThatFits(.unspecified)
-        guard width.isFinite, ideal.width > width else { return ideal }
-        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
-    }
-
-    private struct Line {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Line] {
-        var lines: [Line] = [Line()]
-        for index in subviews.indices {
-            let size = Self.size(of: subviews[index], in: width)
-            let needed =
-                lines[lines.count - 1].indices.isEmpty
-                ? size.width : lines[lines.count - 1].width + spacing + size.width
-            if needed > width, !lines[lines.count - 1].indices.isEmpty {
-                lines.append(Line())
-            }
-            var line = lines[lines.count - 1]
-            line.width = line.indices.isEmpty ? size.width : line.width + spacing + size.width
-            line.height = max(line.height, size.height)
-            line.indices.append(index)
-            lines[lines.count - 1] = line
-        }
-        return lines
+        .buttonStyle(.plain)
+        .help("\(check.title)\n\(check.finding)")
+        .accessibilityAddTraits(check.title == selected ? .isSelected : [])
     }
 }
 
